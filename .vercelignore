@@ -1,0 +1,78 @@
+# ==============================================================================
+# VERCEL IGNORE - SKYLINE STUDENT ORGANIZATION SYSTEM (.vercelignore)
+# ==============================================================================
+# Files and directories ignored by Vercel deployments to reduce upload payload
+# and protect sensitive local files.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Local Environment & Secret Files (Use Vercel Project Dashboard for Env Vars)
+# ------------------------------------------------------------------------------
+.env
+.env*.local
+.env.development
+.env.staging
+.env.production
+.env.test
+env.txt
+*.pem
+*.key
+*.cert
+
+# ------------------------------------------------------------------------------
+# 2. Version Control & Git
+# ------------------------------------------------------------------------------
+.git/
+.gitignore
+.gitattributes
+.github/
+.gitlab/
+
+# ------------------------------------------------------------------------------
+# 3. AI Agent & Customization Tooling
+# ------------------------------------------------------------------------------
+.antigravityignore
+.geminiignore
+.agentignore
+.agents/
+.gemini/
+.system_generated/
+
+# ------------------------------------------------------------------------------
+# 4. Specifications, Documentation & Planning Files
+# ------------------------------------------------------------------------------
+special_feature.md
+ROADMAP.md
+*.todo
+docs/
+scratch/
+
+# ------------------------------------------------------------------------------
+# 5. Tests & Quality Assurance
+# ------------------------------------------------------------------------------
+__tests__/
+tests/
+test/
+*.test.*
+*.spec.*
+coverage/
+cypress/
+playwright/
+jest.config.*
+vitest.config.*
+
+# ------------------------------------------------------------------------------
+# 6. Development Tools & IDEs
+# ------------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ------------------------------------------------------------------------------
+# 7. Operating System Artifacts
+# ------------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
