@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from './auth.service';
 import { sendSuccess } from '../../shared/utils/response';
+import { env } from '../../config/env';
 
 const authService = new AuthService();
 
@@ -67,9 +68,27 @@ export class AuthController {
 
   getGoogleAuthUrl(req: Request, res: Response, next: NextFunction) {
     try {
+      const incomingOrigin = (req.query.origin as string) || req.get('origin') || req.get('referer');
+      const host = req.get('host') || '';
+      const isLocal =
+        (incomingOrigin && (incomingOrigin.includes('localhost') || incomingOrigin.includes('127.0.0.1'))) ||
+        host.includes('localhost') ||
+        host.includes('127.0.0.1');
+
+      let redirectUri: string;
+      if (req.query.redirectUri) {
+        redirectUri = req.query.redirectUri as string;
+      } else if (isLocal) {
+        const port = host.split(':')[1] || '5000';
+        redirectUri = `http://localhost:${port}/api/auth/google/callback`;
+      } else {
+        redirectUri = env.GOOGLE_CALLBACK_URL || `${env.APP_URL}/api/auth/google/callback`;
+      }
+
       const url = authService.getGoogleAuthUrl({
         userType: req.query.userType as string,
-        redirectUri: req.query.redirectUri as string,
+        redirectUri,
+        frontendOrigin: incomingOrigin,
       });
       return sendSuccess({
         res,
@@ -83,12 +102,22 @@ export class AuthController {
   }
 
   async googleCallback(req: Request, res: Response, next: NextFunction) {
+    let appUrl = 'http://localhost:5173';
+    const state = req.query.state as string;
+    if (state) {
+      try {
+        const decoded = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+        if (decoded.frontendOrigin) {
+          appUrl = decoded.frontendOrigin.replace(/\/$/, '');
+        }
+      } catch (_) {}
+    } else if (process.env.NEXT_PUBLIC_APP_URL) {
+      appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    }
+
     try {
       const code = req.query.code as string;
-      const state = req.query.state as string;
       const error = req.query.error as string;
-
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
 
       if (error) {
         return res.redirect(`${appUrl}/?error=${encodeURIComponent(error)}`);
@@ -101,7 +130,7 @@ export class AuthController {
       const result = await authService.handleGoogleCallback(code, state);
       return res.redirect(`${appUrl}/?token=${result.token}&google_auth=success`);
     } catch (err: any) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
+      console.error('[Google OAuth Callback Error]:', err);
       return res.redirect(`${appUrl}/?error=${encodeURIComponent(err.message || 'Google OAuth failed')}`);
     }
   }

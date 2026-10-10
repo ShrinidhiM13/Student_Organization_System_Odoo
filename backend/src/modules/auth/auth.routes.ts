@@ -24,6 +24,7 @@ router.post('/forgot-password', authRateLimiter, validate(forgotPasswordSchema),
 router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), controller.resetPassword);
 router.get('/google/url', controller.getGoogleAuthUrl);
 router.get('/google/callback', controller.googleCallback);
+router.get('/callback/google', controller.googleCallback);
 router.post('/google/verify', controller.verifyGoogleToken);
 router.post('/google', validate(googleAuthSchema), controller.googleAuth);
 router.get('/me', requireAuth, controller.getMe);
