@@ -1,0 +1,183 @@
+// ==============================================================================
+// STUDENT ORGANIZATION SYSTEM - PRISMA SCHEMA
+// ==============================================================================
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// Foundational platform metadata and system configuration records
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String   @db.Text
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+/// User account entity
+model User {
+  id              String    @id @default(uuid())
+  name            String
+  email           String    @unique
+  passwordHash    String?   @map("password_hash")
+  status          String    @default("PENDING_VERIFICATION") // PENDING_VERIFICATION, ACTIVE, SUSPENDED
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relationships
+  oauthIdentities         OAuthIdentity[]
+  verificationChallenges  VerificationChallenge[]
+  refreshTokens           RefreshToken[]
+  userRoles               UserRole[]
+  organizationMemberships OrganizationMembership[]
+
+  @@map("users")
+}
+
+/// External OAuth identities linked to user accounts (e.g. Google OIDC)
+model OAuthIdentity {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  provider       String   // e.g. "google"
+  providerUserId String   @map("provider_user_id") // Google stable subject identifier (`sub`)
+  email          String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+/// One-time password (OTP) verification challenges (email verification & password recovery)
+model VerificationChallenge {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  email          String
+  type           String    // "EMAIL_VERIFICATION", "PASSWORD_RESET"
+  otpHash        String    @map("otp_hash")
+  expiresAt      DateTime  @map("expires_at")
+  consumedAt     DateTime? @map("consumed_at")
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  maxAttempts    Int       @default(5) @map("max_attempts")
+  lastSentAt     DateTime  @default(now()) @map("last_sent_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, consumedAt])
+  @@index([email, type])
+  @@map("verification_challenges")
+}
+
+/// Server-side refresh token records for token rotation & revocation detection
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  familyId  String   @map("family_id")
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Organization entity
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships OrganizationMembership[]
+  userRoles   UserRole[]
+
+  @@map("organizations")
+}
+
+/// User membership inside an Organization
+model OrganizationMembership {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  userId         String    @map("user_id")
+  status         String    @default("ACTIVE") // ACTIVE, PENDING, INACTIVE
+  joinedAt       DateTime  @default(now()) @map("joined_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_memberships")
+}
+
+/// System or organizational role
+model Role {
+  id    String @id @default(uuid())
+  name  String @unique // e.g. "SUPER_ADMIN", "ORG_ADMIN", "MEMBER"
+  scope String @default("ORGANIZATION") // "PLATFORM", "ORGANIZATION"
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+/// Granular permission key
+model Permission {
+  id          String @id @default(uuid())
+  key         String @unique // e.g. "members.read", "events.create"
+  description String?
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+/// Join table for Role to Permissions
+model RolePermission {
+  id           String @id @default(uuid())
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+/// Role assignment for a user, optionally scoped to an organization
+model UserRole {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  roleId         String   @map("role_id")
+  organizationId String?  @map("organization_id")
+  assignedBy     String?  @map("assigned_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId, organizationId])
+  @@map("user_roles")
+}

@@ -18,13 +18,15 @@ env.txt
 *.cert
 *.crt
 
-# Allow committing template example
-!.env.example
+# Ignore template example as requested
+.env.example
+*.env.example
 
 # ------------------------------------------------------------------------------
 # 2. Dependencies
 # ------------------------------------------------------------------------------
 node_modules/
+**/node_modules/
 .pnp
 .pnp.js
 .yarn/install-state.gz
@@ -36,6 +38,7 @@ node_modules/
 out/
 build/
 dist/
+**/dist/
 .output/
 
 # ------------------------------------------------------------------------------
