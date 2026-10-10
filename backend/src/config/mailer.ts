@@ -1,15 +1,18 @@
 import nodemailer from 'nodemailer';
 import { env } from './env';
 
+const cleanUser = env.SMTP_USER?.trim().replace(/^["']|["']$/g, '');
+const cleanPass = env.SMTP_PASS?.trim().replace(/\s+/g, '').replace(/^["']|["']$/g, '');
+
 export const mailer = nodemailer.createTransport({
-  host: env.SMTP_HOST,
-  port: env.SMTP_PORT,
-  secure: env.SMTP_SECURE,
+  host: env.SMTP_HOST || 'smtp.gmail.com',
+  port: env.SMTP_PORT || 465,
+  secure: env.SMTP_SECURE ?? true,
   auth:
-    env.SMTP_USER && env.SMTP_PASS
+    cleanUser && cleanPass
       ? {
-          user: env.SMTP_USER,
-          pass: env.SMTP_PASS,
+          user: cleanUser,
+          pass: cleanPass,
         }
       : undefined,
   tls: {
@@ -29,24 +32,32 @@ export async function sendEmail({
   text?: string;
 }) {
   try {
-    if (!env.SMTP_USER || !env.SMTP_PASS) {
-      console.log(`[SMTP DEV SIMULATION] To: ${to} | Subject: ${subject}`);
-      console.log(`[SMTP DEV BODY]: ${text || html}`);
+    if (!cleanUser || !cleanPass) {
+      console.log(`\n[SMTP SIMULATION] To: ${to} | Subject: ${subject}`);
+      console.log(`[SMTP SIMULATION BODY]: ${text || html}\n`);
       return { messageId: 'simulated-' + Date.now() };
     }
 
     const info = await mailer.sendMail({
-      from: env.SMTP_FROM,
+      from: env.SMTP_FROM || `Skyline Student Org <${cleanUser}>`,
       to,
       subject,
       text: text || html.replace(/<[^>]*>?/gm, ''),
       html,
     });
-    console.log(`[SMTP Sent] Message to ${to} id: ${info.messageId}`);
+    console.log(`✅ [SMTP Sent] Email delivered to ${to} (MessageId: ${info.messageId})`);
     return info;
   } catch (err: any) {
-    console.error(`[SMTP Error] Failed sending email to ${to}:`, err.message);
-    // In dev/test don't crash the entire flow if SMTP credentials has app-password issue
+    console.error(`❌ [SMTP Error] Failed sending email to ${to}:`, err.message);
+    if (err.message?.includes('535') || err.message?.includes('BadCredentials')) {
+      console.error(
+        `⚠️  Google Gmail rejected SMTP login for '${cleanUser}'.\n` +
+        `    To fix this in your Google Account:\n` +
+        `    1. Go to https://myaccount.google.com/apppasswords\n` +
+        `    2. Create a new App Password named "Skyline"\n` +
+        `    3. Paste the 16-character code into SMTP_PASS in .env\n`
+      );
+    }
     return { error: err.message };
   }
 }

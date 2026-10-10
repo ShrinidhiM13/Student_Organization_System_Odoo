@@ -96,6 +96,10 @@ export class AuthService {
       },
     });
 
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE SIGNUP OTP CODE]: ${otp} for ${data.email}`);
+    console.log(`======================================================\n`);
+
     // Send OTP via SMTP
     await sendEmail({
       to: data.email.toLowerCase(),
@@ -231,6 +235,10 @@ export class AuthService {
         expiresAt,
       },
     });
+
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE RESENT OTP CODE]: ${otp} for ${email}`);
+    console.log(`======================================================\n`);
 
     await sendEmail({
       to: email.toLowerCase(),
@@ -572,6 +580,10 @@ export class AuthService {
         expiresAt,
       },
     });
+
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE PASSWORD RESET OTP CODE]: ${otp} for ${normalizedEmail}`);
+    console.log(`======================================================\n`);
 
     // Send email with OTP
     await sendEmail({
