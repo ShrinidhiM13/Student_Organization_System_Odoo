@@ -25,8 +25,13 @@ export class AuthService {
     name: string;
     email: string;
     password: string;
-    userType: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER';
+    confirmPassword?: string;
+    userType?: string;
+    role?: string;
   }) {
+    const rawType = data.userType || data.role || 'MEMBER';
+    const effectiveRole: Role = rawType === 'VISITOR' ? Role.BUYER_VISITOR : (rawType as Role);
+
     const existingUser = await prisma.user.findUnique({
       where: { email: data.email.toLowerCase() },
     });
@@ -42,7 +47,7 @@ export class AuthService {
         data: {
           name: data.name,
           passwordHash,
-          primaryRole: data.userType as Role,
+          primaryRole: effectiveRole,
         },
       });
     } else {
@@ -52,12 +57,12 @@ export class AuthService {
           name: data.name,
           email: data.email.toLowerCase(),
           passwordHash,
-          primaryRole: data.userType as Role,
+          primaryRole: effectiveRole,
           status: UserStatus.PENDING_VERIFICATION,
           isEmailVerified: false,
           roleAssignments: {
             create: {
-              role: data.userType as Role,
+              role: effectiveRole,
               scope: 'GLOBAL',
               reason: 'Initial registration choice',
             },
@@ -103,17 +108,19 @@ export class AuthService {
 
     return {
       email: data.email.toLowerCase(),
-      userType: data.userType,
+      userType: effectiveRole,
+      otp,
       message: 'Verification code sent to registered email address.',
     };
   }
 
-  async verifyOtp(data: { email: string; code: string; type: OtpType }) {
+  async verifyOtp(data: { email: string; code: string; type?: OtpType }) {
     const email = data.email.toLowerCase();
+    const effectiveType = data.type || OtpType.SIGNUP;
     const otpRecord = await prisma.otpCode.findFirst({
       where: {
         email,
-        type: data.type,
+        type: effectiveType,
         consumed: false,
       },
       orderBy: { createdAt: 'desc' },
@@ -236,7 +243,7 @@ export class AuthService {
       `,
     });
 
-    return { message: 'A new verification code has been sent to your email.' };
+    return { otp, message: 'A new verification code has been sent to your email.' };
   }
 
   async login(data: { email: string; password: string }) {

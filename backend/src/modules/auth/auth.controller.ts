@@ -21,7 +21,11 @@ export class AuthController {
 
   async verifyOtp(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await authService.verifyOtp(req.body);
+      const code = req.body.code || req.body.otp;
+      const result = await authService.verifyOtp({
+        ...req.body,
+        code,
+      });
       return sendSuccess({
         res,
         statusCode: 200,

@@ -115,6 +115,8 @@ export class MembershipService {
       keyId: env.RAZORPAY_KEY_ID,
       transactionId: transaction.id,
       plan,
+      razorpayOrder: rzpOrder,
+      subscription: { id: transaction.id, planId },
     };
   }
 
@@ -127,7 +129,7 @@ export class MembershipService {
     razorpaySignature,
   }: {
     userId: string;
-    planId: string;
+    planId?: string;
     razorpayOrderId: string;
     razorpayPaymentId: string;
     razorpaySignature: string;
@@ -143,8 +145,18 @@ export class MembershipService {
       throw new BadRequestError('Invalid payment signature verification failed.');
     }
 
+    let resolvedPlanId = planId;
+    if (!resolvedPlanId) {
+      const tx = await prisma.paymentTransaction.findFirst({
+        where: { razorpayOrderId },
+      });
+      if (tx && (tx.metadata as any)?.planId) {
+        resolvedPlanId = (tx.metadata as any).planId;
+      }
+    }
+
     const plan = await prisma.membershipPlan.findUnique({
-      where: { id: planId },
+      where: { id: resolvedPlanId },
     });
     if (!plan) throw new NotFoundError('Plan not found');
 
@@ -173,7 +185,7 @@ export class MembershipService {
       const sub = await tx.membershipSubscription.create({
         data: {
           userId,
-          planId,
+          planId: plan.id,
           startDate,
           endDate,
           status: SubscriptionStatus.ACTIVE,

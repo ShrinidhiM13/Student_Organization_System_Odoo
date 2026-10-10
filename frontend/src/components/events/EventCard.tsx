@@ -23,6 +23,7 @@ export interface EventItem {
   imageUrl?: string;
   ticketPrice: number | string;
   memberTicketPrice?: number | string;
+  sponsors?: Array<{ id: string; name: string; logoUrl?: string; contributionAmount?: number }>;
 }
 
 interface EventCardProps {
@@ -159,6 +160,21 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
               <span className="truncate">{displayVenue}</span>
             </div>
           </div>
+
+          {/* Sponsors Highlight */}
+          {event.sponsors && event.sponsors.length > 0 && (
+            <div className="pt-2 border-t border-black/5 flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-black">Sponsored by:</span>
+              {event.sponsors.map((s, idx) => (
+                <span
+                  key={s.id || idx}
+                  className="text-[10px] font-semibold bg-[#6ca2fc]/20 text-black border border-black/20 px-2 py-0.5 rounded-full"
+                >
+                  {s.name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Occupancy Progress */}

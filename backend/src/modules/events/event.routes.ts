@@ -22,6 +22,7 @@ router.patch('/:id', requireEventHead('id'), controller.updateEvent);
 
 // Volunteer can join an event
 router.post('/:id/volunteer', controller.volunteer);
+router.post('/:id/volunteer-apply', controller.volunteer);
 
 // Tasks management
 router.get('/:id/tasks', controller.getTasks);

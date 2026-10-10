@@ -109,12 +109,19 @@ const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' '
 
     setLoading(true);
     try {
-      await api.post('/auth/signup', {
+      const targetRole = selectedRole === 'VISITOR' ? 'BUYER_VISITOR' : selectedRole;
+      const res = await api.post('/auth/signup', {
         name,
         email,
         password,
-        role: selectedRole,
+        confirmPassword,
+        userType: targetRole,
+        role: targetRole,
       });
+
+      if (res.data?.data?.otp) {
+        console.log('[Skyline OTP]:', res.data.data.otp);
+      }
 
       addToast({
         type: 'info',
@@ -123,7 +130,8 @@ const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' '
       });
       setMode('otp');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Signup failed');
+      console.error('[Signup Error]:', err);
+      setError(err.response?.data?.message || err.message || 'Signup failed');
     } finally {
       setLoading(false);
     }
@@ -139,6 +147,7 @@ const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' '
       const res = await api.post('/auth/verify-otp', {
         email,
         code: otp,
+        type: 'SIGNUP',
       });
 
       const { user, token } = res.data.data;
@@ -151,7 +160,8 @@ const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' '
       closeAuthModal();
       setActiveTab('dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid or expired OTP');
+      console.error('[Verify OTP Error]:', err);
+      setError(err.response?.data?.message || err.message || 'Invalid or expired OTP');
     } finally {
       setLoading(false);
     }
@@ -162,14 +172,18 @@ const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' '
     setResendingOtp(true);
     setError(null);
     try {
-      await api.post('/auth/resend-otp', { email });
+      const res = await api.post('/auth/resend-otp', { email, type: 'SIGNUP' });
+      if (res.data?.data?.otp) {
+        console.log('[Resent Skyline OTP]:', res.data.data.otp);
+      }
       addToast({
         type: 'info',
         title: 'OTP Resent',
         message: 'A fresh verification code has been dispatched.',
       });
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not resend OTP');
+      console.error('[Resend OTP Error]:', err);
+      setError(err.response?.data?.message || err.message || 'Could not resend OTP');
     } finally {
       setResendingOtp(false);
     }

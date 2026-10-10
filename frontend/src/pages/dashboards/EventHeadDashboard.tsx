@@ -245,7 +245,7 @@ export const EventHeadDashboard: React.FC = () => {
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <a
-                          href={`tel:+919876543210`}
+                          href={`tel:${att.user?.phone || '+919876543210'}`}
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-black bg-white hover:bg-black hover:text-white border border-black px-2.5 py-1 rounded-full transition-all"
                         >
                           <Phone className="w-3 h-3" />

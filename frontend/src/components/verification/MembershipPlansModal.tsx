@@ -64,7 +64,8 @@ export const MembershipPlansModal: React.FC = () => {
           handler: async (response: any) => {
             try {
               await api.post('/memberships/verify-payment', {
-                subscriptionId: subscription.id,
+                planId: activePlan.id,
+                subscriptionId: subscription?.id,
                 razorpayPaymentId: response.razorpay_payment_id,
                 razorpayOrderId: response.razorpay_order_id,
                 razorpaySignature: response.razorpay_signature,

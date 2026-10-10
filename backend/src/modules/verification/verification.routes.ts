@@ -19,6 +19,7 @@ router.post('/student/review', requirePresident, controller.reviewStudent);
 router.post('/student/:id/review', requirePresident, controller.reviewStudent);
 
 router.get('/volunteer/list', requirePresident, controller.listVolunteer);
+router.get('/volunteer/pending', requirePresident, controller.listVolunteer);
 router.post('/volunteer/review', requirePresident, controller.reviewVolunteer);
 router.post('/volunteer/:id/review', requirePresident, controller.reviewVolunteer);
 

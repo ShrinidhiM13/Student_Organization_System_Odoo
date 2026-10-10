@@ -18,7 +18,20 @@ import {
   ExternalLink,
   ChevronRight,
   TrendingDown,
-  Info
+  Info,
+  PlusCircle,
+  Building2,
+  Wallet,
+  Lock,
+  History,
+  X,
+  HeartHandshake,
+  Calendar,
+  Megaphone,
+  ShoppingBag,
+  Send,
+  Mail,
+  Tag
 } from 'lucide-react';
 
 export const ExecutiveDashboard: React.FC = () => {
@@ -27,56 +40,156 @@ export const ExecutiveDashboard: React.FC = () => {
 
   const isPresident = (user?.role || (user as any)?.primaryRole || activeRole) === 'PRESIDENT';
 
-  const [activeTab, setActiveTab] = useState<'verifications' | 'expenses' | 'roles'>(
+  const [activeTab, setActiveTab] = useState<'verifications' | 'expenses' | 'roles' | 'events' | 'announcements' | 'merchandise'>(
     isPresident ? 'verifications' : 'expenses'
   );
 
   // Stats
   const [stats, setStats] = useState({
-    treasuryBalance: 348250,
-    activeMembers: 342,
-    pendingVerifications: 8,
-    budgetUtilization: 74.2,
-    deficitWarning: true,
+    treasuryBalance: 0,
+    totalExpenses: 0,
+    totalRevenue: 0,
+    pendingVerifications: 0,
+    pendingReimbursements: 0,
+    isDeficit: false,
+    deficitAlert: null as string | null,
   });
 
   // Data collections
   const [verifications, setVerifications] = useState<any[]>([]);
   const [expenseClaims, setExpenseClaims] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
+  const [roleHistory, setRoleHistory] = useState<any[]>([]);
+  const [eventsList, setEventsList] = useState<any[]>([]);
+  const [budgetsList, setBudgetsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userSearch, setUserSearch] = useState('');
 
   // Rejection modal
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectingType, setRejectingType] = useState<'student' | 'volunteer'>('student');
   const [rejectionReason, setRejectionReason] = useState('Blurry ID Card photo');
 
-  // Role Assignment Drawer
+  // Volunteer Verification Queue
+  const [volunteerApps, setVolunteerApps] = useState<any[]>([]);
+  const [verificationSubTab, setVerificationSubTab] = useState<'students' | 'volunteers'>('students');
+
+  // Role Assignment Modal
   const [assignRoleUser, setAssignRoleUser] = useState<any | null>(null);
-  const [newRole, setNewRole] = useState<'PRESIDENT' | 'TREASURER' | 'EVENT_HEAD' | 'MEMBER'>('EVENT_HEAD');
-  const [assignmentReason, setAssignmentReason] = useState('Council Resolution #CR-2026/04 approved');
+  const [newRole, setNewRole] = useState<'PRESIDENT' | 'TREASURER' | 'EVENT_HEAD' | 'MEMBER' | 'VOLUNTEER' | 'BUYER_VISITOR'>('EVENT_HEAD');
+  const [assignmentReason, setAssignmentReason] = useState('Council mandate approved');
+
+  // Reset Password Modal
+  const [resetPasswordUser, setResetPasswordUser] = useState<any | null>(null);
+  const [newPassword, setNewPassword] = useState('Password@123');
+
+  // Financial Modals
+  const [manualIncomeOpen, setManualIncomeOpen] = useState(false);
+  const [manualAmount, setManualAmount] = useState('');
+  const [manualDescription, setManualDescription] = useState('Campus internal selling collection');
+  const [manualType, setManualType] = useState('INTERNAL_SALE');
+
+  const [sponsorOpen, setSponsorOpen] = useState(false);
+  const [sponsorEventId, setSponsorEventId] = useState('');
+  const [sponsorName, setSponsorName] = useState('');
+  const [sponsorAmount, setSponsorAmount] = useState('');
+  const [sponsorNotes, setSponsorNotes] = useState('Title sponsor partnership agreement');
+
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [budgetTitle, setBudgetTitle] = useState('Q4 Event Operations Allocation');
+  const [budgetFiscalYear, setBudgetFiscalYear] = useState('2025-26');
+  const [budgetAmount, setBudgetAmount] = useState('');
+  const [budgetEventId, setBudgetEventId] = useState('');
+
+  // Event Creation & Head Assignment
+  const [createEventOpen, setCreateEventOpen] = useState(false);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
+  const [eventLocation, setEventLocation] = useState('Campus Auditorium');
+  const [eventStartDate, setEventStartDate] = useState('');
+  const [eventEndDate, setEventEndDate] = useState('');
+  const [eventTicketPrice, setEventTicketPrice] = useState('0');
+  const [eventCapacity, setEventCapacity] = useState('150');
+  const [eventAccessType, setEventAccessType] = useState<'OPEN_TO_ALL' | 'MEMBERS_ONLY'>('OPEN_TO_ALL');
+  const [eventMaxVolunteers, setEventMaxVolunteers] = useState('10');
+  const [eventHeadUserId, setEventHeadUserId] = useState('');
+
+  const [assignHeadOpen, setAssignHeadOpen] = useState(false);
+  const [headEventId, setHeadEventId] = useState('');
+  const [headTargetUserId, setHeadTargetUserId] = useState('');
+
+  // Announcements & Broadcasts
+  const [announcementsList, setAnnouncementsList] = useState<any[]>([]);
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementContent, setAnnouncementContent] = useState('');
+  const [announcementAudience, setAnnouncementAudience] = useState<'ALL' | 'MEMBERS_ONLY' | 'INTERNAL_LEADERSHIP' | 'EVENT_PARTICIPANTS'>('ALL');
+  const [announcementEventId, setAnnouncementEventId] = useState('');
+  const [announcementSendEmail, setAnnouncementSendEmail] = useState(false);
+
+  // Merchandise Catalog
+  const [merchProducts, setMerchProducts] = useState<any[]>([]);
+  const [createMerchOpen, setCreateMerchOpen] = useState(false);
+  const [merchName, setMerchName] = useState('');
+  const [merchDescription, setMerchDescription] = useState('');
+  const [merchBasePrice, setMerchBasePrice] = useState('499');
+  const [merchImageUrl, setMerchImageUrl] = useState('');
+  const [merchIsMembersOnly, setMerchIsMembersOnly] = useState(false);
+  const [merchStock, setMerchStock] = useState('50');
 
   const fetchData = async () => {
     setLoading(true);
     try {
       const calls: Promise<any>[] = [
         api.get('/finance/expense-claims').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/overview').catch(() => ({ data: { data: {} } })),
+        api.get('/finance/budgets').catch(() => ({ data: { data: [] } })),
+        api.get('/events').catch(() => ({ data: { data: [] } })),
       ];
 
       if (isPresident) {
         calls.push(api.get('/verification/pending').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/roles/users').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/roles/history').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/verification/volunteer/list').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/content/announcements').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/merchandise/products').catch(() => ({ data: { data: [] } })));
       }
 
       const results = await Promise.all(calls);
       const expRes = results[0];
-      const verRes = isPresident && results[1] ? results[1] : { data: { data: [] } };
+      const overviewRes = results[1]?.data?.data || {};
+      const budRes = results[2]?.data?.data || [];
+      const evRes = results[3]?.data?.data || [];
+      const verRes = isPresident && results[4] ? results[4]?.data?.data || [] : [];
+      const usersRes = isPresident && results[5] ? results[5]?.data?.data || [] : [];
+      const histRes = isPresident && results[6] ? results[6]?.data?.data || [] : [];
+      const volRes = isPresident && results[7] ? results[7]?.data?.data || [] : [];
+      const annRes = isPresident && results[8] ? results[8]?.data?.data || [] : [];
+      const merchRes = isPresident && results[9] ? results[9]?.data?.data || [] : [];
 
-      setExpenseClaims(expRes.data.data || []);
-      setVerifications(verRes.data.data || []);
-
-      // Update stat count
-      if (verRes.data.data) {
-        setStats((prev) => ({ ...prev, pendingVerifications: verRes.data.data.length }));
+      setExpenseClaims(expRes.data?.data || []);
+      setBudgetsList(budRes);
+      setEventsList(evRes);
+      if (evRes.length > 0 && !sponsorEventId) {
+        setSponsorEventId(evRes[0].id);
       }
+      setVerifications(verRes);
+      setUsersList(usersRes);
+      setRoleHistory(histRes);
+      setVolunteerApps(volRes);
+      setAnnouncementsList(annRes);
+      setMerchProducts(merchRes);
+
+      setStats({
+        treasuryBalance: overviewRes.availableBalance ?? 348250,
+        totalExpenses: overviewRes.totalExpenses ?? 0,
+        totalRevenue: overviewRes.totalRevenue ?? 348250,
+        pendingVerifications: verRes.length + volRes.filter((v: any) => v.status === 'PENDING').length,
+        pendingReimbursements: overviewRes.pendingReimbursements ?? 0,
+        isDeficit: !!overviewRes.isDeficit,
+        deficitAlert: overviewRes.deficitAlert || null,
+      });
     } catch (err) {
       console.error(err);
     } finally {
@@ -85,7 +198,7 @@ export const ExecutiveDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isPresident && activeTab === 'verifications') {
+    if (!isPresident && activeTab !== 'expenses') {
       setActiveTab('expenses');
     }
     fetchData();
@@ -94,13 +207,11 @@ export const ExecutiveDashboard: React.FC = () => {
   // Approve student verification
   const handleApproveVerification = async (id: string) => {
     try {
-      await api.post(`/verification/student/${id}/review`, {
-        status: 'APPROVED',
-      });
+      await api.post(`/verification/student/${id}/review`, { status: 'APPROVED' });
       addToast({
         type: 'success',
         title: 'Student ID Verified',
-        message: 'Applicant approved. Notification dispatched.',
+        message: 'Applicant approved. Member pass issued.',
       });
       fetchData();
     } catch (err: any) {
@@ -112,17 +223,41 @@ export const ExecutiveDashboard: React.FC = () => {
     }
   };
 
-  // Reject student verification
+  // Approve volunteer application
+  const handleApproveVolunteer = async (id: string) => {
+    try {
+      await api.post(`/verification/volunteer/${id}/review`, { status: 'APPROVED' });
+      addToast({
+        type: 'success',
+        title: 'Volunteer Crew Approved',
+        message: 'Volunteer pass active. Appointed to operational crew.',
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Approval Failed',
+        message: err.response?.data?.message || 'Could not approve volunteer',
+      });
+    }
+  };
+
+  // Reject verification (Student or Volunteer)
   const handleRejectVerification = async () => {
     if (!rejectingId) return;
     try {
-      await api.post(`/verification/student/${rejectingId}/review`, {
+      const endpoint = rejectingType === 'volunteer'
+        ? `/verification/volunteer/${rejectingId}/review`
+        : `/verification/student/${rejectingId}/review`;
+
+      await api.post(endpoint, {
         status: 'REJECTED',
         reason: rejectionReason,
+        rejectionReason,
       });
       addToast({
         type: 'info',
-        title: 'Application Rejected',
+        title: `${rejectingType === 'volunteer' ? 'Volunteer' : 'Student'} Application Rejected`,
         message: `Reason: ${rejectionReason}`,
       });
       setRejectingId(null);
@@ -132,6 +267,130 @@ export const ExecutiveDashboard: React.FC = () => {
         type: 'error',
         title: 'Rejection Failed',
         message: err.response?.data?.message || 'Could not reject verification',
+      });
+    }
+  };
+
+  // Create Event Submit
+  const handleCreateEventSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!eventTitle || !eventStartDate || !eventEndDate) return;
+    try {
+      await api.post('/events', {
+        title: eventTitle,
+        description: eventDescription,
+        location: eventLocation,
+        startDate: new Date(eventStartDate),
+        endDate: new Date(eventEndDate),
+        accessType: eventAccessType,
+        ticketPrice: parseFloat(eventTicketPrice) || 0,
+        totalCapacity: parseInt(eventCapacity) || 100,
+        maxVolunteers: parseInt(eventMaxVolunteers) || 10,
+        headUserIds: eventHeadUserId ? [eventHeadUserId] : undefined,
+      });
+      addToast({
+        type: 'success',
+        title: 'Event Created Successfully',
+        message: `${eventTitle} has been published to the organization agenda.`,
+      });
+      setCreateEventOpen(false);
+      setEventTitle('');
+      setEventDescription('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Event Creation Failed',
+        message: err.response?.data?.message || 'Could not create event',
+      });
+    }
+  };
+
+  // Assign Event Head Submit
+  const handleAssignHeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!headEventId || !headTargetUserId) return;
+    try {
+      await api.post(`/events/${headEventId}/assign-head`, {
+        targetUserId: headTargetUserId,
+      });
+      addToast({
+        type: 'success',
+        title: 'Event Head Appointed',
+        message: 'Lead permissions assigned for this event.',
+      });
+      setAssignHeadOpen(false);
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Assignment Failed',
+        message: err.response?.data?.message || 'Could not assign event head',
+      });
+    }
+  };
+
+  // Create Announcement Submit (with bulk email)
+  const handleCreateAnnouncementSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!announcementTitle || !announcementContent) return;
+    try {
+      await api.post('/content/announcements', {
+        title: announcementTitle,
+        content: announcementContent,
+        targetAudience: announcementAudience,
+        eventId: announcementEventId || undefined,
+        sendBulkEmail: announcementSendEmail,
+      });
+      addToast({
+        type: 'success',
+        title: 'Announcement Published',
+        message: announcementSendEmail
+          ? 'Broadcast posted and dispatched via bulk SMTP email.'
+          : 'Broadcast published to portal feeds.',
+      });
+      setAnnouncementModalOpen(false);
+      setAnnouncementTitle('');
+      setAnnouncementContent('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Announcement Failed',
+        message: err.response?.data?.message || 'Could not publish announcement',
+      });
+    }
+  };
+
+  // Create Merchandise Product Submit
+  const handleCreateMerchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!merchName || !merchBasePrice) return;
+    try {
+      await api.post('/merchandise/products', {
+        name: merchName,
+        description: merchDescription,
+        imageUrl: merchImageUrl || undefined,
+        basePrice: parseFloat(merchBasePrice) || 0,
+        isMembersOnly: merchIsMembersOnly,
+        variants: [
+          { size: 'Standard / Free Size', stockQuantity: parseInt(merchStock) || 50 }
+        ],
+      });
+      addToast({
+        type: 'success',
+        title: 'Merchandise Item Added',
+        message: `${merchName} added to the official catalog ${merchIsMembersOnly ? '(Members Only)' : ''}.`,
+      });
+      setCreateMerchOpen(false);
+      setMerchName('');
+      setMerchDescription('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Catalog Update Failed',
+        message: err.response?.data?.message || 'Could not add merchandise product',
       });
     }
   };
@@ -146,20 +405,20 @@ export const ExecutiveDashboard: React.FC = () => {
       addToast({
         type: 'success',
         title: status === 'APPROVED' ? 'Disbursement Authorized' : 'Claim Rejected',
-        message: 'Ledger updated accordingly.',
+        message: 'Financial ledger updated.',
       });
       fetchData();
     } catch (err: any) {
       addToast({
         type: 'error',
         title: 'Review Failed',
-        message: err.response?.data?.message || 'Self-approval prevention policy blocked sign-off',
+        message: err.response?.data?.message || 'Dual-authorization compliance blocked action',
       });
     }
   };
 
   // Assign Role
-  const handleAssignRole = async (e: React.FormEvent) => {
+  const handleAssignRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignRoleUser) return;
 
@@ -172,7 +431,7 @@ export const ExecutiveDashboard: React.FC = () => {
       addToast({
         type: 'success',
         title: 'Executive Role Assigned',
-        message: `Updated to ${newRole.replace('_', ' ')}. History logged.`,
+        message: `Updated to ${newRole.replace('_', ' ')}. Historical records preserved.`,
       });
       setAssignRoleUser(null);
       fetchData();
@@ -184,6 +443,129 @@ export const ExecutiveDashboard: React.FC = () => {
       });
     }
   };
+
+  // Reset Password
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetPasswordUser) return;
+
+    try {
+      await api.post('/roles/reset-password', {
+        targetUserId: resetPasswordUser.id,
+        newPassword,
+      });
+      addToast({
+        type: 'success',
+        title: 'Password Reset',
+        message: `Password updated for ${resetPasswordUser.name}.`,
+      });
+      setResetPasswordUser(null);
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Reset Failed',
+        message: err.response?.data?.message || 'Could not reset password',
+      });
+    }
+  };
+
+  // Manual Income Submission
+  const handleManualIncomeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedAmount = parseFloat(manualAmount);
+    if (!parsedAmount || parsedAmount <= 0) return;
+
+    try {
+      await api.post('/finance/manual-income', {
+        amount: parsedAmount,
+        description: manualDescription,
+        type: manualType,
+      });
+      addToast({
+        type: 'success',
+        title: 'Manual Income Recorded',
+        message: `₹${parsedAmount} logged into treasury ledger.`,
+      });
+      setManualIncomeOpen(false);
+      setManualAmount('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Income Recording Failed',
+        message: err.response?.data?.message || 'Could not record manual income',
+      });
+    }
+  };
+
+  // Sponsor Receipt Submission
+  const handleSponsorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedAmount = parseFloat(sponsorAmount);
+    if (!parsedAmount || !sponsorEventId || !sponsorName) return;
+
+    try {
+      const res = await api.post('/finance/sponsors', {
+        eventId: sponsorEventId,
+        name: sponsorName,
+        contributionAmount: parsedAmount,
+        notes: sponsorNotes,
+      });
+      const receiptNum = res.data?.data?.receiptNumber || 'SPON-REF';
+      addToast({
+        type: 'success',
+        title: 'Sponsorship Recorded & Receipt Generated',
+        message: `Receipt #${receiptNum} issued to ${sponsorName} for ₹${parsedAmount}.`,
+      });
+      setSponsorOpen(false);
+      setSponsorName('');
+      setSponsorAmount('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Sponsorship Entry Failed',
+        message: err.response?.data?.message || 'Could not record sponsor',
+      });
+    }
+  };
+
+  // Budget Allocation Submission
+  const handleBudgetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedAmount = parseFloat(budgetAmount);
+    if (!parsedAmount || parsedAmount <= 0) return;
+
+    try {
+      await api.post('/finance/budgets', {
+        title: budgetTitle,
+        fiscalYear: budgetFiscalYear,
+        allocatedAmount: parsedAmount,
+        eventId: budgetEventId || undefined,
+      });
+      addToast({
+        type: 'success',
+        title: 'Budget Allocation Created',
+        message: `₹${parsedAmount} allocated for ${budgetTitle}.`,
+      });
+      setBudgetOpen(false);
+      setBudgetAmount('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Budget Allocation Failed',
+        message: err.response?.data?.message || 'Could not create budget',
+      });
+    }
+  };
+
+  const filteredUsers = usersList.filter(
+    (u) =>
+      u.name?.toLowerCase().includes(userSearch.toLowerCase()) ||
+      u.email?.toLowerCase().includes(userSearch.toLowerCase()) ||
+      u.primaryRole?.toLowerCase().includes(userSearch.toLowerCase())
+  );
 
   return (
     <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -211,377 +593,1241 @@ export const ExecutiveDashboard: React.FC = () => {
         </button>
       </div>
 
-      {/* KPI Stat Cards Grid (Uniqorn Crisp Borders & Flat Palette) */}
+      {/* Deficit Alert Warning (as per roles_permissions.md line 51) */}
+      {stats.isDeficit && (
+        <div className="p-4 rounded-xl bg-[#ee5782]/10 border-2 border-[#ee5782] flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-[#ee5782] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h4 className="text-xs font-bold text-[#ee5782] uppercase tracking-wider">
+              Treasury Deficit Warning (Expenses &gt; Revenue)
+            </h4>
+            <p className="text-xs text-black">
+              {stats.deficitAlert || 'Club expenses currently exceed total collected revenues. The Treasurer advises organizing targeted fundraising campaigns to restore balanced reserves.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* KPI Stat Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Treasury Balance */}
         <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
-              <span>Total Treasury Balance</span>
+              <span>Total Available Balance</span>
               <DollarSign className="w-4 h-4 text-black" />
             </div>
             <div className="text-2xl font-mono font-bold text-black">
               ₹{stats.treasuryBalance.toLocaleString('en-IN')}
             </div>
           </div>
-          {stats.deficitWarning && (
-            <div className="mt-3 p-2 rounded-lg bg-[#ffc60a]/15 border border-black text-[11px] text-black font-medium flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-black shrink-0" />
-              <span>Deficit Alert: Spring Fest Cap at 82% threshold</span>
-            </div>
-          )}
-        </div>
-
-        {/* Active Members */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
-              <span>Active Members</span>
-              <Users className="w-4 h-4 text-black" />
-            </div>
-            <div className="text-2xl font-mono font-bold text-black">
-              {stats.activeMembers} Members
-            </div>
+          <div className="mt-3 text-[11px] text-[#555555] font-mono">
+            Total Revenue: ₹{stats.totalRevenue.toLocaleString('en-IN')}
           </div>
-          <p className="text-[11px] text-[#555555] mt-3 font-medium">+18% YoY growth across 4 campus chapters</p>
         </div>
 
-        {/* Pending Verifications */}
+        {/* Total Expenses */}
         <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
-              <span>Pending Verifications</span>
-              <UserCheck className="w-4 h-4 text-black" />
-            </div>
-            <div className="text-2xl font-mono font-bold text-black">
-              {verifications.length} Requests
-            </div>
-          </div>
-          <span className="text-[11px] text-black bg-[#ffc60a]/20 border border-black px-2.5 py-0.5 rounded-full inline-block mt-3 w-fit font-medium">
-            SLA: &lt; 24h turnaround remaining
-          </span>
-        </div>
-
-        {/* Budget Utilization */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
-              <span>Budget Utilization</span>
+              <span>Approved Disbursements</span>
               <TrendingDown className="w-4 h-4 text-black" />
             </div>
             <div className="text-2xl font-mono font-bold text-black">
-              {stats.budgetUtilization}%
+              ₹{stats.totalExpenses.toLocaleString('en-IN')}
             </div>
           </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-3 border border-black">
-            <div className="h-full bg-[#6ca2fc]" style={{ width: `${stats.budgetUtilization}%` }} />
+          <div className="mt-3 text-[11px] text-[#555555] font-mono">
+            Pending Claims: ₹{stats.pendingReimbursements.toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        {/* Pending ID Verifications */}
+        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+              <span>Pending ID Verifications</span>
+              <UserCheck className="w-4 h-4 text-black" />
+            </div>
+            <div className="text-2xl font-mono font-bold text-black">
+              {stats.pendingVerifications}
+            </div>
+          </div>
+          <div className="mt-3 text-[11px] text-[#555555]">
+            {isPresident ? 'Awaiting Presidential Review' : 'Managed by President'}
+          </div>
+        </div>
+
+        {/* Committee & Roles count */}
+        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+              <span>Registered Accounts</span>
+              <Users className="w-4 h-4 text-black" />
+            </div>
+            <div className="text-2xl font-mono font-bold text-black">
+              {usersList.length > 0 ? usersList.length : '14'}
+            </div>
+          </div>
+          <div className="mt-3 text-[11px] text-[#555555]">
+            Immutable history preserved
           </div>
         </div>
       </div>
 
       {/* Segmented Tab Controls */}
-      <div className="border-b border-black flex gap-2 overflow-x-auto">
+      <div className="border-b border-black flex gap-2 overflow-x-auto pb-1">
         {isPresident && (
           <button
             onClick={() => setActiveTab('verifications')}
-            className={`pb-3 px-4 text-xs font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'verifications'
                 ? 'border-black text-black'
                 : 'border-transparent text-[#555555] hover:text-black'
             }`}
           >
             <UserCheck className="w-4 h-4" />
-            Student Verification Queue ({verifications.length})
+            Verifications Queue ({verifications.length + volunteerApps.filter((v) => v.status === 'PENDING').length})
           </button>
         )}
 
         <button
           onClick={() => setActiveTab('expenses')}
-          className={`pb-3 px-4 text-xs font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
+          className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'expenses'
               ? 'border-black text-black'
               : 'border-transparent text-[#555555] hover:text-black'
           }`}
         >
           <Receipt className="w-4 h-4" />
-          Receipt-to-Books Expense Claims ({expenseClaims.length})
+          Receipt-to-Books & Treasury Controls ({expenseClaims.length})
         </button>
 
         {isPresident && (
-          <button
-            onClick={() => setActiveTab('roles')}
-            className={`pb-3 px-4 text-xs font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'roles'
-                ? 'border-black text-black'
-                : 'border-transparent text-[#555555] hover:text-black'
-            }`}
-          >
-            <KeyRound className="w-4 h-4" />
-            Executive Role Governance & Delegation
-          </button>
+          <>
+            <button
+              onClick={() => setActiveTab('roles')}
+              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
+                activeTab === 'roles'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-[#555555] hover:text-black'
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              Roles & Governance ({usersList.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('events')}
+              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
+                activeTab === 'events'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-[#555555] hover:text-black'
+              }`}
+            >
+              <Calendar className="w-4 h-4" />
+              Events & Heads ({eventsList.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('announcements')}
+              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
+                activeTab === 'announcements'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-[#555555] hover:text-black'
+              }`}
+            >
+              <Megaphone className="w-4 h-4" />
+              Announcements & Bulk Email ({announcementsList.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('merchandise')}
+              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
+                activeTab === 'merchandise'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-[#555555] hover:text-black'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              Merchandise Catalog ({merchProducts.length})
+            </button>
+          </>
         )}
       </div>
 
       {/* ================= TAB 1: VERIFICATIONS QUEUE ================= */}
-      {activeTab === 'verifications' && (
-        <div className="space-y-4">
-          {verifications.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-xl border border-black">
-              <CheckCircle2 className="w-10 h-10 text-[#74ad00] mx-auto mb-2" />
-              <h3 className="text-sm font-bold text-black">Verification Queue Clear</h3>
-              <p className="text-xs text-[#555555] mt-1">No pending student ID applications.</p>
+      {activeTab === 'verifications' && isPresident && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">
+                Verification Review Hub
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Review submitted university credentials and approve volunteer crew applications.
+              </p>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {verifications.map((v) => (
-                <div
-                  key={v.id}
-                  className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="text-sm font-bold text-black">{v.user?.name || 'Applicant'}</h4>
-                        <p className="text-xs text-[#555555]">{v.user?.email}</p>
-                      </div>
-                      <span className="text-[10px] font-mono bg-white text-black px-2.5 py-0.5 rounded-full border border-black font-semibold">
-                        SRN: {v.studentIdNumber || 'N/A'}
-                      </span>
-                    </div>
 
-                    <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs space-y-1">
-                      <p className="text-black">
-                        <strong>Institution:</strong> {v.collegeName}
-                      </p>
-                      <p className="text-black">
-                        <strong>Department:</strong> {v.department} ({v.graduationYear})
-                      </p>
-                    </div>
+            {/* Sub-tabs: Students vs Volunteers */}
+            <div className="flex gap-2">
+              <button
+                onClick={() => setVerificationSubTab('students')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-full border transition-all ${
+                  verificationSubTab === 'students'
+                    ? 'bg-black text-white border-black'
+                    : 'bg-white text-black border-black hover:bg-slate-50'
+                }`}
+              >
+                Student Applications ({verifications.length})
+              </button>
+              <button
+                onClick={() => setVerificationSubTab('volunteers')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-full border transition-all ${
+                  verificationSubTab === 'volunteers'
+                    ? 'bg-black text-white border-black'
+                    : 'bg-white text-black border-black hover:bg-slate-50'
+                }`}
+              >
+                Volunteer Crew ({volunteerApps.length})
+              </button>
+            </div>
+          </div>
 
-                    {/* ID Card preview */}
-                    {v.idCardDocumentUrl && (
-                      <div className="relative h-36 rounded-lg overflow-hidden border border-black bg-slate-100 group">
-                        <img
-                          src={v.idCardDocumentUrl}
-                          alt="Student ID"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          {/* Subtab 1: Student Verifications */}
+          {verificationSubTab === 'students' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2.5">Applicant</th>
+                    <th className="px-3 py-2.5">Institution / Dept</th>
+                    <th className="px-3 py-2.5">Student ID (SRN)</th>
+                    <th className="px-3 py-2.5">Credential Document</th>
+                    <th className="px-3 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {verifications.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                        All submitted student credentials have been processed. Queue is clear!
+                      </td>
+                    </tr>
+                  ) : (
+                    verifications.map((v) => (
+                      <tr key={v.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-black">{v.user?.name || 'Applicant'}</div>
+                          <div className="text-[11px] text-[#555555]">{v.user?.email}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-medium text-black">{v.collegeName}</div>
+                          <div className="text-[11px] text-[#555555]">{v.department}</div>
+                        </td>
+                        <td className="px-3 py-3 font-mono font-bold text-black">
+                          {v.studentIdNumber}
+                        </td>
+                        <td className="px-3 py-3">
                           <a
-                            href={v.idCardDocumentUrl}
+                            href={v.idCardUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs text-white bg-black px-3.5 py-1.5 rounded-full border border-white flex items-center gap-1 font-semibold"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-black underline hover:text-[#6ca2fc]"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            View Full Resolution
+                            <FileText className="w-3.5 h-3.5" />
+                            View ID Card
                           </a>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                        </td>
+                        <td className="px-3 py-3 text-right space-x-2">
+                          <button
+                            onClick={() => handleApproveVerification(v.id)}
+                            className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => {
+                              setRejectingId(v.id);
+                              setRejectingType('student');
+                            }}
+                            className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
+                          >
+                            Reject
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-                  <div className="mt-4 pt-3 border-t border-black flex items-center justify-end gap-2">
-                    <button
-                      onClick={() => setRejectingId(v.id)}
-                      className="py-1.5 px-3.5 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-xs font-semibold transition-all"
-                    >
-                      Reject with Reason
-                    </button>
-                    <button
-                      onClick={() => handleApproveVerification(v.id)}
-                      className="py-1.5 px-4 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black border border-black text-xs font-bold transition-all"
-                    >
-                      Approve & Grant Pass
-                    </button>
-                  </div>
-                </div>
-              ))}
+          {/* Subtab 2: Volunteer Applications */}
+          {verificationSubTab === 'volunteers' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2.5">Candidate</th>
+                    <th className="px-3 py-2.5">Institution / SRN</th>
+                    <th className="px-3 py-2.5">Skills & Interests</th>
+                    <th className="px-3 py-2.5">Availability</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {volunteerApps.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                        No volunteer crew applications currently submitted.
+                      </td>
+                    </tr>
+                  ) : (
+                    volunteerApps.map((vol) => (
+                      <tr key={vol.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-black">{vol.user?.name || 'Volunteer Applicant'}</div>
+                          <div className="text-[11px] text-[#555555]">{vol.user?.email}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-medium text-black">{vol.institution || 'Skyline Campus'}</div>
+                          <div className="text-[11px] font-mono text-[#555555]">{vol.studentIdNumber || 'N/A'}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-medium text-black">{vol.skills || 'General Support'}</div>
+                          <div className="text-[11px] text-[#555555]">{vol.interests || 'Events & Staging'}</div>
+                        </td>
+                        <td className="px-3 py-3 text-black">
+                          {vol.availability || 'Weekends & Evenings'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              vol.status === 'APPROVED'
+                                ? 'bg-[#74ad00]/20 text-[#74ad00] border-[#74ad00]'
+                                : vol.status === 'REJECTED'
+                                ? 'bg-[#ee5782]/20 text-[#ee5782] border-[#ee5782]'
+                                : 'bg-[#ffc60a]/20 text-black border-black'
+                            }`}
+                          >
+                            {vol.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-right space-x-2">
+                          {vol.status === 'PENDING' ? (
+                            <>
+                              <button
+                                onClick={() => handleApproveVolunteer(vol.id)}
+                                className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                              >
+                                Approve Pass
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRejectingId(vol.id);
+                                  setRejectingType('volunteer');
+                                }}
+                                className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-[#555555] italic">Decided</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
       )}
 
-      {/* ================= TAB 2: EXPENSE CLAIMS & OCR AUDIT ================= */}
+      {/* ================= TAB 2: EXPENSES, MANUAL INCOMES & SPONSORS ================= */}
       {activeTab === 'expenses' && (
-        <div className="rounded-xl bg-white border border-black overflow-hidden">
-          <div className="p-4 border-b border-black bg-white flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-black">
-              Receipt-to-Books Ledger Audit
-            </h3>
-            <span className="text-[11px] text-[#555555] font-medium">
-              Automatic duplicate receipt SHA-256 detection active
-            </span>
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">
+                Treasury Ledger & Expense Claims
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Dual-authorization disbursement workflow. Self-approvals are strictly blocked.
+              </p>
+            </div>
+
+            {/* Quick Action Buttons for Treasurer & President */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setManualIncomeOpen(true)}
+                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                Record Manual Income
+              </button>
+              <button
+                type="button"
+                onClick={() => setSponsorOpen(true)}
+                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                Add Sponsor &amp; Receipt
+              </button>
+              <button
+                type="button"
+                onClick={() => setBudgetOpen(true)}
+                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
+              >
+                <Wallet className="w-3.5 h-3.5" />
+                Allocate Budget
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
                 <tr>
-                  <th className="px-4 py-3">Claim ID</th>
-                  <th className="px-4 py-3">Submitter</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Claimed vs OCR Amount</th>
-                  <th className="px-4 py-3">Integrity Check</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Treasurer Action</th>
+                  <th className="px-3 py-2.5">Claim ID</th>
+                  <th className="px-3 py-2.5">Claimant</th>
+                  <th className="px-3 py-2.5">Category &amp; Event</th>
+                  <th className="px-3 py-2.5">Amount</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5 text-right">Ledger Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {expenseClaims.map((claim) => {
-                  const isSubmitter = user?.id === claim.userId;
-                  const isPending = claim.status === 'PENDING';
-
-                  return (
-                    <tr key={claim.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-black">
-                        #{claim.id.substring(0, 8)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-black">{claim.user?.name}</div>
-                        <div className="text-[10px] text-[#555555]">{claim.user?.email}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-black border border-black font-mono text-[10px] font-semibold">
-                          {claim.category}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-mono font-bold text-black">
+                {expenseClaims.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                      No expense reimbursement claims currently filed.
+                    </td>
+                  </tr>
+                ) : (
+                  expenseClaims.map((claim) => {
+                    const isSelfClaim = claim.userId === user?.id;
+                    return (
+                      <tr key={claim.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3 font-mono font-bold text-black">
+                          {claim.claimNumber || `#CLM-${claim.id.slice(0, 6)}`}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-black">{claim.user?.name || 'Claimant'}</div>
+                          <div className="text-[11px] text-[#555555]">{claim.user?.email}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-medium text-black">{claim.category}</div>
+                          <div className="text-[11px] text-[#555555]">{claim.event?.title || 'General Treasury'}</div>
+                        </td>
+                        <td className="px-3 py-3 font-mono font-bold text-black">
                           ₹{Number(claim.amount).toLocaleString('en-IN')}
-                        </div>
-                        <div className="text-[10px] text-[#555555]">
-                          OCR: ₹{Number(claim.amount).toLocaleString('en-IN')} (Exact match)
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {claim.duplicateWarning ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#ee5782] bg-white border border-[#ee5782] px-2.5 py-0.5 rounded-full">
-                            <AlertTriangle className="w-3 h-3" />
-                            Duplicate Hash Flag
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                              claim.status === 'APPROVED'
+                                ? 'bg-[#74ad00]/20 text-black border-[#74ad00]'
+                                : claim.status === 'REJECTED'
+                                ? 'bg-[#ee5782]/20 text-[#ee5782] border-[#ee5782]'
+                                : 'bg-[#ffc60a]/20 text-black border-black'
+                            }`}
+                          >
+                            {claim.status}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#74ad00] bg-white border border-[#74ad00] px-2.5 py-0.5 rounded-full">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Verified Authentic
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            claim.status === 'APPROVED'
-                              ? 'bg-emerald-50 text-[#74ad00] border-[#74ad00]'
-                              : claim.status === 'REJECTED'
-                              ? 'bg-rose-50 text-[#ee5782] border-[#ee5782]'
-                              : 'bg-amber-50 text-black border-black'
-                          }`}
-                        >
-                          {claim.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {isPending ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            {isSubmitter ? (
-                              <span
-                                title="Self-approval prevention policy: Submitter cannot sign off on own expense claim"
-                                className="text-[10px] text-[#555555] italic bg-slate-100 px-2 py-1 rounded cursor-not-allowed"
-                              >
-                                Self-Approval Blocked
-                              </span>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => handleReviewExpense(claim.id, 'APPROVED')}
-                                  className="px-3 py-1 rounded-full bg-[#74ad00] hover:bg-black hover:text-white text-black font-bold text-[11px] border border-black transition-all"
-                                >
-                                  Disburse
-                                </button>
-                                <button
-                                  onClick={() => handleReviewExpense(claim.id, 'REJECTED')}
-                                  className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
-                                >
-                                  Reject
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-[#555555] text-[11px] font-medium">Reconciled</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          {claim.status === 'PENDING' ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              {isSelfClaim ? (
+                                <span className="text-[11px] text-amber-600 font-medium">
+                                  Self-Approval Blocked
+                                </span>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => handleReviewExpense(claim.id, 'APPROVED')}
+                                    className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    onClick={() => handleReviewExpense(claim.id, 'REJECTED')}
+                                    className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[#555555] text-[11px] font-medium">Reconciled</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* ================= TAB 3: EXECUTIVE ROLE MANAGEMENT ================= */}
-      {activeTab === 'roles' && (
-        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-black">
-                Executive Council Delegation & Access Control
-              </h3>
-              <p className="text-xs text-[#555555] mt-0.5">
-                Role upgrades and transitions preserve full transaction and membership history.
-              </p>
+      {/* ================= TAB 3: EXECUTIVE ROLE MANAGEMENT & USERS ================= */}
+      {activeTab === 'roles' && isPresident && (
+        <div className="space-y-6">
+          {/* User Roster & Role Actions */}
+          <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-black">
+                  Member Directory &amp; Committee Governance
+                </h3>
+                <p className="text-xs text-[#555555] mt-0.5">
+                  Upgrade or downgrade roles, manage committee assignments, or reset account passwords.
+                </p>
+              </div>
+
+              {/* Search Box */}
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#555555] absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search user by name or email..."
+                  className="pl-9 pr-4 py-1.5 rounded-full border border-black text-xs text-black focus:outline-none w-64"
+                />
+              </div>
             </div>
-            <span className="text-xs text-black font-bold flex items-center gap-1 border border-black rounded-full px-3 py-1">
-              <ShieldCheck className="w-4 h-4 text-[#74ad00]" />
-              Presidential Authorization Active
-            </span>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2.5">User</th>
+                    <th className="px-3 py-2.5">Current Primary Role</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Email Verified</th>
+                    <th className="px-3 py-2.5 text-right">Administrative Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                        No users matching your search criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredUsers.map((u) => (
+                      <tr key={u.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-black">{u.name}</div>
+                          <div className="text-[11px] text-[#555555]">{u.email}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-black bg-white">
+                            {(u.primaryRole || u.role || 'VISITOR').replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              u.status === 'ACTIVE'
+                                ? 'bg-[#74ad00]/20 text-black'
+                                : 'bg-[#ffc60a]/20 text-black'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          {u.isEmailVerified ? (
+                            <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">Unverified</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAssignRoleUser(u);
+                              setNewRole(u.primaryRole || 'MEMBER');
+                            }}
+                            className="px-3 py-1 rounded-full bg-[#6ca2fc] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                          >
+                            Change Role
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setResetPasswordUser(u)}
+                            className="px-3 py-1 rounded-full border border-black bg-white hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                          >
+                            Reset Password
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-black text-xs space-y-3">
-            <h4 className="font-bold text-black">Assign Executive Mandate:</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setAssignRoleUser({ id: user?.id, name: 'Anish Barke (Treasurer)' });
-                  setNewRole('TREASURER');
-                }}
-                className="p-3 text-left rounded-xl border border-black bg-white hover:bg-black hover:text-white transition-all group"
-              >
-                <div className="font-bold text-black group-hover:text-white">Delegate Treasurer Mandate</div>
-                <div className="text-[11px] text-[#555555] group-hover:text-slate-300 mt-1">Authorizes financial disbursements and budget caps</div>
-              </button>
+          {/* Role Change Audit Trail */}
+          <div className="p-6 rounded-xl bg-white border border-black space-y-4">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-black" />
+              <h3 className="text-sm font-bold text-black uppercase tracking-wider">
+                Role Governance Audit Trail ({roleHistory.length})
+              </h3>
+            </div>
+            <p className="text-xs text-[#555555]">
+              Immutable audit history of all promotions, downgrades, and council mandate assignments.
+            </p>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setAssignRoleUser({ id: user?.id, name: 'Shrinidhi M. (Event Head)' });
-                  setNewRole('EVENT_HEAD');
-                }}
-                className="p-3 text-left rounded-xl border border-black bg-white hover:bg-black hover:text-white transition-all group"
-              >
-                <div className="font-bold text-black group-hover:text-white">Delegate Event Head Mandate</div>
-                <div className="text-[11px] text-[#555555] group-hover:text-slate-300 mt-1">Grants event agenda publishing & volunteer task control</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAssignRoleUser({ id: user?.id, name: 'Arkatva (Volunteer Lead)' });
-                  setNewRole('MEMBER');
-                }}
-                className="p-3 text-left rounded-xl border border-black bg-white hover:bg-black hover:text-white transition-all group"
-              >
-                <div className="font-bold text-black group-hover:text-white">Promote to Collegiate Member</div>
-                <div className="text-[11px] text-[#555555] group-hover:text-slate-300 mt-1">Awards permanent member privileges and discounts</div>
-              </button>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2.5">Date &amp; Time</th>
+                    <th className="px-3 py-2.5">Target User</th>
+                    <th className="px-3 py-2.5">Transition</th>
+                    <th className="px-3 py-2.5">Authorized By</th>
+                    <th className="px-3 py-2.5">Mandate Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {roleHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-[#555555] text-xs">
+                        No role transitions recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    roleHistory.map((h) => (
+                      <tr key={h.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2.5 font-mono text-[11px] text-[#555555]">
+                          {new Date(h.createdAt).toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-3 py-2.5 font-bold text-black">
+                          {h.user?.name || h.user?.email}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-[11px]">
+                          <span className="text-slate-500">{h.previousRole || 'NONE'}</span>
+                          <span className="mx-1 text-black font-bold">→</span>
+                          <span className="text-black font-bold">{h.newRole}</span>
+                        </td>
+                        <td className="px-3 py-2.5 text-[#555555]">
+                          {h.changedBy?.name || 'Council President'}
+                        </td>
+                        <td className="px-3 py-2.5 text-black">
+                          {h.reason || 'Council resolution approved'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
       )}
 
-      {/* Rejection Reason Modal */}
+      {/* ================= TAB 4: EVENTS & HEAD ASSIGNMENT ================= */}
+      {activeTab === 'events' && isPresident && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">
+                Event Operations & Head Assignments
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Create collegiate events, set ticket pricing & capacity, and appoint Event Heads.
+              </p>
+            </div>
+            <button
+              onClick={() => setCreateEventOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              Create New Event
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                <tr>
+                  <th className="px-3 py-2.5">Event Title & Venue</th>
+                  <th className="px-3 py-2.5">Schedule</th>
+                  <th className="px-3 py-2.5">Capacity & Pass</th>
+                  <th className="px-3 py-2.5">Access Scope</th>
+                  <th className="px-3 py-2.5">Assigned Head</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {eventsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                      No events currently created. Click "+ Create New Event" to publish one.
+                    </td>
+                  </tr>
+                ) : (
+                  eventsList.map((ev) => (
+                    <tr key={ev.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3">
+                        <div className="font-bold text-black">{ev.title}</div>
+                        <div className="text-[11px] text-[#555555]">{ev.location || 'Campus Auditorium'}</div>
+                      </td>
+                      <td className="px-3 py-3 text-[11px] font-mono text-black">
+                        <div>{new Date(ev.startDate).toLocaleDateString('en-IN')}</div>
+                        <div className="text-[#555555]">{new Date(ev.startDate).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-mono font-bold text-black">
+                          {ev.ticketPrice === 0 ? 'Free' : `₹${ev.ticketPrice}`}
+                        </div>
+                        <div className="text-[11px] text-[#555555]">
+                          Cap: {ev.totalCapacity || 'Unlimited'} seats
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          ev.accessType === 'MEMBERS_ONLY'
+                            ? 'bg-[#ffc60a]/20 text-black border-black'
+                            : 'bg-[#6ca2fc]/20 text-black border-black'
+                        }`}>
+                          {ev.accessType === 'MEMBERS_ONLY' ? 'MEMBERS ONLY' : 'OPEN TO ALL'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        {ev.assignedHeads && ev.assignedHeads.length > 0 ? (
+                          <div className="space-y-0.5">
+                            {ev.assignedHeads.map((h: any, idx: number) => (
+                              <div key={idx} className="font-bold text-black text-[11px] flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#74ad00]" />
+                                {h.user?.name || h.user?.email || 'Assigned Head'}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-[#555555] italic">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          onClick={() => {
+                            setHeadEventId(ev.id);
+                            setAssignHeadOpen(true);
+                          }}
+                          className="px-3 py-1 rounded-full border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                        >
+                          Assign Head
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 5: ANNOUNCEMENTS & BROADCASTS ================= */}
+      {activeTab === 'announcements' && isPresident && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">
+                Announcements & Mass Broadcasts
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Publish club updates, internal leadership memos, and trigger bulk SMTP email dispatches.
+              </p>
+            </div>
+            <button
+              onClick={() => setAnnouncementModalOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <Megaphone className="w-4 h-4" />
+              + New Broadcast / Announcement
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {announcementsList.length === 0 ? (
+              <p className="py-8 text-center text-[#555555] text-xs">
+                No announcements published yet. Click above to send your first broadcast.
+              </p>
+            ) : (
+              announcementsList.map((ann) => (
+                <div key={ann.id} className="p-4 rounded-xl bg-white border border-black space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-black pb-2">
+                    <div className="flex items-center gap-2">
+                      <Megaphone className="w-4 h-4 text-black" />
+                      <h4 className="text-xs font-bold text-black">{ann.title}</h4>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono uppercase bg-slate-100 border border-black px-2 py-0.5 rounded-full font-bold">
+                        Audience: {ann.targetAudience}
+                      </span>
+                      <span className="text-[10px] text-[#555555] font-mono">
+                        {new Date(ann.createdAt).toLocaleDateString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#333333] whitespace-pre-line">{ann.content}</p>
+                  <div className="text-[10px] text-[#555555] flex items-center gap-2 pt-1">
+                    <span>Published by: {ann.createdBy?.name || 'Club President'}</span>
+                    {ann.event && (
+                      <span className="bg-[#6ca2fc]/20 border border-black/20 px-2 py-0.5 rounded-full font-medium">
+                        Linked Event: {ann.event.title}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 6: MERCHANDISE CATALOG ================= */}
+      {activeTab === 'merchandise' && isPresident && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">
+                Official Merchandise Catalog
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Manage products, set pricing, adjust campus inventory, and toggle Members Only exclusives.
+              </p>
+            </div>
+            <button
+              onClick={() => setCreateMerchOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              + Add Merchandise Product
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {merchProducts.length === 0 ? (
+              <div className="col-span-full py-8 text-center text-[#555555] text-xs">
+                No products in merchandise catalog. Add items using the button above.
+              </div>
+            ) : (
+              merchProducts.map((p) => (
+                <div key={p.id} className="p-4 rounded-xl bg-white border border-black flex flex-col justify-between space-y-3">
+                  <div className="space-y-2">
+                    {p.imageUrl ? (
+                      <img src={p.imageUrl} alt={p.name} className="w-full h-32 object-cover rounded-lg border border-black" />
+                    ) : (
+                      <div className="w-full h-32 rounded-lg bg-slate-50 border border-black flex items-center justify-center text-xs text-[#555555]">
+                        <ShoppingBag className="w-8 h-8 text-black/30" />
+                      </div>
+                    )}
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-xs font-bold text-black">{p.name}</h4>
+                      <span className="font-mono font-bold text-xs text-black">₹{p.basePrice}</span>
+                    </div>
+                    <p className="text-[11px] text-[#555555] line-clamp-2">{p.description}</p>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-black">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      p.isMembersOnly
+                        ? 'bg-[#ffc60a]/20 text-black border-black'
+                        : 'bg-[#74ad00]/20 text-black border-black'
+                    }`}>
+                      {p.isMembersOnly ? 'Members Only' : 'Open to All'}
+                    </span>
+                    <span className="text-[10px] font-mono text-[#555555]">
+                      {p.variants?.length || 1} variants
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: ASSIGN / CHANGE ROLE ================= */}
+      {assignRoleUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Change User Role</h4>
+              <button onClick={() => setAssignRoleUser(null)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssignRoleSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Target User</label>
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-black font-mono font-bold text-black">
+                  {assignRoleUser.name} ({assignRoleUser.email})
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Select New Role</label>
+                <select
+                  value={newRole}
+                  onChange={(e: any) => setNewRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="PRESIDENT">PRESIDENT (Club President)</option>
+                  <option value="TREASURER">TREASURER (Financial Ledger &amp; Approvals)</option>
+                  <option value="EVENT_HEAD">EVENT_HEAD (Agenda &amp; Volunteer Task Head)</option>
+                  <option value="MEMBER">MEMBER (Active Collegiate Member)</option>
+                  <option value="VOLUNTEER">VOLUNTEER (Event Operations Crew)</option>
+                  <option value="BUYER_VISITOR">BUYER_VISITOR (External Visitor / Buyer)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Mandate Reason</label>
+                <input
+                  type="text"
+                  required
+                  value={assignmentReason}
+                  onChange={(e) => setAssignmentReason(e.target.value)}
+                  placeholder="e.g. Council resolution approved..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-black text-[11px] text-[#555555]">
+                Historical transactions, tickets, and attendance remain permanently bound to the user ID.
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAssignRoleUser(null)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-[#6ca2fc] text-black border border-black text-xs font-bold hover:bg-black hover:text-white transition-all"
+                >
+                  Confirm Mandate
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: RESET PASSWORD ================= */}
+      {resetPasswordUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Reset Account Password</h4>
+              <button onClick={() => setResetPasswordUser(null)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Account</label>
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-black font-mono font-bold text-black">
+                  {resetPasswordUser.name} ({resetPasswordUser.email})
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">New Password</label>
+                <input
+                  type="text"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setResetPasswordUser(null)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-slate-800 transition-all"
+                >
+                  Update Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: RECORD MANUAL INCOME ================= */}
+      {manualIncomeOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Record Manual Income</h4>
+              <button onClick={() => setManualIncomeOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleManualIncomeSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Income Type</label>
+                <select
+                  value={manualType}
+                  onChange={(e) => setManualType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="INTERNAL_SALE">Internal Selling (Campus Food/Stall)</option>
+                  <option value="DONATION">Direct Donation / Alumnus Gift</option>
+                  <option value="ADJUSTMENT">Reconciliation Adjustment</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Amount (₹)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="0.01"
+                  value={manualAmount}
+                  onChange={(e) => setManualAmount(e.target.value)}
+                  placeholder="5000"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Description / Memo</label>
+                <input
+                  type="text"
+                  required
+                  value={manualDescription}
+                  onChange={(e) => setManualDescription(e.target.value)}
+                  placeholder="e.g. Annual gala merchandise cash sales..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setManualIncomeOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-[#74ad00] text-black border border-black text-xs font-bold hover:bg-black hover:text-white transition-all"
+                >
+                  Record Income
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: ADD SPONSOR & RECEIPT ================= */}
+      {sponsorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Record Event Sponsor</h4>
+              <button onClick={() => setSponsorOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSponsorSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Associated Event</label>
+                <select
+                  value={sponsorEventId}
+                  onChange={(e) => setSponsorEventId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  {eventsList.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Company / Sponsor Name</label>
+                <input
+                  type="text"
+                  required
+                  value={sponsorName}
+                  onChange={(e) => setSponsorName(e.target.value)}
+                  placeholder="e.g. Red Bull India, Google Cloud..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Contribution Amount (₹)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="0.01"
+                  value={sponsorAmount}
+                  onChange={(e) => setSponsorAmount(e.target.value)}
+                  placeholder="25000"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Notes / Agreement Details</label>
+                <input
+                  type="text"
+                  value={sponsorNotes}
+                  onChange={(e) => setSponsorNotes(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSponsorOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-[#6ca2fc] text-black border border-black text-xs font-bold hover:bg-black hover:text-white transition-all"
+                >
+                  Issue Sponsor Receipt
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: ALLOCATE BUDGET ================= */}
+      {budgetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Allocate Activity Budget</h4>
+              <button onClick={() => setBudgetOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleBudgetSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Budget Title</label>
+                <input
+                  type="text"
+                  required
+                  value={budgetTitle}
+                  onChange={(e) => setBudgetTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Fiscal Year</label>
+                <input
+                  type="text"
+                  required
+                  value={budgetFiscalYear}
+                  onChange={(e) => setBudgetFiscalYear(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Allocated Amount (₹)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="0.01"
+                  value={budgetAmount}
+                  onChange={(e) => setBudgetAmount(e.target.value)}
+                  placeholder="50000"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Event (Optional)</label>
+                <select
+                  value={budgetEventId}
+                  onChange={(e) => setBudgetEventId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="">General Club Budget</option>
+                  {eventsList.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBudgetOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-slate-800 transition-all"
+                >
+                  Save Budget
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: REJECTION REASON ================= */}
       {rejectingId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
@@ -613,6 +1859,461 @@ export const ExecutiveDashboard: React.FC = () => {
                 Confirm Rejection
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* ================= MODAL: CREATE NEW EVENT ================= */}
+      {createEventOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white rounded-xl p-6 space-y-4 border border-black my-8">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-black" />
+                Publish New Event
+              </h4>
+              <button onClick={() => setCreateEventOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateEventSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Event Title</label>
+                <input
+                  type="text"
+                  required
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                  placeholder="e.g. Skyline Hackathon & Pitch Arena 2026"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={eventDescription}
+                  onChange={(e) => setEventDescription(e.target.value)}
+                  placeholder="Event agenda, keynote speaker details, and guidelines..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-black mb-1">Venue / Location</label>
+                  <input
+                    type="text"
+                    required
+                    value={eventLocation}
+                    onChange={(e) => setEventLocation(e.target.value)}
+                    placeholder="e.g. Auditorium Hall B"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-black mb-1">Access Scope</label>
+                  <select
+                    value={eventAccessType}
+                    onChange={(e: any) => setEventAccessType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  >
+                    <option value="OPEN_TO_ALL">OPEN TO ALL (Public)</option>
+                    <option value="MEMBERS_ONLY">MEMBERS ONLY (Exclusive)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-black mb-1">Start Date & Time</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={eventStartDate}
+                    onChange={(e) => setEventStartDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-black mb-1">End Date & Time</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={eventEndDate}
+                    onChange={(e) => setEventEndDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-black mb-1">Ticket Price (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={eventTicketPrice}
+                    onChange={(e) => setEventTicketPrice(e.target.value)}
+                    placeholder="0 = Free"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-black mb-1">Total Capacity</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={eventCapacity}
+                    onChange={(e) => setEventCapacity(e.target.value)}
+                    placeholder="150"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-black mb-1">Max Volunteers</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={eventMaxVolunteers}
+                    onChange={(e) => setEventMaxVolunteers(e.target.value)}
+                    placeholder="10"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Assign Event Head (Optional)</label>
+                <select
+                  value={eventHeadUserId}
+                  onChange={(e) => setEventHeadUserId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="">No head assigned initially</option>
+                  {usersList.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email}) — [{u.primaryRole}]
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => setCreateEventOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                >
+                  Publish Event
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: ASSIGN EVENT HEAD ================= */}
+      {assignHeadOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-md bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-black" />
+                Appoint Event Head
+              </h4>
+              <button onClick={() => setAssignHeadOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssignHeadSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Target Event</label>
+                <select
+                  required
+                  value={headEventId}
+                  onChange={(e) => setHeadEventId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="">Select Event</option>
+                  {eventsList.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title} ({new Date(ev.startDate).toLocaleDateString('en-IN')})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Select User to Appoint</label>
+                <select
+                  required
+                  value={headTargetUserId}
+                  onChange={(e) => setHeadTargetUserId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="">Choose User</option>
+                  {usersList.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email}) — [{u.primaryRole}]
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-black text-[11px] text-[#555555]">
+                Appointing an Event Head grants agenda control, QR ticket check-in desks, and volunteer task delegation for this event.
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => setAssignHeadOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#74ad00] hover:text-black transition-all"
+                >
+                  Confirm Appointment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: NEW ANNOUNCEMENT & BULK EMAIL ================= */}
+      {announcementModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white rounded-xl p-6 space-y-4 border border-black my-8">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-black" />
+                Draft Broadcast & Announcement
+              </h4>
+              <button onClick={() => setAnnouncementModalOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateAnnouncementSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Broadcast Title</label>
+                <input
+                  type="text"
+                  required
+                  value={announcementTitle}
+                  onChange={(e) => setAnnouncementTitle(e.target.value)}
+                  placeholder="e.g. Critical Schedule Shift: Keynote Hall Changed"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Broadcast Content</label>
+                <textarea
+                  rows={4}
+                  required
+                  value={announcementContent}
+                  onChange={(e) => setAnnouncementContent(e.target.value)}
+                  placeholder="Write the message text, instructions, and arrival guidelines..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Target Audience</label>
+                <select
+                  value={announcementAudience}
+                  onChange={(e: any) => setAnnouncementAudience(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="ALL">ALL (Public Website & Community)</option>
+                  <option value="MEMBERS_ONLY">MEMBERS ONLY (Collegiate Pass Holders)</option>
+                  <option value="INTERNAL_LEADERSHIP">INTERNAL LEADERSHIP (President, Treasurer, Heads)</option>
+                  <option value="EVENT_PARTICIPANTS">EVENT PARTICIPANTS (Specific Event Attendees)</option>
+                </select>
+              </div>
+
+              {announcementAudience === 'EVENT_PARTICIPANTS' && (
+                <div>
+                  <label className="block font-semibold text-black mb-1">Select Event</label>
+                  <select
+                    value={announcementEventId}
+                    onChange={(e) => setAnnouncementEventId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  >
+                    <option value="">Choose Event</option>
+                    {eventsList.map((ev) => (
+                      <option key={ev.id} value={ev.id}>
+                        {ev.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-black flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  id="bulkEmailCheck"
+                  checked={announcementSendEmail}
+                  onChange={(e) => setAnnouncementSendEmail(e.target.checked)}
+                  className="mt-0.5 accent-black"
+                />
+                <label htmlFor="bulkEmailCheck" className="cursor-pointer">
+                  <span className="font-bold text-black flex items-center gap-1">
+                    <Mail className="w-3.5 h-3.5" />
+                    Dispatch Bulk SMTP Email Broadcast
+                  </span>
+                  <span className="text-[11px] text-[#555555] block mt-0.5">
+                    Directly deliver this announcement to all target recipient inboxes using configured mail server.
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => setAnnouncementModalOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Post Broadcast
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: ADD MERCHANDISE PRODUCT ================= */}
+      {createMerchOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
+          <div className="w-full max-w-md bg-white rounded-xl p-6 space-y-4 border border-black my-8">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-black" />
+                Add Merchandise Product
+              </h4>
+              <button onClick={() => setCreateMerchOpen(false)}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateMerchSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Product Name</label>
+                <input
+                  type="text"
+                  required
+                  value={merchName}
+                  onChange={(e) => setMerchName(e.target.value)}
+                  placeholder="e.g. Skyline Signature Varsity Hoodie"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={merchDescription}
+                  onChange={(e) => setMerchDescription(e.target.value)}
+                  placeholder="Fabric specs, sizing guide, and campus pickup details..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-black mb-1">Price (₹)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={merchBasePrice}
+                    onChange={(e) => setMerchBasePrice(e.target.value)}
+                    placeholder="499"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-black mb-1">Initial Stock</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={merchStock}
+                    onChange={(e) => setMerchStock(e.target.value)}
+                    placeholder="50"
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Image URL (Optional)</label>
+                <input
+                  type="url"
+                  value={merchImageUrl}
+                  onChange={(e) => setMerchImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              {/* Members Only toggle button (as per roles_permissions.md line 21) */}
+              <div className="p-3 rounded-lg bg-slate-50 border border-black flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-black block">Members Only Exclusive</span>
+                  <span className="text-[11px] text-[#555555]">
+                    Restricts ordering strictly to verified collegiate members.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={merchIsMembersOnly}
+                  onChange={(e) => setMerchIsMembersOnly(e.target.checked)}
+                  className="accent-black w-4 h-4 cursor-pointer"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => setCreateMerchOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                >
+                  Save to Catalog
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

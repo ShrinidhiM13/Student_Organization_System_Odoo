@@ -304,16 +304,28 @@ export class FinanceService {
 
   // Manual Income Entry (President or Treasurer)
   async recordManualIncome(data: {
-    type: AdjustmentType;
+    type?: any;
     amount: number;
     description: string;
     referenceId?: string;
     createdById: string;
   }) {
+    let resolvedType: AdjustmentType = AdjustmentType.INTERNAL_SALES;
+    const rawType = String(data.type || '').toUpperCase();
+    if (rawType.includes('DONATION')) {
+      resolvedType = AdjustmentType.INCOME_DONATION;
+    } else if (rawType.includes('REVERSAL')) {
+      resolvedType = AdjustmentType.CORRECTION_REVERSAL;
+    } else if (rawType.includes('AUDIT')) {
+      resolvedType = AdjustmentType.AUDIT_ADJUSTMENT;
+    } else {
+      resolvedType = AdjustmentType.INTERNAL_SALES;
+    }
+
     return prisma.financialAdjustment.create({
       data: {
-        type: data.type,
-        amount: data.amount,
+        type: resolvedType,
+        amount: Number(data.amount),
         description: data.description,
         referenceId: data.referenceId,
         createdById: data.createdById,
