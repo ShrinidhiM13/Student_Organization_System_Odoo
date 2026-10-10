@@ -81,12 +81,18 @@ export const envSchema = z.object({
   SMTP_SECURE: z
     .string()
     .optional()
-    .transform((val) => val === "true" || process.env.SMTP_PORT === "465"),
+    .transform((val) => {
+      if (val !== undefined && val !== "") {
+        return val === "true" || val === "1";
+      }
+      return (process.env.SMTP_PORT || "465") === "465";
+    }),
   SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
   SMTP_PASSWORD: z
     .string()
     .optional()
-    .default(() => process.env.SMTP_PASS || ""),
+    .default(() => process.env.SMTP_PASS || process.env.SMTP_PASSWORD || ""),
   SMTP_FROM: z
     .string()
     .default("Skyline Student Org <noreply@campushub.edu>"),

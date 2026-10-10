@@ -10,8 +10,8 @@ export class SmtpEmailService implements IEmailProvider {
     if (this.isConfigured() && !env.isTest) {
       this.transporter = nodemailer.createTransport({
         host: env.SMTP_HOST,
-        port: env.SMTP_PORT || 587,
-        secure: env.SMTP_PORT === 465,
+        port: env.SMTP_PORT || 465,
+        secure: env.SMTP_SECURE,
         auth:
           env.SMTP_USER && env.SMTP_PASSWORD
             ? {
@@ -24,11 +24,40 @@ export class SmtpEmailService implements IEmailProvider {
   }
 
   public isConfigured(): boolean {
-    return Boolean(env.SMTP_HOST);
+    return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD);
   }
 
   public isAvailable(): boolean {
     return this.isConfigured() || env.isTest;
+  }
+
+  public async verifyConnection(): Promise<boolean> {
+    if (env.isTest) {
+      return true;
+    }
+
+    if (!this.transporter) {
+      logger.warn("SMTP email transporter is not configured or uninitialized");
+      return false;
+    }
+
+    try {
+      await this.transporter.verify();
+      logger.info("SMTP email transporter verified successfully", {
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        secure: env.SMTP_SECURE,
+        user: env.SMTP_USER,
+      });
+      return true;
+    } catch (error) {
+      logger.error("Failed to connect to SMTP server", {
+        error: error instanceof Error ? error.message : "Unknown SMTP error",
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+      });
+      return false;
+    }
   }
 
   public async sendEmail(payload: SendEmailPayload): Promise<{ messageId: string }> {

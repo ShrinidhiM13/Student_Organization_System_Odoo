@@ -5,6 +5,7 @@ import {
   checkDatabaseHealth,
   disconnectDatabase,
 } from "./infrastructure/database";
+import { emailService } from "./infrastructure/email";
 
 const server = http.createServer(app);
 
@@ -57,6 +58,15 @@ const startServer = async (): Promise<void> => {
     } else {
       logger.warn(
         `Database is not immediately available at startup: ${dbHealth.error}. Readiness probe will report 503 until connection is established.`
+      );
+    }
+
+    // SMTP email diagnostic check on startup
+    if (emailService.isConfigured()) {
+      await emailService.verifyConnection();
+    } else {
+      logger.warn(
+        "SMTP email is not fully configured. Email OTP delivery will be disabled or logged only."
       );
     }
 

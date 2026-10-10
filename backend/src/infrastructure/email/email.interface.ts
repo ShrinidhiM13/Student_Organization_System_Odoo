@@ -20,4 +20,6 @@ export interface IEmailProvider {
     expiryMinutes?: number
   ): Promise<{ messageId: string }>;
   isAvailable(): boolean;
+  isConfigured(): boolean;
+  verifyConnection(): Promise<boolean>;
 }
