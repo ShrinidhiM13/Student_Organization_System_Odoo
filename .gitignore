@@ -102,3 +102,5 @@ Thumbs.db
 .gemini/
 .system_generated/
 scratch/
+.vercel
+.env*
