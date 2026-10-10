@@ -4,23 +4,57 @@
 
 @layer base {
   :root {
-    --canvas: #f8fafc;
+    --color-bg-canvas: #ffffff;
+    --color-text-primary: #000000;
+    --color-text-secondary: #222222;
+    --color-text-muted: #555555;
+    --color-accent: #6ca2fc;
+    --color-bg-surface: #ffffff;
+    --color-blue-dark: #0000ee;
+    --color-red-mid: #ee5782;
+    --color-yellow-light: #ffc60a;
+    --color-yellow-mid: #d9ae11;
+    --color-green-mid: #74ad00;
+    --shadow-sm: rgb(0, 0, 0) 0px 0px 0px 1px inset;
+    --page-max-width: 1140px;
+
+    /* Semantic Campus Mappings */
+    --canvas: #ffffff;
     --surface: #ffffff;
-    --subtle: #f1f5f9;
-    --border: #e2e8f0;
-    --slate: #0f172a;
-    --blue: #2563eb;
-    --cyan: #06b6d4;
-    --amber: #f59e0b;
+    --subtle: #fafafa;
+    --border: rgba(0, 0, 0, 0.08);
+    --slate: #000000;
+    --blue: #6ca2fc;
+    --cyan: #6ca2fc;
+    --amber: #ffc60a;
   }
 
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: 'Poppins', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    color: #000000;
+  }
+}
+
+/* Uniqorn clean card styling */
+.uniqorn-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: rgb(0, 0, 0) 0px 0px 0px 1px inset;
+}
+
+.uniqorn-container {
+  max-width: 1140px;
+  margin-inline: auto;
+  padding-inline: 16px;
 }
 
 /* Custom Scrollbar */
@@ -29,14 +63,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #fafafa;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #e5e7eb;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #d1d5db;
 }
 
 /* Utilities */

@@ -39,9 +39,50 @@ const queryClient = new QueryClient({
   },
 });
 
+import { api } from './lib/api';
+
 export const AppContent: React.FC = () => {
-  const { activeTab } = useUIStore();
-  const { isAuthenticated, activeRole } = useAuthStore();
+  const { activeTab, setActiveTab, addToast } = useUIStore();
+  const { isAuthenticated, activeRole, setAuth } = useAuthStore();
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const googleAuth = params.get('google_auth');
+    const error = params.get('error');
+
+    if (error) {
+      addToast({
+        type: 'error',
+        title: 'Google Sign-In Error',
+        message: decodeURIComponent(error),
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (token && googleAuth === 'success') {
+      api
+        .get('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+        .then((res: any) => {
+          const user = res.data.data;
+          setAuth(user, token);
+          addToast({
+            type: 'success',
+            title: 'Google Sign-In Successful',
+            message: `Welcome back, ${user.name}!`,
+          });
+          setActiveTab('dashboard');
+        })
+        .catch(() => {
+          addToast({
+            type: 'error',
+            title: 'Authentication Failed',
+            message: 'Unable to verify session from Google OAuth.',
+          });
+        })
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
+    }
+  }, [setAuth, setActiveTab, addToast]);
 
   const renderDashboard = () => {
     if (!isAuthenticated) {
@@ -65,7 +106,7 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-campus-canvas text-campus-slate">
+    <div className="min-h-screen flex flex-col bg-white text-black">
       <Navbar />
 
       <main className="flex-1">

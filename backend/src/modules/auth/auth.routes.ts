@@ -18,6 +18,9 @@ router.post('/signup', authRateLimiter, validate(signupSchema), controller.signu
 router.post('/verify-otp', authRateLimiter, validate(verifyOtpSchema), controller.verifyOtp);
 router.post('/resend-otp', authRateLimiter, validate(resendOtpSchema), controller.resendOtp);
 router.post('/login', authRateLimiter, validate(loginSchema), controller.login);
+router.get('/google/url', controller.getGoogleAuthUrl);
+router.get('/google/callback', controller.googleCallback);
+router.post('/google/verify', controller.verifyGoogleToken);
 router.post('/google', validate(googleAuthSchema), controller.googleAuth);
 router.get('/me', requireAuth, controller.getMe);
 

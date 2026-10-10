@@ -283,16 +283,141 @@ export class AuthService {
     };
   }
 
+  getGoogleAuthUrl(options: { userType?: string; redirectUri?: string }) {
+    const clientId = env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      throw new BadRequestError('GOOGLE_CLIENT_ID is not configured in backend environment.');
+    }
+    const redirectUri = options.redirectUri || env.GOOGLE_CALLBACK_URL || `${env.APP_URL}/api/auth/google/callback`;
+    const state = Buffer.from(
+      JSON.stringify({
+        userType: options.userType || 'BUYER_VISITOR',
+        redirectUri,
+        timestamp: Date.now(),
+      })
+    ).toString('base64url');
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      access_type: 'offline',
+      prompt: 'consent',
+      state,
+    });
+
+    return `${env.GOOGLE_AUTH_URI}?${params.toString()}`;
+  }
+
+  async verifyGoogleIdToken(idToken: string) {
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    const payload = (await verifyRes.json()) as any;
+    if (!verifyRes.ok || !payload.email) {
+      throw new UnauthorizedError(payload.error_description || 'Invalid Google authentication token');
+    }
+    if (env.GOOGLE_CLIENT_ID && payload.aud !== env.GOOGLE_CLIENT_ID) {
+      throw new UnauthorizedError('Google authentication token audience mismatch');
+    }
+    return {
+      googleId: payload.sub as string,
+      email: payload.email as string,
+      name: (payload.name as string) || (payload.email as string).split('@')[0],
+      avatarUrl: payload.picture as string | undefined,
+    };
+  }
+
+  async handleGoogleCallback(code: string, state?: string): Promise<any> {
+    const clientId = env.GOOGLE_CLIENT_ID;
+    const clientSecret = env.GOOGLE_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
+      throw new BadRequestError('Google OAuth credentials (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) missing.');
+    }
+
+    let userType: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER' = 'BUYER_VISITOR';
+    let redirectUri = env.GOOGLE_CALLBACK_URL || `${env.APP_URL}/api/auth/google/callback`;
+
+    if (state) {
+      try {
+        const decoded = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+        if (decoded.userType) userType = decoded.userType;
+        if (decoded.redirectUri) redirectUri = decoded.redirectUri;
+      } catch (err) {
+        // proceed with defaults
+      }
+    }
+
+    const tokenResponse = await fetch(env.GOOGLE_TOKEN_URI, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }),
+    });
+
+    const tokenData = (await tokenResponse.json()) as any;
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      throw new BadRequestError(tokenData.error_description || 'Failed to exchange authorization code with Google');
+    }
+
+    const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+
+    const profile = (await userInfoResponse.json()) as any;
+    if (!userInfoResponse.ok || !profile.email) {
+      throw new BadRequestError('Failed to retrieve user profile from Google');
+    }
+
+    return this.googleAuth({
+      googleId: profile.sub,
+      email: profile.email,
+      name: profile.name || profile.email.split('@')[0],
+      avatarUrl: profile.picture,
+      userType,
+    });
+  }
+
   async googleAuth(data: {
-    googleId: string;
-    email: string;
-    name: string;
+    googleId?: string;
+    idToken?: string;
+    credential?: string;
+    code?: string;
+    email?: string;
+    name?: string;
     avatarUrl?: string;
     userType?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER';
-  }) {
-    const email = data.email.toLowerCase();
+    redirectUri?: string;
+  }): Promise<any> {
+    let resolvedGoogleId = data.googleId;
+    let resolvedEmail = data.email;
+    let resolvedName = data.name;
+    let resolvedAvatar = data.avatarUrl;
+
+    // Real Token verification if token passed
+    const tokenToVerify = data.idToken || data.credential;
+    if (tokenToVerify) {
+      const verified = await this.verifyGoogleIdToken(tokenToVerify);
+      resolvedGoogleId = verified.googleId;
+      resolvedEmail = verified.email;
+      resolvedName = resolvedName || verified.name;
+      resolvedAvatar = resolvedAvatar || verified.avatarUrl;
+    } else if (data.code) {
+      return this.handleGoogleCallback(data.code, undefined);
+    }
+
+    if (!resolvedGoogleId || !resolvedEmail) {
+      throw new BadRequestError('Real Google OAuth authentication token (idToken/credential) or authorization code is required.');
+    }
+
+    const email = resolvedEmail.toLowerCase();
+    const finalName = resolvedName || email.split('@')[0];
     let user = await prisma.user.findFirst({
-      where: { OR: [{ googleId: data.googleId }, { email }] },
+      where: { OR: [{ googleId: resolvedGoogleId }, { email }] },
       include: {
         roleAssignments: { where: { isActive: true } },
         subscriptions: {
@@ -306,10 +431,10 @@ export class AuthService {
     if (!user) {
       user = await prisma.user.create({
         data: {
-          name: data.name,
+          name: finalName,
           email,
-          googleId: data.googleId,
-          avatarUrl: data.avatarUrl,
+          googleId: resolvedGoogleId,
+          avatarUrl: resolvedAvatar,
           primaryRole: defaultRole,
           status: UserStatus.ACTIVE,
           isEmailVerified: true, // Google accounts do not require email OTP
@@ -337,8 +462,8 @@ export class AuthService {
       user = await prisma.user.update({
         where: { id: user.id },
         data: {
-          googleId: data.googleId,
-          avatarUrl: user.avatarUrl || data.avatarUrl,
+          googleId: resolvedGoogleId,
+          avatarUrl: user.avatarUrl || resolvedAvatar,
           isEmailVerified: true,
         },
         include: {

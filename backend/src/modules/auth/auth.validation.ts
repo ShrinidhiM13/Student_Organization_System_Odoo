@@ -39,10 +39,14 @@ export const loginSchema = z.object({
 
 export const googleAuthSchema = z.object({
   body: z.object({
-    googleId: z.string(),
-    email: z.string().email(),
-    name: z.string(),
+    idToken: z.string().optional(),
+    credential: z.string().optional(),
+    code: z.string().optional(),
+    googleId: z.string().optional(),
+    email: z.string().email().optional(),
+    name: z.string().optional(),
     avatarUrl: z.string().optional(),
     userType: z.enum(['MEMBER', 'BUYER_VISITOR', 'VOLUNTEER']).optional(),
+    redirectUri: z.string().optional(),
   }),
 });

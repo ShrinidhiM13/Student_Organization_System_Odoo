@@ -193,3 +193,11 @@
 - **2026-10-10:** Authored verified production operational runbooks in `runbooks/`. Full production builds for backend and frontend verified successfully.
 - **2026-10-11:** Completed end-to-end curl verification across all API endpoints, tested all 5 seeded role logins, patched all uncovered route aliases and UI guards, and verified zero credential leaks for Vercel deployment.
 - **2026-10-11:** Executed `vercel build --prod` and `vercel deploy --prebuilt --prod`. Production live URL active: `https://frontend-eight-lac-4ua4zvf7eg.vercel.app` (Deployment ID: `dpl_FiSALMxBBnxw3wgqb7ZBaGo85DAm`). Verified live HTML payload using `vercel curl`.
+- **2026-10-11:** Extracted and applied visual design principles exclusively from the Uniqorn reference ZIP (`bfcba044-c137-4fda-8ae0-996c8713024f.zip`):
+  - Pure `#ffffff` canvas, pitch-black `#000000` text, brand accent `#6ca2fc`, yellow `#ffc60a`, coral red `#ee5782`, green `#74ad00`.
+  - Crisp 1px borders, pill tags/buttons (`rounded-full`, 9999px), 1140px container max-width.
+  - Refactored all views and modals: `Navbar`, `Footer`, `LandingPage`, `EventCard`, `MerchCard`, `FundraisingSection`, `ClubMemorySection`, `ExecutiveDashboard`, `EventHeadDashboard`, `MemberDashboard`, `VolunteerDashboard`, `BuyerDashboard`, `AuthModal`, `SeatRescueModal`, `MerchModal`, `StudentVerificationModal`, `MembershipPlansModal`, `ReceiptOCRModal`, `ErrorBoundary`, `ToastContainer`.
+  - Strictly preserved 100% of existing text, labels, flows, role permissions, and business logic. Zero generic AI clutter, zero decorative emojis, zero unnecessary gradients.
+- **2026-10-11:** Real Google OAuth implemented with real client credentials, code exchange endpoint `/api/auth/google/callback`, token verification `/api/auth/google/verify`, and UI authorization redirect.
+- **2026-10-11:** Full automated test suite executed: 21 PASSED, 0 FAILED. Full frontend production build verified (`tsc -b && vite build` exited with code 0).
+

@@ -5,18 +5,15 @@ import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import {
   HeartHandshake,
-  TrendingUp,
-  DollarSign,
   Users,
-  PlusCircle,
   RotateCw,
-  Sparkles,
   ShieldCheck,
-  CheckCircle2
+  CheckCircle2,
+  DollarSign
 } from 'lucide-react';
 
 export const FundraisingSection: React.FC = () => {
-  const { user, isAuthenticated } = useAuthStore();
+  const { user } = useAuthStore();
   const { addToast } = useUIStore();
 
   const [campaigns, setCampaigns] = useState<any[]>([]);
@@ -58,8 +55,8 @@ export const FundraisingSection: React.FC = () => {
       );
       addToast({
         type: 'info',
-        title: 'New Contribution Received!',
-        message: `₹${Number(data.amount).toLocaleString('en-IN')} recorded towards ${data.campaignTitle || 'Campaign'}.`,
+        title: 'New Contribution Received',
+        message: `₹${data.amount} received from ${data.donorName || 'a supporter'}!`,
       });
     });
 
@@ -105,20 +102,20 @@ export const FundraisingSection: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <RotateCw className="w-8 h-8 text-campus-blue animate-spin" />
+        <RotateCw className="w-8 h-8 text-black animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-[1140px] mx-auto px-4 py-8">
       <div className="mb-8">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-campus-blue mb-1">
-          <HeartHandshake className="w-4 h-4" />
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#555555] mb-1">
+          <HeartHandshake className="w-4 h-4 text-black" />
           Community Impact & Capital
         </div>
-        <h2 className="text-2xl font-bold text-campus-slate">Active Fundraising Campaigns</h2>
-        <p className="text-xs text-slate-500 mt-1">
+        <h2 className="text-2xl font-bold text-black">Active Fundraising Campaigns</h2>
+        <p className="text-xs text-[#555555] mt-1">
           Transparent student-led fundraising campaigns. All collections are auditable by the Treasury.
         </p>
       </div>
@@ -132,39 +129,39 @@ export const FundraisingSection: React.FC = () => {
           return (
             <div
               key={camp.id}
-              className="rounded-2xl bg-white border border-campus-border p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+              className="rounded-xl bg-white border border-black/10 p-6 shadow-sm hover:border-black/25 transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-campus-blue border border-blue-200">
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-yellow-light/20 text-black border border-black/15">
                     {camp.status}
                   </span>
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                    <Users className="w-3.5 h-3.5 text-slate-400" />
+                  <div className="flex items-center gap-1.5 text-xs text-[#555555]">
+                    <Users className="w-3.5 h-3.5 text-black" />
                     <span>{camp.contributions?.length || 0} supporters</span>
                   </div>
                 </div>
 
-                <h3 className="text-lg font-bold text-campus-slate">{camp.title}</h3>
-                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{camp.description}</p>
+                <h3 className="text-lg font-bold text-black">{camp.title}</h3>
+                <p className="text-xs text-[#555555] mt-1.5 leading-relaxed">{camp.description}</p>
 
                 {/* Progress Bar */}
                 <div className="mt-5 space-y-2">
                   <div className="flex items-baseline justify-between text-xs">
                     <div>
-                      <span className="text-lg font-mono font-bold text-campus-slate">
+                      <span className="text-lg font-mono font-bold text-black">
                         ₹{current.toLocaleString('en-IN')}
                       </span>
-                      <span className="text-slate-400 text-xs ml-1.5">
+                      <span className="text-[#555555] text-xs ml-1.5">
                         raised of ₹{target.toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <span className="font-mono font-bold text-campus-blue">{percent}%</span>
+                    <span className="font-mono font-bold text-black">{percent}%</span>
                   </div>
 
-                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-black/5 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-campus-blue to-campus-cyan rounded-full transition-all duration-500"
+                      className="h-full bg-accent rounded-full transition-all duration-500"
                       style={{ width: `${percent}%` }}
                     />
                   </div>
@@ -172,15 +169,15 @@ export const FundraisingSection: React.FC = () => {
               </div>
 
               {/* Action */}
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">
+              <div className="mt-6 pt-4 border-t border-black/10 flex items-center justify-between">
+                <div className="flex items-center gap-1 text-[11px] text-green-mid bg-green-mid/10 border border-green-mid/20 px-2.5 py-0.5 rounded-full font-medium">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Live Audited via WebSockets
                 </div>
 
                 <button
                   onClick={() => setSelectedCampaign(camp)}
-                  className="py-2 px-4 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-all shadow-sm shadow-campus-blue/20 flex items-center gap-1.5"
+                  className="py-2 px-4 rounded-full bg-accent hover:bg-accent/90 text-black text-xs font-bold border border-black/15 transition-all shadow-sm flex items-center gap-1.5"
                 >
                   <DollarSign className="w-3.5 h-3.5" />
                   {isExecutive ? 'Record Cash / Donate' : 'Contribute Funds'}
@@ -193,15 +190,15 @@ export const FundraisingSection: React.FC = () => {
 
       {/* Contribute / Record Drawer Modal */}
       {selectedCampaign && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="relative w-full max-w-md bg-white rounded-2xl border border-campus-border shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-campus-border bg-slate-50 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-campus-slate">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+          <div className="relative w-full max-w-md bg-white rounded-xl border border-black/15 shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-black/10 bg-[#fafafa] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-black">
                 Record Contribution: {selectedCampaign.title}
               </h3>
               <button
                 onClick={() => setSelectedCampaign(null)}
-                className="p-1 rounded text-slate-400 hover:text-slate-700"
+                className="p-1 rounded text-[#555555] hover:text-black"
               >
                 ✕
               </button>
@@ -209,28 +206,28 @@ export const FundraisingSection: React.FC = () => {
 
             <form onSubmit={handleRecordContribution} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Donor Full Name</label>
+                <label className="block text-xs font-semibold text-black mb-1">Donor Full Name</label>
                 <input
                   type="text"
                   value={donorName}
                   onChange={(e) => setDonorName(e.target.value)}
                   placeholder={user?.name || 'Alumni / Student Supporter'}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                  className="w-full px-3 py-2 rounded-full border border-black/15 text-xs text-black focus:outline-none focus:border-black"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Contribution Amount (₹)</label>
+                <label className="block text-xs font-semibold text-black mb-1">Contribution Amount (₹)</label>
                 <div className="grid grid-cols-4 gap-2 mb-2">
                   {['200', '500', '1000', '2500'].map((amt) => (
                     <button
                       key={amt}
                       type="button"
                       onClick={() => setCashAmount(amt)}
-                      className={`py-1.5 text-xs font-mono font-bold rounded-lg border transition-colors ${
+                      className={`py-1.5 text-xs font-mono font-bold rounded-full border transition-colors ${
                         cashAmount === amt
-                          ? 'border-campus-blue bg-blue-50 text-campus-blue'
-                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                          ? 'border-black bg-black text-white'
+                          : 'border-black/15 text-black hover:bg-black/5'
                       }`}
                     >
                       ₹{amt}
@@ -243,11 +240,11 @@ export const FundraisingSection: React.FC = () => {
                   min="50"
                   value={cashAmount}
                   onChange={(e) => setCashAmount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 font-mono font-bold focus:outline-none focus:border-campus-blue"
+                  className="w-full px-3 py-2 rounded-full border border-black/15 text-xs text-black font-mono font-bold focus:outline-none focus:border-black"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500">
+              <div className="p-3 rounded-xl bg-[#fafafa] border border-black/10 text-[11px] text-[#555555]">
                 This transaction triggers an atomic ledger increment and broadcasts updates in real-time
                 to all active dashboard monitors via Socket.IO.
               </div>
@@ -255,12 +252,12 @@ export const FundraisingSection: React.FC = () => {
               <button
                 type="submit"
                 disabled={contributeLoading}
-                className="w-full py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 shadow-sm transition-all flex items-center justify-center gap-2"
               >
                 {contributeLoading ? (
-                  <RotateCw className="w-4 h-4 animate-spin" />
+                  <RotateCw className="w-4 h-4 animate-spin text-black" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4 text-black" />
                 )}
                 Confirm Contribution of ₹{cashAmount}
               </button>
