@@ -3,12 +3,13 @@
 import React, { useState } from "react";
 import { ExpenseItem } from "@/types";
 import { useAuth } from "@/lib/context/AuthContext";
+import { uploadApi } from "@/lib/api/upload.api";
 import { 
   Camera, 
   Upload, 
   X, 
   CheckCircle2, 
-  Sparkles, 
+  Scan, 
   AlertTriangle,
   Receipt,
   FileText,
@@ -96,8 +97,22 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
     if (file) {
       const reader = new FileReader();
       reader.onload = () => {
-        setImagePreview(reader.result as string);
+        const dataUrl = reader.result as string;
+        setImagePreview(dataUrl);
         setStep("SCANNING");
+
+        // Upload to Cloudinary via backend storage service
+        uploadApi
+          .uploadFile(file, "skyline/receipts")
+          .then((res) => {
+            if (res.data?.secureUrl) {
+              setImagePreview(res.data.secureUrl);
+            }
+          })
+          .catch(() => {
+            // Keep local dataUrl as fallback
+          });
+
         setTimeout(() => {
           setMerchantName("Campus Bookstore Supplies");
           setAmount("48.50");
@@ -217,7 +232,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
                   <span>Quick Test Presets (Instant OCR Simulation)</span>
-                  <Sparkles className="w-3.5 h-3.5 text-[#0879E8]" />
+                  <Scan className="w-3.5 h-3.5 text-[#0879E8]" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {samplePresets.map((preset, i) => (
@@ -250,7 +265,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
           {step === "SCANNING" && (
             <div className="py-12 text-center space-y-4">
               <div className="w-16 h-16 rounded-full bg-[#EAF4FF] text-[#0879E8] flex items-center justify-center mx-auto animate-pulse">
-                <Sparkles className="w-8 h-8 animate-spin" />
+                <Scan className="w-8 h-8 animate-pulse text-[#0879E8]" />
               </div>
               <h4 className="text-base font-extrabold text-[#102B4C]">
                 Running Receipt OCR Extraction...

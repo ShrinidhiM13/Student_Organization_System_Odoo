@@ -122,7 +122,14 @@ export const envSchema = z.object({
   // Optional External Integrations
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   DEEPSEEK_API_KEY: z.string().optional(),
+
+  // Cloudinary Storage
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_URL: z.string().optional(),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -150,6 +157,10 @@ export const parseEnv = (source: Record<string, unknown> = process.env): AppConf
   const origins = data.ALLOWED_ORIGINS.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+
+  if (data.FRONTEND_URL && !origins.includes(data.FRONTEND_URL)) {
+    origins.push(data.FRONTEND_URL);
+  }
 
   return {
     ...data,

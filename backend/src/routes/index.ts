@@ -14,6 +14,7 @@ import tasksRoutes from "../modules/tasks/tasks.routes";
 import announcementsRoutes from "../modules/announcements/announcements.routes";
 import notificationsRoutes from "../modules/notifications/notifications.routes";
 import dashboardsRoutes from "../modules/dashboards/dashboards.routes";
+import uploadRoutes from "../modules/upload/upload.routes";
 
 const apiRouter = Router();
 
@@ -37,5 +38,6 @@ apiRouter.use("/tasks", tasksRoutes);
 apiRouter.use("/announcements", announcementsRoutes);
 apiRouter.use("/notifications", notificationsRoutes);
 apiRouter.use("/dashboard", dashboardsRoutes);
+apiRouter.use("/upload", uploadRoutes);
 
 export default apiRouter;

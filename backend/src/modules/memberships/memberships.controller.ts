@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import { membershipsService, MembershipsService } from "./memberships.service";
 import { sendSuccess } from "../../shared/utils/response.util";
 import { HttpStatus } from "../../shared/constants/http-status.constants";
+import { razorpayGateway } from "../../infrastructure/payments";
+import { logger } from "../../config/logger";
 
 export class MembershipsController {
   private service: MembershipsService;
@@ -97,7 +99,18 @@ export class MembershipsController {
       res.status(HttpStatus.BAD_REQUEST).json({ success: false, message: "Missing Razorpay webhook signature" });
       return;
     }
-    sendSuccess(res, { received: true }, HttpStatus.OK);
+
+    const rawBody = (req as any).rawBody || JSON.stringify(req.body);
+    const isValid = razorpayGateway.verifyWebhookSignature(rawBody, signature);
+    if (!isValid) {
+      logger.warn("Razorpay webhook signature verification failed");
+      res.status(HttpStatus.BAD_REQUEST).json({ success: false, message: "Invalid webhook signature" });
+      return;
+    }
+
+    const event = req.body?.event;
+    logger.info("Razorpay webhook received and verified", { event });
+    sendSuccess(res, { received: true, event }, HttpStatus.OK);
   };
 }
 

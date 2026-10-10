@@ -1,10 +1,15 @@
 import { apiClient } from "./client";
 import { User } from "@/types";
 
-export interface LoginPayload {
-  email: string;
-  password?: string;
-  otp?: string;
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: string;
+}
+
+export interface AuthResultPayload {
+  user: User;
+  tokens: AuthTokens;
 }
 
 export interface RegisterPayload {
@@ -15,37 +20,50 @@ export interface RegisterPayload {
 
 export const authApi = {
   async loginWithPassword(payload: { email: string; password: string }) {
-    return apiClient<{ user: User; accessToken: string }>("/auth/login", {
+    return apiClient<AuthResultPayload>("/auth/login", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
   async loginWithOtp(payload: { email: string; otp: string }) {
-    return apiClient<{ user: User; accessToken: string }>("/auth/login-otp", {
+    return apiClient<AuthResultPayload>("/auth/login-otp", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  async sendOtp(payload: { email: string; purpose?: string }) {
-    return apiClient<{ success: boolean; message: string }>("/auth/send-otp", {
+  async sendOtp(payload: { email: string; type?: "LOGIN" | "EMAIL_VERIFICATION" | "PASSWORD_RESET" }) {
+    return apiClient<{ message: string }>("/auth/send-otp", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
   async register(payload: RegisterPayload) {
-    return apiClient<{ user: User; message: string }>("/auth/register", {
+    return apiClient<{ message: string; email: string }>("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
   async verifyEmail(payload: { email: string; otp: string }) {
-    return apiClient<{ user: User; accessToken: string }>("/auth/verify-email", {
+    return apiClient<AuthResultPayload>("/auth/verify-email", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  async resendVerification(email: string) {
+    return apiClient<{ message: string }>("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async getGoogleAuthUrl() {
+    return apiClient<{ authUrl: string }>("/auth/google", {
+      method: "GET",
     });
   },
 
@@ -56,7 +74,7 @@ export const authApi = {
   },
 
   async logout() {
-    return apiClient<{ success: boolean }>("/auth/logout", {
+    return apiClient<{ message: string }>("/auth/logout", {
       method: "POST",
     });
   },

@@ -2,7 +2,10 @@
 // SKYLINE STUDENT ORG - API CLIENT & SEPARATED BACKEND ADAPTER
 // ==============================================================================
 
-const API_BASE_URL = typeof window !== "undefined" ? "/api/v1" : "http://localhost:5000/api/v1";
+const API_BASE_URL =
+  typeof window !== "undefined"
+    ? "/api/v1"
+    : `${process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}/api/v1`;
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string>;
