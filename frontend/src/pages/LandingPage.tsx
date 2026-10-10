@@ -140,16 +140,11 @@ export const LandingPage: React.FC = () => {
             {/* Right 5 Columns: Clean Feature Highlight Card */}
             <div className="lg:col-span-5">
               <div className="rounded-2xl bg-white text-black p-6 border border-black/10 shadow-card space-y-4">
-                <div className="flex items-center justify-between border-b border-black/10 pb-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#777777]">
-                      Council Overview
-                    </span>
-                    <h3 className="text-sm font-bold text-black">Active Campus Operations</h3>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-green-mid/10 text-green-mid border border-green-mid/20">
-                    Live Status
+                <div className="border-b border-black/10 pb-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#777777]">
+                    Council Overview
                   </span>
+                  <h3 className="text-sm font-bold text-black">Active Campus Operations</h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
