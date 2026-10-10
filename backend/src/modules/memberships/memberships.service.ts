@@ -113,7 +113,7 @@ export class MembershipsService {
     const endDate = new Date(startDate);
     endDate.setMonth(endDate.getMonth() + plan.durationMonths);
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return prisma.$transaction(async (tx) => {
       let paymentId: string | undefined;
 
       const priceNum = Number(plan.price);

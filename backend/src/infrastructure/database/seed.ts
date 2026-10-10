@@ -90,8 +90,8 @@ export const seedInitialRbacAndProfile = async (): Promise<void> => {
     const allRoles = await prisma.role.findMany();
     const allPermissions = await prisma.permission.findMany();
 
-    const roleMap = new Map(allRoles.map((r) => [r.name, r.id]));
-    const permMap = new Map(allPermissions.map((p) => [p.key, p.id]));
+    const roleMap = new Map(allRoles.map((r: any) => [r.name, r.id]));
+    const permMap = new Map(allPermissions.map((p: any) => [p.key, p.id]));
 
     const adminRoleId = roleMap.get("ADMIN");
     if (adminRoleId) {

@@ -28,7 +28,7 @@ export class TicketingService {
     // Check optional member link
     const member = await prisma.member.findUnique({ where: { userId } });
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return prisma.$transaction(async (tx) => {
       let totalAmount = new Prisma.Decimal(0);
       const ticketsToCreate: Array<{
         tierId: string;

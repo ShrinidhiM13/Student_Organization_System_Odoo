@@ -152,7 +152,7 @@ export class ExpensesService {
       );
     }
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return prisma.$transaction(async (tx) => {
       const updatedExpense = await tx.expense.update({
         where: { id },
         data: {

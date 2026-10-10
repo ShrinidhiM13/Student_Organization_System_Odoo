@@ -138,7 +138,7 @@ export class MerchandiseService {
   // --- Orders ---
 
   public async placeOrder(userId: string, data: CreateMerchandiseOrderInput) {
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return prisma.$transaction(async (tx) => {
       let totalAmount = new Prisma.Decimal(0);
       const orderItemsData: Array<{
         variantId: string;

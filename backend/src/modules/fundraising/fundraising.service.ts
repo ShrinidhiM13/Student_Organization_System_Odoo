@@ -107,7 +107,7 @@ export class FundraisingService {
       throw new BadRequestError("This fundraising campaign is no longer active");
     }
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return prisma.$transaction(async (tx) => {
       const amountDecimal = new Prisma.Decimal(data.amount);
 
       // Increment campaign current amount
