@@ -22,6 +22,8 @@ import { LandingPage } from './pages/LandingPage';
 import { FundraisingSection } from './components/fundraising/FundraisingSection';
 import { ClubMemorySection } from './components/handover/ClubMemorySection';
 
+import { AnnouncementsFeed } from './components/common/AnnouncementsFeed';
+
 // Dashboards
 import { ExecutiveDashboard } from './pages/dashboards/ExecutiveDashboard';
 import { EventHeadDashboard } from './pages/dashboards/EventHeadDashboard';
@@ -112,11 +114,35 @@ export const AppContent: React.FC = () => {
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         <main className="flex-1">
           <ErrorBoundary>
-            {activeTab === 'events' && <LandingPage />}
-            {activeTab === 'merch' && <LandingPage />}
+            {activeTab === 'events' &&
+              (isAuthenticated && (activeRole === 'PRESIDENT' || activeRole === 'TREASURER') ? (
+                <ExecutiveDashboard />
+              ) : (
+                <LandingPage />
+              ))}
+            {activeTab === 'merch' &&
+              (isAuthenticated && (activeRole === 'PRESIDENT' || activeRole === 'TREASURER') ? (
+                <ExecutiveDashboard />
+              ) : (
+                <LandingPage />
+              ))}
             {activeTab === 'fundraising' && <FundraisingSection />}
             {activeTab === 'memory' && <ClubMemorySection />}
-            {activeTab === 'dashboard' && renderDashboard()}
+            {activeTab === 'announcements-view' && <AnnouncementsFeed />}
+            {(activeTab === 'dashboard' ||
+              activeTab === 'verifications' ||
+              activeTab === 'roles' ||
+              activeTab === 'expenses' ||
+              activeTab === 'budgets' ||
+              activeTab === 'sponsors' ||
+              activeTab === 'manual-income' ||
+              activeTab === 'reports' ||
+              activeTab === 'announcements' ||
+              activeTab === 'merchandise' ||
+              activeTab === 'scanner' ||
+              activeTab === 'attendees' ||
+              activeTab === 'tasks') &&
+              renderDashboard()}
           </ErrorBoundary>
         </main>
 

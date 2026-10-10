@@ -8,9 +8,9 @@ export interface ToastMessage {
 }
 
 interface UIState {
-  // Navigation active tab
-  activeTab: 'events' | 'merch' | 'fundraising' | 'announcements' | 'memory' | 'dashboard';
-  setActiveTab: (tab: 'events' | 'merch' | 'fundraising' | 'announcements' | 'memory' | 'dashboard') => void;
+  // Navigation active tab (supports dynamic role sections)
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
 
   // Auth Modal
   authModalOpen: boolean;

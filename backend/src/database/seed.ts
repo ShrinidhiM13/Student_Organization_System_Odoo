@@ -49,6 +49,12 @@ async function seed() {
       role: Role.VOLUNTEER,
       phone: '+91 9876543214',
     },
+    {
+      name: 'Campus Visitor (Guest)',
+      email: 'visitor@skyline.edu',
+      role: Role.BUYER_VISITOR,
+      phone: '+91 9876543215',
+    },
   ];
 
   const createdUsers: Record<Role, any> = {} as any;

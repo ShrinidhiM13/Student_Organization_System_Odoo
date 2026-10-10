@@ -16,8 +16,33 @@ import {
   X,
   ChevronRight,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Receipt,
+  Wallet,
+  Building2,
+  DollarSign,
+  FileText,
+  KeyRound,
+  Calendar,
+  Megaphone,
+  QrCode,
+  Users,
+  ListTodo,
+  Ticket
 } from 'lucide-react';
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: any;
+  badge?: string;
+  action?: () => void;
+}
+
+interface NavSection {
+  title?: string;
+  items: NavItem[];
+}
 
 export const Sidebar: React.FC = () => {
   const { user, isAuthenticated, activeRole, switchActiveRole, logout } = useAuthStore();
@@ -26,7 +51,8 @@ export const Sidebar: React.FC = () => {
     setActiveTab,
     openAuthModal,
     setStudentVerificationOpen,
-    setMembershipPlanModalOpen
+    setMembershipPlanModalOpen,
+    setReceiptUploadOpen,
   } = useUIStore();
 
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
@@ -49,28 +75,197 @@ export const Sidebar: React.FC = () => {
     });
   };
 
-  const availableRoles = (user?.roles && user.roles.length > 0
-    ? user.roles
-    : (user ? [user.role || (user as any)?.primaryRole || 'MEMBER'] : ['VISITOR'])
+  const availableRoles = (
+    user?.roles && user.roles.length > 0
+      ? user.roles
+      : user
+      ? [user.role || (user as any)?.primaryRole || 'MEMBER']
+      : ['VISITOR']
   ).filter(Boolean);
 
-  type NavTab = 'events' | 'merch' | 'fundraising' | 'announcements' | 'memory' | 'dashboard';
+  const currentRole = activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR';
+  const currentRoleDisplay = currentRole.replace('_', ' ');
 
-  const navItems: { id: NavTab; label: string; icon: any }[] = [
-    { id: 'events', label: 'Events & Tickets', icon: Compass },
-    { id: 'merch', label: 'Merchandise', icon: ShoppingBag },
-    { id: 'fundraising', label: 'Fundraisers', icon: HeartHandshake },
-    { id: 'memory', label: 'Club Memory', icon: BookOpen },
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  ];
+  // Build role-authorized navigation sections
+  const getNavSections = (): NavSection[] => {
+    if (!isAuthenticated) {
+      return [
+        {
+          title: 'Public Portal',
+          items: [
+            { id: 'events', label: 'Events & Tickets', icon: Compass },
+            { id: 'merch', label: 'Merchandise', icon: ShoppingBag },
+            { id: 'fundraising', label: 'Fundraising Causes', icon: HeartHandshake },
+            { id: 'announcements-view', label: 'Announcements', icon: Megaphone },
+            { id: 'memory', label: 'Club Heritage & Blog', icon: BookOpen },
+          ],
+        },
+      ];
+    }
 
-  const handleNavClick = (tabId: NavTab) => {
-    setActiveTab(tabId);
-    setMobileMenuOpen(false);
+    switch (currentRole) {
+      case 'PRESIDENT':
+        return [
+          {
+            title: 'Governance & Operations',
+            items: [
+              { id: 'dashboard', label: 'Executive Overview', icon: LayoutDashboard },
+              { id: 'verifications', label: 'ID & Volunteer Approvals', icon: UserCheck },
+              { id: 'roles', label: 'Roles & Governance', icon: KeyRound },
+              { id: 'events', label: 'Events & Event Heads', icon: Calendar },
+            ],
+          },
+          {
+            title: 'Programs & Ledger',
+            items: [
+              { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake },
+              { id: 'announcements', label: 'Announcements & Broadcast', icon: Megaphone },
+              { id: 'merchandise', label: 'Merchandise Catalog', icon: ShoppingBag },
+              { id: 'expenses', label: 'Treasury & Claims', icon: Receipt },
+              { id: 'memory', label: 'Leadership Handover', icon: BookOpen },
+            ],
+          },
+        ];
+
+      case 'TREASURER':
+        return [
+          {
+            title: 'Treasury & Accounts',
+            items: [
+              { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutDashboard },
+              { id: 'expenses', label: 'Receipts & Claims', icon: Receipt },
+              { id: 'budgets', label: 'Budget Allocations', icon: Wallet },
+              { id: 'sponsors', label: 'Sponsor Partnerships', icon: Building2 },
+              { id: 'manual-income', label: 'Manual Incomes', icon: DollarSign },
+            ],
+          },
+          {
+            title: 'Audits & Reporting',
+            items: [
+              { id: 'fundraising', label: 'Fundraising Revenue', icon: HeartHandshake },
+              { id: 'reports', label: 'Financial Reports', icon: FileText },
+              { id: 'memory', label: 'Financial Handover', icon: BookOpen },
+            ],
+          },
+        ];
+
+      case 'EVENT_HEAD':
+        return [
+          {
+            title: 'Assigned Operations',
+            items: [
+              { id: 'dashboard', label: 'Event Steering Deck', icon: LayoutDashboard },
+              { id: 'scanner', label: 'QR Pass Validator', icon: QrCode },
+              { id: 'attendees', label: 'Attendee Directory', icon: Users },
+              { id: 'tasks', label: 'Volunteer Crew Tasks', icon: ListTodo },
+            ],
+          },
+          {
+            title: 'Engagement & Claims',
+            items: [
+              { id: 'fundraising', label: 'Assigned Fundraisers', icon: HeartHandshake },
+              { id: 'announcements-view', label: 'Announcements', icon: Megaphone },
+              {
+                id: 'submit-expense',
+                label: 'Submit Expense Claim',
+                icon: Receipt,
+                action: () => setReceiptUploadOpen(true),
+              },
+            ],
+          },
+        ];
+
+      case 'MEMBER':
+        return [
+          {
+            title: 'Member Pass Portal',
+            items: [
+              { id: 'dashboard', label: 'My Member Pass', icon: ShieldCheck },
+              { id: 'events', label: 'Events (20% Discount)', icon: Compass },
+              { id: 'merch', label: 'Official Merchandise', icon: ShoppingBag },
+              { id: 'fundraising', label: 'Community Fundraisers', icon: HeartHandshake },
+            ],
+          },
+          {
+            title: 'Participation',
+            items: [
+              { id: 'announcements-view', label: 'Club Bulletins', icon: Megaphone },
+              {
+                id: 'submit-expense',
+                label: 'Submit Expense Claim',
+                icon: Receipt,
+                action: () => setReceiptUploadOpen(true),
+              },
+              { id: 'memory', label: 'Club Heritage & Blog', icon: BookOpen },
+            ],
+          },
+        ];
+
+      case 'VOLUNTEER':
+        return [
+          {
+            title: 'Volunteer Headquarters',
+            items: [
+              { id: 'dashboard', label: 'Crew Headquarters', icon: HeartHandshake },
+              { id: 'tasks', label: 'Assigned Duties', icon: ListTodo },
+              { id: 'scanner', label: 'Gate Pass Scanner', icon: QrCode },
+            ],
+          },
+          {
+            title: 'Service & Claims',
+            items: [
+              { id: 'fundraising', label: 'Fundraising Duties', icon: HeartHandshake },
+              { id: 'announcements-view', label: 'Crew Circulars', icon: Megaphone },
+              {
+                id: 'submit-expense',
+                label: 'Submit Expense Claim',
+                icon: Receipt,
+                action: () => setReceiptUploadOpen(true),
+              },
+            ],
+          },
+        ];
+
+      case 'BUYER_VISITOR':
+      case 'VISITOR':
+      default:
+        return [
+          {
+            title: 'Buyer Portal',
+            items: [
+              { id: 'dashboard', label: 'My Passes & Orders', icon: Ticket },
+              { id: 'events', label: 'Public Events', icon: Compass },
+              { id: 'merch', label: 'Merchandise Store', icon: ShoppingBag },
+              { id: 'fundraising', label: 'Fundraisers', icon: HeartHandshake },
+            ],
+          },
+          {
+            title: 'Campus Life',
+            items: [
+              { id: 'announcements-view', label: 'Announcements', icon: Megaphone },
+              { id: 'memory', label: 'Club Stories & Blog', icon: BookOpen },
+              {
+                id: 'apply-pass',
+                label: 'Apply for Student Pass',
+                icon: UserCheck,
+                action: () => setStudentVerificationOpen(true),
+              },
+            ],
+          },
+        ];
+    }
   };
 
-  const currentRoleDisplay = (activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR')
-    .replace('_', ' ');
+  const navSections = getNavSections();
+
+  const handleNavClick = (item: NavItem) => {
+    if (item.action) {
+      item.action();
+    } else {
+      setActiveTab(item.id);
+    }
+    setMobileMenuOpen(false);
+  };
 
   return (
     <>
@@ -80,13 +275,15 @@ export const Sidebar: React.FC = () => {
           isCollapsed ? 'w-[72px]' : 'w-64'
         } h-screen sticky top-0 shrink-0 border-r border-black/10 bg-white flex-col justify-between z-30 select-none transition-[width] duration-300 ease-in-out`}
       >
-        {/* Top Header & Navigation */}
-        <div className="space-y-5">
+        {/* Top Header & Scrollable Nav */}
+        <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
           {/* Brand Header */}
           {!isCollapsed ? (
-            <div className="px-4 pt-5 pb-2 flex items-center justify-between">
+            <div className="px-4 pt-5 pb-3 flex items-center justify-between border-b border-black/5 shrink-0">
               <button
-                onClick={() => handleNavClick('events')}
+                onClick={() => {
+                  setActiveTab(isAuthenticated ? 'dashboard' : 'events');
+                }}
                 className="flex items-center gap-3 text-left group"
               >
                 <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-black border border-black/10 shadow-sm transition-transform group-hover:scale-105 shrink-0">
@@ -112,9 +309,11 @@ export const Sidebar: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="flex flex-col items-center pt-5 pb-1 gap-2.5">
+            <div className="flex flex-col items-center pt-5 pb-3 gap-2.5 border-b border-black/5 shrink-0">
               <button
-                onClick={() => handleNavClick('events')}
+                onClick={() => {
+                  setActiveTab(isAuthenticated ? 'dashboard' : 'events');
+                }}
                 title="Skyline Student Org"
                 className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-black border border-black/10 shadow-sm transition-transform hover:scale-105"
               >
@@ -132,63 +331,73 @@ export const Sidebar: React.FC = () => {
             </div>
           )}
 
-          {/* Navigation Items */}
-          <div className={`${isCollapsed ? 'px-2' : 'px-3'} space-y-1`}>
-            {!isCollapsed && (
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-2">
-                Navigation
-              </p>
-            )}
+          {/* Navigation Sections */}
+          <div className={`py-3 space-y-4 ${isCollapsed ? 'px-2' : 'px-3'}`}>
+            {navSections.map((sec, sIdx) => (
+              <div key={sIdx} className="space-y-1">
+                {!isCollapsed && sec.title && (
+                  <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1.5">
+                    {sec.title}
+                  </p>
+                )}
 
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
+                {sec.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
 
-              if (isCollapsed) {
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleNavClick(item.id)}
-                    title={item.label}
-                    className={`w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all ${
-                      isActive
-                        ? 'bg-black text-white shadow-sm'
-                        : 'text-[#555555] hover:bg-black/5 hover:text-black'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
-                  </button>
-                );
-              }
+                  if (isCollapsed) {
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => handleNavClick(item)}
+                        title={item.label}
+                        className={`w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all ${
+                          isActive
+                            ? 'bg-black text-white shadow-sm'
+                            : 'text-[#555555] hover:bg-black/5 hover:text-black'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
+                      </button>
+                    );
+                  }
 
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-black text-white shadow-sm'
-                      : 'text-[#222222] hover:bg-black/5 hover:text-black'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
-                    <span>{item.label}</span>
-                  </div>
-                  {isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70" />}
-                </button>
-              );
-            })}
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleNavClick(item)}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                        isActive
+                          ? 'bg-black text-white shadow-sm'
+                          : 'text-[#222222] hover:bg-black/5 hover:text-black'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {item.badge ? (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-accent/30 text-black">
+                          {item.badge}
+                        </span>
+                      ) : (
+                        isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
-          {/* Student Pass Action */}
+          {/* Student Pass Badge / CTA */}
           {isAuthenticated && (
-            <div className={isCollapsed ? 'px-2 flex justify-center' : 'px-3'}>
+            <div className={`mt-auto pb-3 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
               {!user?.isStudentVerified ? (
                 isCollapsed ? (
                   <button
                     onClick={() => setStudentVerificationOpen(true)}
-                    title="Apply for Student Pass (20% discount)"
+                    title="Apply for Student Pass (20% member discount)"
                     className="w-10 h-10 rounded-xl bg-yellow-light/25 hover:bg-yellow-light/40 text-black border border-black/10 flex items-center justify-center transition-all"
                   >
                     <UserCheck className="w-4 h-4 text-black" />
@@ -213,7 +422,7 @@ export const Sidebar: React.FC = () => {
               ) : isCollapsed ? (
                 <button
                   onClick={() => setMembershipPlanModalOpen(true)}
-                  title="Membership Subscription Plans"
+                  title="Collegiate Pass Active"
                   className="w-10 h-10 rounded-xl bg-accent/20 hover:bg-accent/30 text-black border border-black/10 flex items-center justify-center transition-all"
                 >
                   <Award className="w-4 h-4 text-black" />
@@ -239,8 +448,8 @@ export const Sidebar: React.FC = () => {
           )}
         </div>
 
-        {/* Profile Section (Bottom) */}
-        <div className={`p-3 border-t border-black/10 bg-white ${isCollapsed ? 'flex flex-col items-center' : ''}`}>
+        {/* Profile Section (Bottom Fixed) */}
+        <div className={`p-3 border-t border-black/10 bg-white shrink-0 ${isCollapsed ? 'flex flex-col items-center' : ''}`}>
           {isAuthenticated ? (
             isCollapsed ? (
               <div className="flex flex-col items-center gap-2">
@@ -369,7 +578,9 @@ export const Sidebar: React.FC = () => {
       {/* ================= MOBILE HEADER & SLIDE-OVER DRAWER ================= */}
       <div className="md:hidden sticky top-0 z-40 w-full border-b border-black/10 bg-white/95 backdrop-blur-sm px-4 h-14 flex items-center justify-between">
         <button
-          onClick={() => handleNavClick('events')}
+          onClick={() => {
+            setActiveTab(isAuthenticated ? 'dashboard' : 'events');
+          }}
           className="flex items-center gap-2"
         >
           <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-black border border-black/10">
@@ -388,7 +599,7 @@ export const Sidebar: React.FC = () => {
             </button>
           ) : (
             <button
-              onClick={() => handleNavClick('dashboard')}
+              onClick={() => setActiveTab('dashboard')}
               className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black text-white"
             >
               Dashboard
@@ -398,6 +609,7 @@ export const Sidebar: React.FC = () => {
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-1.5 rounded-lg border border-black/10 text-black hover:bg-black/5"
+            aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -407,7 +619,7 @@ export const Sidebar: React.FC = () => {
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex">
-          <div className="w-72 max-w-[80vw] h-full bg-white border-r border-black/10 flex flex-col animate-fade-in">
+          <div className="w-72 max-w-[85vw] h-full bg-white border-r border-black/10 flex flex-col animate-fade-in">
             <div className="p-3 flex items-center justify-between border-b border-black/10">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-black">
@@ -424,29 +636,36 @@ export const Sidebar: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-3 space-y-4">
-              <div className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                        isActive
-                          ? 'bg-black text-white shadow-sm'
-                          : 'text-[#222222] hover:bg-black/5 hover:text-black'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
-                        <span>{item.label}</span>
-                      </div>
-                      {isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70" />}
-                    </button>
-                  );
-                })}
-              </div>
+              {navSections.map((sec, sIdx) => (
+                <div key={sIdx} className="space-y-1">
+                  {sec.title && (
+                    <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1">
+                      {sec.title}
+                    </p>
+                  )}
+                  {sec.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => handleNavClick(item)}
+                        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                          isActive
+                            ? 'bg-black text-white shadow-sm'
+                            : 'text-[#222222] hover:bg-black/5 hover:text-black'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
+                          <span>{item.label}</span>
+                        </div>
+                        {isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
 
               {isAuthenticated && !user?.isStudentVerified && (
                 <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">

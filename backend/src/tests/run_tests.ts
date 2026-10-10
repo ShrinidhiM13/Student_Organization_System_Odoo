@@ -269,6 +269,50 @@ async function runTests() {
       'Duplicate receipt hash detected and flagged warning for Treasurer review'
     );
 
+    // -------------------------------------------------------------------------
+    // TEST 8: Google OAuth Account Resolution & Conflict Protection
+    // -------------------------------------------------------------------------
+    console.log('\n--- 8. Testing Google OAuth Resolution & Account Linking ---');
+    const testGoogleSub = `google_sub_${Date.now()}`;
+    const googleLoginRes = await authService.googleAuth({
+      googleId: testGoogleSub,
+      email: testEmail,
+      name: 'Test Student Google',
+    });
+
+    assert(
+      googleLoginRes.user.id === originalUserId,
+      'Google login with matching verified email authenticates into existing account (no duplicate)'
+    );
+
+    const reloadedUser = await prisma.user.findUnique({ where: { id: originalUserId } });
+    assert(
+      reloadedUser?.googleId === testGoogleSub,
+      'googleId associated safely with existing account without resetting password'
+    );
+    assert(
+      reloadedUser?.primaryRole === Role.MEMBER,
+      'User existing role (MEMBER) retained, never promoted or altered by OAuth'
+    );
+
+    // Attempt login with conflicting googleId for the same email
+    let conflictBlocked = false;
+    try {
+      await authService.googleAuth({
+        googleId: 'google_sub_CONFLICTING_456',
+        email: testEmail,
+        name: 'Impostor Google',
+      });
+    } catch (err: any) {
+      if (err.message.includes('already linked to a different Google account identity')) {
+        conflictBlocked = true;
+      }
+    }
+    assert(
+      conflictBlocked,
+      'Conflicting Google identity for same email is rejected with ConflictError'
+    );
+
     // Cleanup test event & test product
     await prisma.ticket.deleteMany({ where: { eventId: microEvent.id } });
     await prisma.ticketBooking.deleteMany({ where: { eventId: microEvent.id } });

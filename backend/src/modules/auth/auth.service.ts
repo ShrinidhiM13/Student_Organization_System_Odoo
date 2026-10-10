@@ -341,6 +341,9 @@ export class AuthService {
     if (env.GOOGLE_CLIENT_ID && payload.aud !== env.GOOGLE_CLIENT_ID) {
       throw new UnauthorizedError('Google authentication token audience mismatch');
     }
+    if (payload.email_verified !== 'true' && payload.email_verified !== true) {
+      throw new UnauthorizedError('Google email address is not verified. Account linking requires a verified email.');
+    }
     return {
       googleId: payload.sub as string,
       email: payload.email as string,
@@ -395,6 +398,10 @@ export class AuthService {
       throw new BadRequestError('Failed to retrieve user profile from Google');
     }
 
+    if (profile.email_verified !== true && profile.email_verified !== 'true') {
+      throw new UnauthorizedError('Google profile email is not verified. Account linking requires a verified email.');
+    }
+
     return this.googleAuth({
       googleId: profile.sub,
       email: profile.email,
@@ -438,8 +445,8 @@ export class AuthService {
 
     const email = resolvedEmail.toLowerCase();
     const finalName = resolvedName || email.split('@')[0];
-    let user = await prisma.user.findFirst({
-      where: { OR: [{ googleId: resolvedGoogleId }, { email }] },
+    const userByEmail = await prisma.user.findUnique({
+      where: { email },
       include: {
         roleAssignments: { where: { isActive: true } },
         subscriptions: {
@@ -447,6 +454,24 @@ export class AuthService {
         },
       },
     });
+
+    const userByGoogleId = await prisma.user.findUnique({
+      where: { googleId: resolvedGoogleId },
+      include: {
+        roleAssignments: { where: { isActive: true } },
+        subscriptions: {
+          where: { status: 'ACTIVE', endDate: { gte: new Date() } },
+        },
+      },
+    });
+
+    if (userByEmail && userByGoogleId && userByEmail.id !== userByGoogleId.id) {
+      throw new ConflictError(
+        'This Google identity is already associated with another account profile.'
+      );
+    }
+
+    let user = userByEmail || userByGoogleId;
 
     const defaultRole = (data.userType as Role) || Role.BUYER_VISITOR;
 
@@ -480,21 +505,41 @@ export class AuthService {
         entityType: 'USER',
         entityId: user.id,
       });
-    } else if (!user.googleId) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          googleId: resolvedGoogleId,
-          avatarUrl: user.avatarUrl || resolvedAvatar,
-          isEmailVerified: true,
-        },
-        include: {
-          roleAssignments: { where: { isActive: true } },
-          subscriptions: {
-            where: { status: 'ACTIVE', endDate: { gte: new Date() } },
+    } else {
+      // Existing account matched by email or googleId!
+      // Enforce: Never replace identity if already linked to a different googleId
+      if (user.googleId && user.googleId !== resolvedGoogleId) {
+        throw new ConflictError(
+          'This account is already linked to a different Google account identity. Please sign in with your primary email and password.'
+        );
+      }
+
+      // If user exists by email but googleId was not linked yet:
+      // Link Google identity safely to existing account without replacing credentials or roles
+      if (!user.googleId) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            googleId: resolvedGoogleId,
+            avatarUrl: user.avatarUrl || resolvedAvatar,
+            isEmailVerified: true,
           },
-        },
-      });
+          include: {
+            roleAssignments: { where: { isActive: true } },
+            subscriptions: {
+              where: { status: 'ACTIVE', endDate: { gte: new Date() } },
+            },
+          },
+        });
+
+        await logAudit({
+          actorId: user.id,
+          action: 'GOOGLE_ACCOUNT_LINKED',
+          entityType: 'USER',
+          entityId: user.id,
+          newState: { googleId: resolvedGoogleId, isEmailVerified: true },
+        });
+      }
     }
 
     const token = generateToken(user.id);

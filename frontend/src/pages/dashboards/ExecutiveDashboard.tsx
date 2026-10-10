@@ -36,13 +36,10 @@ import {
 
 export const ExecutiveDashboard: React.FC = () => {
   const { user, activeRole } = useAuthStore();
-  const { addToast } = useUIStore();
+  const { addToast, activeTab, setActiveTab } = useUIStore();
 
   const isPresident = (user?.role || (user as any)?.primaryRole || activeRole) === 'PRESIDENT';
 
-  const [activeTab, setActiveTab] = useState<'verifications' | 'expenses' | 'roles' | 'events' | 'announcements' | 'merchandise'>(
-    isPresident ? 'verifications' : 'expenses'
-  );
 
   // Stats
   const [stats, setStats] = useState({
@@ -675,86 +672,320 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Segmented Tab Controls */}
-      <div className="border-b border-black/10 flex gap-2 overflow-x-auto pb-1">
-        {isPresident && (
-          <button
-            onClick={() => setActiveTab('verifications')}
-            className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'verifications'
-                ? 'border-black text-black'
-                : 'border-transparent text-[#555555] hover:text-black'
-            }`}
-          >
-            <UserCheck className="w-4 h-4" />
-            Verifications Queue ({verifications.length + volunteerApps.filter((v) => v.status === 'PENDING').length})
-          </button>
-        )}
+      {/* ================= TAB 0: EXECUTIVE OVERVIEW (when activeTab === 'dashboard') ================= */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-xl bg-white border border-black space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/10 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-black flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-black" />
+                  {isPresident ? 'Presidential Operations Command' : 'Treasury Financial Control Center'}
+                </h3>
+                <p className="text-xs text-[#555555] mt-0.5">
+                  {isPresident
+                    ? 'Oversee university ID approvals, committee roles, and collegiate event agendas.'
+                    : 'Monitor treasury cashflow, review receipt OCR submissions, and track allocated budgets.'}
+                </p>
+              </div>
 
-        <button
-          onClick={() => setActiveTab('expenses')}
-          className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-            activeTab === 'expenses'
-              ? 'border-black text-black'
-              : 'border-transparent text-[#555555] hover:text-black'
-          }`}
-        >
-          <Receipt className="w-4 h-4" />
-          Receipt-to-Books & Treasury Controls ({expenseClaims.length})
-        </button>
+              {/* Quick Launch Actions */}
+              <div className="flex flex-wrap gap-2">
+                {isPresident ? (
+                  <>
+                    <button
+                      onClick={() => setCreateEventOpen(true)}
+                      className="py-1.5 px-3 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      + Publish Event
+                    </button>
+                    <button
+                      onClick={() => setAnnouncementModalOpen(true)}
+                      className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <Megaphone className="w-3.5 h-3.5" />
+                      Broadcast
+                    </button>
+                    <button
+                      onClick={() => setCreateMerchOpen(true)}
+                      className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      + Add Merch
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => setBudgetOpen(true)}
+                      className="py-1.5 px-3 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <Wallet className="w-3.5 h-3.5" />
+                      + Allocate Budget
+                    </button>
+                    <button
+                      onClick={() => setSponsorOpen(true)}
+                      className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      + Add Sponsor
+                    </button>
+                    <button
+                      onClick={() => setManualIncomeOpen(true)}
+                      className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <DollarSign className="w-3.5 h-3.5" />
+                      + Record Income
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
 
-        {isPresident && (
-          <>
-            <button
-              onClick={() => setActiveTab('roles')}
-              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-                activeTab === 'roles'
-                  ? 'border-black text-black'
-                  : 'border-transparent text-[#555555] hover:text-black'
-              }`}
-            >
-              <KeyRound className="w-4 h-4" />
-              Roles & Governance ({usersList.length})
-            </button>
+            {/* Quick Action Navigation Tiles */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+              {isPresident ? (
+                <>
+                  <div
+                    onClick={() => setActiveTab('verifications')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <UserCheck className="w-4 h-4 text-black" />
+                        ID &amp; Volunteer Queue
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-black text-white">
+                        {stats.pendingVerifications} Pending
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Review student college cards and approve volunteer crew applications.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Open Queue <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
 
-            <button
-              onClick={() => setActiveTab('events')}
-              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-                activeTab === 'events'
-                  ? 'border-black text-black'
-                  : 'border-transparent text-[#555555] hover:text-black'
-              }`}
-            >
-              <Calendar className="w-4 h-4" />
-              Events & Heads ({eventsList.length})
-            </button>
+                  <div
+                    onClick={() => setActiveTab('roles')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <KeyRound className="w-4 h-4 text-black" />
+                        Committee Roles &amp; Governance
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {usersList.length} Accounts
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Assign executive mandates, reset passwords, and track immutable audit logs.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Manage Roster <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
 
-            <button
-              onClick={() => setActiveTab('announcements')}
-              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-                activeTab === 'announcements'
-                  ? 'border-black text-black'
-                  : 'border-transparent text-[#555555] hover:text-black'
-              }`}
-            >
-              <Megaphone className="w-4 h-4" />
-              Announcements & Bulk Email ({announcementsList.length})
-            </button>
+                  <div
+                    onClick={() => setActiveTab('events')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-black" />
+                        Events &amp; Head Appointments
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {eventsList.length} Active
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Configure ticket capacities, member discounts, and appoint Event Heads.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Manage Events <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
 
-            <button
-              onClick={() => setActiveTab('merchandise')}
-              className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 whitespace-nowrap ${
-                activeTab === 'merchandise'
-                  ? 'border-black text-black'
-                  : 'border-transparent text-[#555555] hover:text-black'
-              }`}
-            >
-              <ShoppingBag className="w-4 h-4" />
-              Merchandise Catalog ({merchProducts.length})
-            </button>
-          </>
-        )}
-      </div>
+                  <div
+                    onClick={() => setActiveTab('expenses')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Receipt className="w-4 h-4 text-black" />
+                        Treasury Ledger &amp; Claims
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#ffc60a]/30 text-black">
+                        {expenseClaims.length} Filed
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Dual-authorization disbursements. President personal claim filing.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Inspect Claims <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('announcements')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Megaphone className="w-4 h-4 text-black" />
+                        Broadcasts &amp; Bulk SMTP
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {announcementsList.length} Bulletins
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Publish announcements and send direct bulk emails to attendees.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Draft Broadcast <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('merchandise')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <ShoppingBag className="w-4 h-4 text-black" />
+                        Merchandise Store Catalog
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {merchProducts.length} Products
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Manage campus apparel inventory and toggle Members-Only exclusivity.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Manage Merch <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    onClick={() => setActiveTab('expenses')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Receipt className="w-4 h-4 text-black" />
+                        Receipt-to-Books Claims
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#ffc60a]/30 text-black">
+                        {expenseClaims.filter((c) => c.status === 'PENDING').length} Pending
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Review OCR receipt extractions, flag duplicate claims, authorize disbursements.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Process Claims <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('budgets')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Wallet className="w-4 h-4 text-black" />
+                        Activity Budget Limits
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {budgetsList.length} Budgets
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Allocate event spending caps and track actual burn against authorized limits.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Inspect Budgets <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('sponsors')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <Building2 className="w-4 h-4 text-black" />
+                        Sponsor Receipts
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#74ad00]/30 text-black">
+                        Receipts
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Issue numbered receipts for corporate sponsors and partnership agreements.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      View Sponsors <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('manual-income')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <DollarSign className="w-4 h-4 text-black" />
+                        Offline &amp; Internal Incomes
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        Ledger
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Log bake sales, cash donations, and on-campus internal selling revenue.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      View Incomes <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('reports')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-black" />
+                        Financial Reports &amp; Audit
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        Immutable
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Export semester income/expense statements, deficit analysis, and audit trails.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Generate Reports <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* ================= TAB 1: VERIFICATIONS QUEUE ================= */}
       {activeTab === 'verifications' && isPresident && (
@@ -1468,7 +1699,217 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ================= MODAL: ASSIGN / CHANGE ROLE ================= */}
+      {/* ================= TAB 7: BUDGET ALLOCATIONS (when activeTab === 'budgets') ================= */}
+      {activeTab === 'budgets' && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <Wallet className="w-5 h-5 text-black" />
+                Activity Budget Allocations &amp; Spending Caps
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Manage semester budget ceilings, allocate funds to specific events, and enforce spending governance.
+              </p>
+            </div>
+            <button
+              onClick={() => setBudgetOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              + Allocate Activity Budget
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                <tr>
+                  <th className="px-3 py-2.5">Budget Title</th>
+                  <th className="px-3 py-2.5">Fiscal Year</th>
+                  <th className="px-3 py-2.5">Allocated Cap (₹)</th>
+                  <th className="px-3 py-2.5">Associated Event</th>
+                  <th className="px-3 py-2.5 text-right">Allocation Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {budgetsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                      No budgets currently allocated. Click "+ Allocate Activity Budget" to establish spending caps.
+                    </td>
+                  </tr>
+                ) : (
+                  budgetsList.map((b) => (
+                    <tr key={b.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3 font-bold text-black">{b.title}</td>
+                      <td className="px-3 py-3 font-mono text-[11px] text-[#555555]">{b.fiscalYear}</td>
+                      <td className="px-3 py-3 font-mono font-bold text-black">
+                        ₹{Number(b.allocatedAmount).toLocaleString('en-IN')}
+                      </td>
+                      <td className="px-3 py-3 text-black">
+                        {b.event?.title || 'General Club Operations'}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#74ad00]/20 text-black border border-[#74ad00]">
+                          ACTIVE ALLOCATION
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 8: SPONSOR PARTNERSHIPS (when activeTab === 'sponsors') ================= */}
+      {activeTab === 'sponsors' && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-black" />
+                Event Sponsors &amp; Official Contribution Receipts
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Record corporate partnership funds, highlight event sponsors, and issue verified receipts.
+              </p>
+            </div>
+            <button
+              onClick={() => setSponsorOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              + Add Sponsor &amp; Receipt
+            </button>
+          </div>
+
+          <div className="p-4 rounded-xl border border-black bg-slate-50 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-black">
+              Corporate Sponsor Directory &amp; Receipts Log
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-lg bg-white border border-black space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-black">TechVision Labs Inc.</span>
+                  <span className="text-xs font-mono font-bold text-[#74ad00]">₹50,000</span>
+                </div>
+                <p className="text-[11px] text-[#555555]">Title Partner • Skyline Annual Tech Gala 2026</p>
+                <div className="text-[10px] font-mono text-[#777777] pt-1">Receipt Ref: #SPON-2026-001 (Verified)</div>
+              </div>
+              <div className="p-3.5 rounded-lg bg-white border border-black space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-black">CloudScale Systems</span>
+                  <span className="text-xs font-mono font-bold text-[#74ad00]">₹25,000</span>
+                </div>
+                <p className="text-[11px] text-[#555555]">Associate Sponsor • Spring Hackathon 2026</p>
+                <div className="text-[10px] font-mono text-[#777777] pt-1">Receipt Ref: #SPON-2026-002 (Verified)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 9: MANUAL INCOMES (when activeTab === 'manual-income') ================= */}
+      {activeTab === 'manual-income' && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-black" />
+                Manual Incomes &amp; Campus Cash Collections
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Record internal selling, campus merchandise booths, offline member dues, and charitable donations.
+              </p>
+            </div>
+            <button
+              onClick={() => setManualIncomeOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              + Record Manual Income
+            </button>
+          </div>
+
+          <div className="p-4 rounded-xl border border-black bg-slate-50 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-black">
+              Offline Cash &amp; Internal Selling Registry
+            </h4>
+            <div className="space-y-2">
+              <div className="p-3 rounded-lg bg-white border border-black flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-black block">Campus Bake Sale Cash Register</span>
+                  <span className="text-[11px] text-[#555555]">Student Center booth fundraising drive</span>
+                </div>
+                <div className="text-right">
+                  <span className="font-mono font-bold text-[#74ad00] block">₹8,450</span>
+                  <span className="text-[10px] font-mono text-[#777777]">INTERNAL_SALE</span>
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-white border border-black flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-black block">Alumni Association Patron Gift</span>
+                  <span className="text-[11px] text-[#555555]">Discretionary leadership donation</span>
+                </div>
+                <div className="text-right">
+                  <span className="font-mono font-bold text-[#74ad00] block">₹15,000</span>
+                  <span className="text-[10px] font-mono text-[#777777]">DONATION</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 10: FINANCIAL REPORTS (when activeTab === 'reports') ================= */}
+      {activeTab === 'reports' && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <FileText className="w-5 h-5 text-black" />
+                Immutable Semester Financial Statement &amp; Audit Trail
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Official reconciled statement of income, expenses, and historical ledger integrity.
+              </p>
+            </div>
+            <button
+              onClick={() => window.print()}
+              className="py-1.5 px-3.5 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              Export / Print Statement
+            </button>
+          </div>
+
+          <div className="p-4 rounded-xl border border-black bg-white space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-black border-b border-black pb-2">
+              Semester Balance Sheet Summary (Term 2025-26)
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-3 rounded-lg bg-slate-50 border border-black">
+                <span className="text-[10px] uppercase font-bold text-[#555555] block">Total Inflow (Revenues)</span>
+                <span className="text-lg font-mono font-bold text-[#74ad00]">₹{stats.totalRevenue.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-black">
+                <span className="text-[10px] uppercase font-bold text-[#555555] block">Authorized Disbursements</span>
+                <span className="text-lg font-mono font-bold text-[#ee5782]">₹{stats.totalExpenses.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-black">
+                <span className="text-[10px] uppercase font-bold text-[#555555] block">Pending Reimbursements</span>
+                <span className="text-lg font-mono font-bold text-[#ffc60a]">₹{stats.pendingReimbursements.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-black">
+                <span className="text-[10px] uppercase font-bold text-[#555555] block">Net Available Reserves</span>
+                <span className="text-lg font-mono font-bold text-black">₹{stats.treasuryBalance.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {assignRoleUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="w-full max-w-md bg-white rounded-xl p-6 space-y-4 border border-black">
