@@ -6,6 +6,7 @@ export interface User {
   email: string;
   name: string;
   role: 'PRESIDENT' | 'TREASURER' | 'EVENT_HEAD' | 'MEMBER' | 'VOLUNTEER' | 'VISITOR';
+  primaryRole?: string;
   roles?: string[];
   isStudentVerified: boolean;
   studentIdNumber?: string;
@@ -21,7 +22,7 @@ interface AuthState {
   token: string | null;
   activeRole: string;
   isAuthenticated: boolean;
-  setAuth: (user: User, token: string) => void;
+  setAuth: (user: any, token: string) => void;
   updateUser: (user: Partial<User>) => void;
   switchActiveRole: (role: string) => void;
   logout: () => void;
@@ -33,26 +34,42 @@ export const useAuthStore = create<AuthState>((set, get) => {
   let savedUser: User | null = null;
   if (savedUserStr) {
     try {
-      savedUser = JSON.parse(savedUserStr);
+      const parsed = JSON.parse(savedUserStr);
+      const role = parsed.role || parsed.primaryRole || (parsed.roles && parsed.roles[0]) || 'VISITOR';
+      savedUser = {
+        ...parsed,
+        role,
+        primaryRole: parsed.primaryRole || role,
+        roles: parsed.roles && parsed.roles.length > 0 ? parsed.roles : [role],
+      };
     } catch {
       // ignore JSON error
     }
   }
 
+  const initialRole = savedUser?.role || savedUser?.primaryRole || 'VISITOR';
+
   return {
     user: savedUser,
     token: savedToken,
-    activeRole: savedUser?.role || 'VISITOR',
+    activeRole: initialRole,
     isAuthenticated: !!savedToken && !!savedUser,
 
-    setAuth: (user: User, token: string) => {
+    setAuth: (rawUser: any, token: string) => {
+      const role = rawUser.role || rawUser.primaryRole || (rawUser.roles && rawUser.roles[0]) || 'VISITOR';
+      const user: User = {
+        ...rawUser,
+        role,
+        primaryRole: rawUser.primaryRole || role,
+        roles: rawUser.roles && rawUser.roles.length > 0 ? rawUser.roles : [role],
+      };
       localStorage.setItem('skyline_token', token);
       localStorage.setItem('skyline_user', JSON.stringify(user));
       updateSocketAuth(token);
       set({
         user,
         token,
-        activeRole: user.role,
+        activeRole: role,
         isAuthenticated: true,
       });
     },

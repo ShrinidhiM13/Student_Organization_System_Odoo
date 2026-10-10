@@ -210,7 +210,7 @@ export const ClubMemorySection: React.FC = () => {
                     <span className="text-xs font-mono font-bold text-campus-blue bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
                       Term: {h.termYear}
                     </span>
-                    <span className="text-xs font-bold text-slate-500">Role: {h.role.replace('_', ' ')}</span>
+                    <span className="text-xs font-bold text-slate-500">Role: {(h.role || 'COUNCIL').replace('_', ' ')}</span>
                   </div>
 
                   <h4 className="text-base font-bold text-slate-900">{h.title}</h4>

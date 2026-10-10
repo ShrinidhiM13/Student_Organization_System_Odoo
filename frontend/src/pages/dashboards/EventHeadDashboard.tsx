@@ -36,10 +36,21 @@ export const EventHeadDashboard: React.FC = () => {
   const fetchEvents = async () => {
     try {
       const res = await api.get('/events');
-      setEvents(res.data.data);
-      if (res.data.data.length > 0) {
-        setSelectedEventId(res.data.data[0].id);
-        fetchEventDetails(res.data.data[0].id);
+      const allEvents = res.data.data || [];
+      setEvents(allEvents);
+      if (allEvents.length > 0) {
+        const myEvent =
+          allEvents.find((e: any) =>
+            e.assignedHeads?.some(
+              (h: any) =>
+                h.userId === user?.id ||
+                h.user?.id === user?.id ||
+                h.user?.email === user?.email
+            )
+          ) || allEvents[0];
+
+        setSelectedEventId(myEvent.id);
+        fetchEventDetails(myEvent.id);
       }
     } catch (err) {
       console.error(err);
@@ -149,22 +160,32 @@ export const EventHeadDashboard: React.FC = () => {
 
       {/* Select Event Strip */}
       <div className="flex gap-2 overflow-x-auto pb-2">
-        {events.map((ev) => (
-          <button
-            key={ev.id}
-            onClick={() => {
-              setSelectedEventId(ev.id);
-              fetchEventDetails(ev.id);
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors border ${
-              selectedEventId === ev.id
-                ? 'bg-campus-blue text-white border-campus-blue'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            {ev.title} ({ev.totalCapacity - ev.availableSeats} Attending)
-          </button>
-        ))}
+        {events.map((ev) => {
+          const isAssigned = ev.assignedHeads?.some(
+            (h: any) => h.userId === user?.id || h.user?.id === user?.id || h.user?.email === user?.email
+          );
+          return (
+            <button
+              key={ev.id}
+              onClick={() => {
+                setSelectedEventId(ev.id);
+                fetchEventDetails(ev.id);
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors border flex items-center gap-2 ${
+                selectedEventId === ev.id
+                  ? 'bg-campus-blue text-white border-campus-blue shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <span>{ev.title}</span>
+              {isAssigned && (
+                <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded-full font-bold">
+                  Assigned Head
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -99,7 +99,7 @@ export const MemberDashboard: React.FC = () => {
           {/* Membership QR */}
           <div className="relative z-10 pt-6 border-t border-white/10 flex items-center justify-between">
             <div className="p-2 bg-white rounded-lg shadow-inner">
-              <QRCodeSVG value={`MEMBER_VERIFIED:${user?.id}:${user?.studentIdNumber}`} size={64} level="M" />
+              <QRCodeSVG value={`MEMBER_VERIFIED:${user?.id || 'ID'}:${user?.studentIdNumber || user?.email || 'MEMBER'}`} size={64} level="M" />
             </div>
             <div className="text-right">
               <span className="text-[10px] text-slate-400 block uppercase">Status</span>

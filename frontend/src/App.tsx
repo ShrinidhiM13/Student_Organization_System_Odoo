@@ -28,6 +28,7 @@ import { EventHeadDashboard } from './pages/dashboards/EventHeadDashboard';
 import { MemberDashboard } from './pages/dashboards/MemberDashboard';
 import { VolunteerDashboard } from './pages/dashboards/VolunteerDashboard';
 import { BuyerDashboard } from './pages/dashboards/BuyerDashboard';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,11 +69,13 @@ export const AppContent: React.FC = () => {
       <Navbar />
 
       <main className="flex-1">
-        {activeTab === 'events' && <LandingPage />}
-        {activeTab === 'merch' && <LandingPage />}
-        {activeTab === 'fundraising' && <FundraisingSection />}
-        {activeTab === 'memory' && <ClubMemorySection />}
-        {activeTab === 'dashboard' && renderDashboard()}
+        <ErrorBoundary>
+          {activeTab === 'events' && <LandingPage />}
+          {activeTab === 'merch' && <LandingPage />}
+          {activeTab === 'fundraising' && <FundraisingSection />}
+          {activeTab === 'memory' && <ClubMemorySection />}
+          {activeTab === 'dashboard' && renderDashboard()}
+        </ErrorBoundary>
       </main>
 
       <Footer />

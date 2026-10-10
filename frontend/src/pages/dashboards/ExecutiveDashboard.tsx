@@ -22,10 +22,14 @@ import {
 } from 'lucide-react';
 
 export const ExecutiveDashboard: React.FC = () => {
-  const { user } = useAuthStore();
+  const { user, activeRole } = useAuthStore();
   const { addToast } = useUIStore();
 
-  const [activeTab, setActiveTab] = useState<'verifications' | 'expenses' | 'roles'>('verifications');
+  const isPresident = (user?.role || (user as any)?.primaryRole || activeRole) === 'PRESIDENT';
+
+  const [activeTab, setActiveTab] = useState<'verifications' | 'expenses' | 'roles'>(
+    isPresident ? 'verifications' : 'expenses'
+  );
 
   // Stats
   const [stats, setStats] = useState({
@@ -54,13 +58,20 @@ export const ExecutiveDashboard: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [verRes, expRes] = await Promise.all([
-        api.get('/verification/pending').catch(() => ({ data: { data: [] } })),
+      const calls: Promise<any>[] = [
         api.get('/finance/expense-claims').catch(() => ({ data: { data: [] } })),
-      ]);
+      ];
 
-      setVerifications(verRes.data.data || []);
+      if (isPresident) {
+        calls.push(api.get('/verification/pending').catch(() => ({ data: { data: [] } })));
+      }
+
+      const results = await Promise.all(calls);
+      const expRes = results[0];
+      const verRes = isPresident && results[1] ? results[1] : { data: { data: [] } };
+
       setExpenseClaims(expRes.data.data || []);
+      setVerifications(verRes.data.data || []);
 
       // Update stat count
       if (verRes.data.data) {
@@ -74,8 +85,11 @@ export const ExecutiveDashboard: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isPresident && activeTab === 'verifications') {
+      setActiveTab('expenses');
+    }
     fetchData();
-  }, []);
+  }, [activeRole, user]);
 
   // Approve student verification
   const handleApproveVerification = async (id: string) => {
@@ -180,7 +194,7 @@ export const ExecutiveDashboard: React.FC = () => {
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <h1 className="text-xl font-bold text-campus-slate">Executive Governance Portal</h1>
             <span className="text-[10px] font-mono uppercase bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
-              {user?.role.replace('_', ' ')} Term 2025-26
+              {(user?.role || (user as any)?.primaryRole || 'EXECUTIVE').replace('_', ' ')} Term 2025-26
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -267,17 +281,19 @@ export const ExecutiveDashboard: React.FC = () => {
 
       {/* Segmented Tab Controls */}
       <div className="border-b border-campus-border flex gap-2">
-        <button
-          onClick={() => setActiveTab('verifications')}
-          className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === 'verifications'
-              ? 'border-campus-blue text-campus-blue'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" />
-          Student Verification Queue ({verifications.length})
-        </button>
+        {isPresident && (
+          <button
+            onClick={() => setActiveTab('verifications')}
+            className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 ${
+              activeTab === 'verifications'
+                ? 'border-campus-blue text-campus-blue'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            Student Verification Queue ({verifications.length})
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab('expenses')}
@@ -291,17 +307,19 @@ export const ExecutiveDashboard: React.FC = () => {
           Receipt-to-Books Expense Claims ({expenseClaims.length})
         </button>
 
-        <button
-          onClick={() => setActiveTab('roles')}
-          className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === 'roles'
-              ? 'border-campus-blue text-campus-blue'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <KeyRound className="w-4 h-4" />
-          Executive Role Governance & Delegation
-        </button>
+        {isPresident && (
+          <button
+            onClick={() => setActiveTab('roles')}
+            className={`pb-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 ${
+              activeTab === 'roles'
+                ? 'border-campus-blue text-campus-blue'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <KeyRound className="w-4 h-4" />
+            Executive Role Governance & Delegation
+          </button>
+        )}
       </div>
 
       {/* ================= TAB 1: VERIFICATIONS QUEUE ================= */}

@@ -21,9 +21,10 @@ export const Navbar: React.FC = () => {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  const availableRoles = user?.roles && user.roles.length > 0
+  const availableRoles = (user?.roles && user.roles.length > 0
     ? user.roles
-    : (user ? [user.role] : ['VISITOR']);
+    : (user ? [user.role || (user as any)?.primaryRole || 'MEMBER'] : ['VISITOR'])
+  ).filter(Boolean);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-campus-border bg-white/95 backdrop-blur-md">
@@ -128,7 +129,7 @@ export const Navbar: React.FC = () => {
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="font-mono uppercase text-[11px] tracking-wide">
-                    {activeRole.replace('_', ' ')}
+                    {(activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR').replace('_', ' ')}
                   </span>
                   <ChevronDown className="w-3 h-3 text-slate-400" />
                 </button>
@@ -150,7 +151,7 @@ export const Navbar: React.FC = () => {
                           activeRole === role ? 'text-campus-blue font-bold bg-blue-50/50' : 'text-slate-700'
                         }`}
                       >
-                        <span>{role.replace('_', ' ')}</span>
+                        <span>{(role || '').replace('_', ' ')}</span>
                         {activeRole === role && <span className="w-1.5 h-1.5 rounded-full bg-campus-blue" />}
                       </button>
                     ))}
@@ -191,7 +192,7 @@ export const Navbar: React.FC = () => {
                       <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
                       <div className="mt-1 flex items-center gap-1">
                         <span className="text-[10px] font-mono uppercase bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                          {user?.role}
+                          {user?.role || (user as any)?.primaryRole || 'MEMBER'}
                         </span>
                         {user?.isStudentVerified && (
                           <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-medium">

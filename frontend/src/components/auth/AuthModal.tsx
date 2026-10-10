@@ -50,10 +50,11 @@ export const AuthModal: React.FC = () => {
       const res = await api.post('/auth/login', { email, password });
       const { user, token } = res.data.data;
       setAuth(user, token);
+      const roleName = user.role || user.primaryRole || 'MEMBER';
       addToast({
         type: 'success',
         title: 'Welcome back!',
-        message: `Logged in as ${user.name} (${user.role.replace('_', ' ')})`,
+        message: `Logged in as ${user.name} (${roleName.replace('_', ' ')})`,
       });
       closeAuthModal();
       setActiveTab('dashboard');
@@ -75,10 +76,11 @@ export const AuthModal: React.FC = () => {
       });
       const { user, token } = res.data.data;
       setAuth(user, token);
+      const roleName = user.role || user.primaryRole || 'MEMBER';
       addToast({
         type: 'success',
         title: 'Seeded Account Authenticated',
-        message: `Logged in as ${user.name} [${user.role.replace('_', ' ')}]`,
+        message: `Logged in as ${user.name} [${roleName.replace('_', ' ')}]`,
       });
       closeAuthModal();
       setActiveTab('dashboard');
