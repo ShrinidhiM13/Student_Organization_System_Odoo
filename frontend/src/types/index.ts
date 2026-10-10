@@ -270,9 +270,11 @@ export interface MerchItem {
   price: number;
   memberPrice: number;
   imageUrl: string;
+  category?: string;
   variants: MerchVariant[];
   totalSold: number;
   inStock: boolean;
+  isPreorderOnly?: boolean;
 }
 
 export interface VolunteerTask {

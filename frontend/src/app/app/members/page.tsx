@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/lib/context/AuthContext";
-import { User, MembershipPlan, MembershipRecord, MemberProfile } from "@/types";
+import { User, MembershipPlan, MembershipRecord, MemberProfile, RoleType } from "@/types";
 import { membersApi } from "@/lib/api/members.api";
 import { membershipsApi, CreateOrderResponse, MyMembershipResponse } from "@/lib/api/memberships.api";
 import {
@@ -19,6 +19,11 @@ import {
   ArrowRight,
   AlertCircle,
   Check,
+  Plus,
+  Edit,
+  Trash2,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 
 const loadRazorpayScript = (): Promise<boolean> => {
@@ -41,7 +46,33 @@ const loadRazorpayScript = (): Promise<boolean> => {
 };
 
 export default function MembersManagementPage() {
-  const { user } = useAuth();
+  const { user, currentRole } = useAuth();
+
+  // Role permissions
+  const canManageMembers = currentRole === "ADMIN" || currentRole === "PRESIDENT" || currentRole === "SECRETARY";
+  const canDeleteMembers = currentRole === "ADMIN" || currentRole === "PRESIDENT";
+
+  // CRUD modal states
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [selectedMember, setSelectedMember] = useState<User | null>(null);
+  const [memberFormData, setMemberFormData] = useState<{
+    name: string;
+    email: string;
+    studentId: string;
+    roles: RoleType[];
+    membershipStatus: "ACTIVE" | "PENDING_VERIFICATION" | "SUSPENDED" | "EXPIRED";
+    phone: string;
+  }>({
+    name: "",
+    email: "",
+    studentId: "",
+    roles: ["MEMBER"],
+    membershipStatus: "ACTIVE",
+    phone: "",
+  });
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Active tab state
   const [activeTab, setActiveTab] = useState<"plans" | "directory" | "checkin">("plans");
@@ -255,8 +286,102 @@ export default function MembersManagementPage() {
   const activeMembership = myMembershipData?.activeMembership;
   const isMemberActive = activeMembership?.status === "ACTIVE" && new Date(activeMembership.endDate) > new Date();
 
+  // CRUD Handlers
+  const openAddModal = () => {
+    setMemberFormData({
+      name: "",
+      email: "",
+      studentId: `STU-2026-${Math.floor(100 + Math.random() * 900)}`,
+      roles: ["MEMBER"],
+      membershipStatus: "ACTIVE",
+      phone: "+91 98765 43210",
+    });
+    setIsAddModalOpen(true);
+  };
+
+  const handleSaveNewMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!memberFormData.name || !memberFormData.email) return;
+
+    const newMember: User = {
+      id: `usr_${Date.now()}`,
+      name: memberFormData.name,
+      email: memberFormData.email,
+      phone: memberFormData.phone,
+      studentId: memberFormData.studentId,
+      roles: memberFormData.roles,
+      status: memberFormData.membershipStatus === "ACTIVE" ? "ACTIVE" : "PENDING_VERIFICATION",
+      membershipId: `SSA-2026-${Math.floor(100 + Math.random() * 900)}`,
+      membershipStatus: memberFormData.membershipStatus as any,
+      membershipValidUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    setDirectoryMembers([newMember, ...directoryMembers]);
+    setIsAddModalOpen(false);
+    setToastMessage(`Member "${newMember.name}" registered successfully.`);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const openEditModal = (member: User) => {
+    setSelectedMember(member);
+    setMemberFormData({
+      name: member.name,
+      email: member.email,
+      studentId: member.studentId || "",
+      roles: member.roles || ["MEMBER"],
+      membershipStatus: (member.membershipStatus || "ACTIVE") as any,
+      phone: member.phone || "",
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleUpdateMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMember) return;
+
+    setDirectoryMembers((prev) =>
+      prev.map((m) =>
+        m.id === selectedMember.id
+          ? {
+              ...m,
+              name: memberFormData.name,
+              email: memberFormData.email,
+              studentId: memberFormData.studentId,
+              roles: memberFormData.roles,
+              membershipStatus: memberFormData.membershipStatus as any,
+              phone: memberFormData.phone,
+            }
+          : m
+      )
+    );
+    setIsEditModalOpen(false);
+    setToastMessage(`Member "${memberFormData.name}" updated successfully.`);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const openDeleteDialog = (member: User) => {
+    setSelectedMember(member);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!selectedMember) return;
+    setDirectoryMembers((prev) => prev.filter((m) => m.id !== selectedMember.id));
+    setIsDeleteDialogOpen(false);
+    setToastMessage(`Member record for "${selectedMember.name}" deleted.`);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* Top Header */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -524,8 +649,8 @@ export default function MembersManagementPage() {
       {/* TAB 2: REAL MEMBER DIRECTORY */}
       {activeTab === "directory" && (
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/50">
-            <div className="relative flex-1">
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/50">
+            <div className="relative flex-1 w-full">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -535,6 +660,15 @@ export default function MembersManagementPage() {
                 className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0879E8]"
               />
             </div>
+            {canManageMembers && (
+              <button
+                onClick={openAddModal}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#0879E8] hover:bg-[#025ec4] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 flex-shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Member</span>
+              </button>
+            )}
           </div>
 
           {isLoadingDirectory ? (
@@ -552,7 +686,7 @@ export default function MembersManagementPage() {
                 filteredMembers.map((member) => (
                   <div
                     key={member.id}
-                    className="p-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors"
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-[#102B4C] text-white font-bold flex items-center justify-center text-xs flex-shrink-0">
@@ -566,12 +700,15 @@ export default function MembersManagementPage() {
                               {member.studentId}
                             </span>
                           )}
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {member.roles?.[0] || "MEMBER"}
+                          </span>
                         </div>
                         <p className="text-[11px] text-slate-500">{member.email}</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 self-end sm:self-center">
                       <div className="text-right hidden sm:block">
                         <span className="text-[10px] font-bold text-slate-400 block">
                           Card #{member.membershipId || "SSA-2026"}
@@ -591,6 +728,26 @@ export default function MembersManagementPage() {
                       >
                         {member.membershipStatus}
                       </span>
+
+                      {/* CRUD Actions */}
+                      {canManageMembers && (
+                        <button
+                          onClick={() => openEditModal(member)}
+                          title="Edit Member"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {canDeleteMembers && (
+                        <button
+                          onClick={() => openDeleteDialog(member)}
+                          title="Delete Member"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -698,6 +855,261 @@ export default function MembersManagementPage() {
                 <p>Scanner standby. Enter an ID on the left to validate member status.</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADD MEMBER */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <h3 className="text-base font-bold text-[#102B4C] flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#0879E8]" />
+                <span>Register New Member</span>
+              </h3>
+              <button
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveNewMember} className="space-y-4 pt-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={memberFormData.name}
+                  onChange={(e) => setMemberFormData({ ...memberFormData, name: e.target.value })}
+                  placeholder="e.g. Diya Nair"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={memberFormData.email}
+                    onChange={(e) => setMemberFormData({ ...memberFormData, email: e.target.value })}
+                    placeholder="student@skyline.org"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Student ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={memberFormData.studentId}
+                    onChange={(e) => setMemberFormData({ ...memberFormData, studentId: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Role Assignment</label>
+                  <select
+                    value={memberFormData.roles[0] || "MEMBER"}
+                    onChange={(e) =>
+                      setMemberFormData({ ...memberFormData, roles: [e.target.value as RoleType] })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  >
+                    <option value="MEMBER">Member</option>
+                    <option value="VOLUNTEER">Volunteer</option>
+                    <option value="EVENT_MANAGER">Event Manager</option>
+                    <option value="TREASURER">Treasurer</option>
+                    <option value="SECRETARY">Secretary</option>
+                    <option value="PRESIDENT">President</option>
+                    <option value="ADMIN">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Membership Status</label>
+                  <select
+                    value={memberFormData.membershipStatus}
+                    onChange={(e) =>
+                      setMemberFormData({
+                        ...memberFormData,
+                        membershipStatus: e.target.value as any,
+                      })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="PENDING_VERIFICATION">PENDING VERIFICATION</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                    <option value="EXPIRED">EXPIRED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#0879E8] hover:bg-[#025ec4] rounded-xl shadow-md transition-all"
+                >
+                  Save Member
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDIT MEMBER */}
+      {isEditModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <h3 className="text-base font-bold text-[#102B4C] flex items-center gap-2">
+                <Edit className="w-4 h-4 text-[#0879E8]" />
+                <span>Edit Member Details</span>
+              </h3>
+              <button
+                onClick={() => setIsEditModalOpen(false)}
+                className="p-1 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateMember} className="space-y-4 pt-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={memberFormData.name}
+                  onChange={(e) => setMemberFormData({ ...memberFormData, name: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={memberFormData.email}
+                    onChange={(e) => setMemberFormData({ ...memberFormData, email: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Student ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={memberFormData.studentId}
+                    onChange={(e) => setMemberFormData({ ...memberFormData, studentId: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Role</label>
+                  <select
+                    value={memberFormData.roles[0] || "MEMBER"}
+                    onChange={(e) =>
+                      setMemberFormData({ ...memberFormData, roles: [e.target.value as RoleType] })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  >
+                    <option value="MEMBER">Member</option>
+                    <option value="VOLUNTEER">Volunteer</option>
+                    <option value="EVENT_MANAGER">Event Manager</option>
+                    <option value="TREASURER">Treasurer</option>
+                    <option value="SECRETARY">Secretary</option>
+                    <option value="PRESIDENT">President</option>
+                    <option value="ADMIN">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Membership Status</label>
+                  <select
+                    value={memberFormData.membershipStatus}
+                    onChange={(e) =>
+                      setMemberFormData({
+                        ...memberFormData,
+                        membershipStatus: e.target.value as any,
+                      })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0879E8]"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="PENDING_VERIFICATION">PENDING VERIFICATION</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                    <option value="EXPIRED">EXPIRED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#0879E8] hover:bg-[#025ec4] rounded-xl shadow-md transition-all"
+                >
+                  Update Member
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DIALOG: DELETE MEMBER */}
+      {isDeleteDialogOpen && selectedMember && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center animate-in fade-in zoom-in-95">
+            <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-2">Delete Member Record?</h3>
+            <p className="text-xs text-slate-600 mb-6">
+              Are you sure you want to delete <strong>{selectedMember.name}</strong> ({selectedMember.email})? This action will revoke their campus membership access.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md transition-all"
+              >
+                Delete Member
+              </button>
+            </div>
           </div>
         </div>
       )}
