@@ -323,7 +323,7 @@ async function seed() {
     where: { id: 'prod-skyline-varsity-hoodie' },
     create: {
       id: 'prod-skyline-varsity-hoodie',
-      name: 'Skyline SAC Heavyweight Varsity Hoodie',
+      name: 'Skyline Heavyweight Varsity Hoodie',
       description:
         'Official 420 GSM Indian organic combed cotton fleece. Features high-density gold Skyline crest embroidery, brass eyelets, and kangaroo pocket.',
       basePrice: 1299.0,
@@ -331,7 +331,7 @@ async function seed() {
       imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
     },
     update: {
-      name: 'Skyline SAC Heavyweight Varsity Hoodie',
+      name: 'Skyline Heavyweight Varsity Hoodie',
       basePrice: 1299.0,
       imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
     },
@@ -355,14 +355,14 @@ async function seed() {
     where: { id: 'prod-skyline-heritage-tee' },
     create: {
       id: 'prod-skyline-heritage-tee',
-      name: 'SAC Heritage Oversized Collegiate Tee',
+      name: 'Skyline Heritage Oversized Collegiate Tee',
       description: '240 GSM bio-washed pure cotton. Minimalist collegiate typography on chest and bold crest artwork on back.',
       basePrice: 599.0,
       isMembersOnly: false,
       imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
     },
     update: {
-      name: 'SAC Heritage Oversized Collegiate Tee',
+      name: 'Skyline Heritage Oversized Collegiate Tee',
       basePrice: 599.0,
       imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
     },

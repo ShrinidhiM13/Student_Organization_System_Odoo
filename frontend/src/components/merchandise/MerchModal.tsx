@@ -25,7 +25,7 @@ export const MerchModal: React.FC = () => {
   if (!selectedMerchItem) return null;
   const item = selectedMerchItem;
   const getStock = (v: any) => v?.stockQuantity ?? v?.stock ?? 0;
-  const collectionPoint = item.campusCollectionPoint || 'SAC Student Store Desk';
+  const collectionPoint = item.campusCollectionPoint || 'Student Store Desk, Central Quadrangle';
 
   const activeVariant =
     item.variants?.find((v: any) => v.id === selectedVariantId) ||

@@ -872,7 +872,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 <p className="text-xs text-[#555555] mt-0.5">
                   {isPresident
                     ? 'Oversee university ID approvals, committee roles, and collegiate event agendas.'
-                    : 'Monitor treasury cashflow, review receipt OCR submissions, and track allocated budgets.'}
+                    : 'Monitor treasury cashflow, review receipt submissions, and track allocated budgets.'}
                 </p>
               </div>
 
@@ -1076,7 +1076,7 @@ export const ExecutiveDashboard: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[11px] text-[#555555]">
-                      Review OCR receipt extractions, flag duplicate claims, authorize disbursements.
+                      Review submitted expense receipts, check duplicate claims, authorize disbursements.
                     </p>
                     <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
                       Process Claims <ChevronRight className="w-3.5 h-3.5" />
