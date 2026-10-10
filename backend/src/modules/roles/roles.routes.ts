@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import { RolesController } from './roles.controller';
+import { requireAuth } from '../../shared/middlewares/auth';
+import { requirePresident } from '../../shared/middlewares/rbac';
+
+const router = Router();
+const controller = new RolesController();
+
+// Only Club President can manage user roles and view user rosters
+router.use(requireAuth);
+
+router.get('/users', requirePresident, controller.listUsers);
+router.post('/change-role', requirePresident, controller.changeRole);
+router.get('/history', requirePresident, controller.getRoleHistory);
+router.post('/reset-password', requirePresident, controller.resetPassword);
+
+export default router;

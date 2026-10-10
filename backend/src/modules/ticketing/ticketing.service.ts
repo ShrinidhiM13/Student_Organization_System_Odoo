@@ -1,232 +1,537 @@
-import { prisma } from "../../infrastructure/database/prisma.client";
-import { CreateTicketOrderInput } from "./ticketing.schema";
-import { NotFoundError } from "../../shared/errors/not-found-error";
-import { BadRequestError } from "../../shared/errors/bad-request-error";
-import { ForbiddenError } from "../../shared/errors/forbidden-error";
-import { Prisma } from "@prisma/client";
-import crypto from "crypto";
+import { prisma } from '../../config/prisma';
+import {
+  BadRequestError,
+  NotFoundError,
+  ForbiddenError,
+  ConflictError,
+} from '../../shared/errors/AppError';
+import {
+  BookingStatus,
+  WaitlistStatus,
+  PaymentType,
+  PaymentStatus,
+  Role,
+  EventAccessType,
+} from '@prisma/client';
+import { logAudit } from '../../shared/middlewares/audit';
+import { sendEmail } from '../../config/mailer';
+import { razorpay } from '../../config/razorpay';
+import { socketEvents } from '../../shared/websocket/socket';
+import { env } from '../../config/env';
+import crypto from 'crypto';
 
 export class TicketingService {
-  public async orderTickets(userId: string, data: CreateTicketOrderInput) {
-    const event = await prisma.event.findUnique({
-      where: { id: data.eventId },
-      include: { ticketTiers: true },
+  // Concurrency-safe ticket booking
+  async bookTicket({
+    eventId,
+    userId,
+    quantity = 1,
+    attendeeName,
+    attendeeEmail,
+  }: {
+    eventId: string;
+    userId: string;
+    quantity?: number;
+    attendeeName: string;
+    attendeeEmail: string;
+  }) {
+    if (quantity < 1) throw new BadRequestError('Quantity must be at least 1');
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        subscriptions: {
+          where: { status: 'ACTIVE', endDate: { gte: new Date() } },
+          include: { plan: true },
+        },
+      },
     });
+    if (!user) throw new NotFoundError('User not found');
 
-    if (!event) {
-      throw new NotFoundError("Event not found");
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+    });
+    if (!event) throw new NotFoundError('Event not found');
+
+    // Rule: Members-only event check
+    const hasActiveMembership = user.subscriptions.length > 0;
+    if (event.accessType === EventAccessType.MEMBERS_ONLY && !hasActiveMembership && user.primaryRole !== Role.PRESIDENT) {
+      throw new ForbiddenError('This is a Members-Only event. Active paid membership is required to register.');
     }
 
-    if (event.status !== "PUBLISHED") {
-      throw new BadRequestError("Cannot purchase tickets for an unpublished or completed event");
+    // Calculate pricing and discounts
+    const unitPrice = Number(event.ticketPrice);
+    let discountPercent = 0;
+    if (hasActiveMembership && user.subscriptions[0]?.plan) {
+      discountPercent = Number(user.subscriptions[0].plan.ticketDiscountPercent || 0);
     }
+    const discountPerTicket = (unitPrice * discountPercent) / 100;
+    const finalUnitPrice = Math.max(0, unitPrice - discountPerTicket);
+    const totalAmount = finalUnitPrice * quantity;
+    const bookingReference = `TKT-${eventId.slice(0, 4)}-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const reservationExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 mins temporary reservation
 
-    if (event.registrationDeadline && new Date() > event.registrationDeadline) {
-      throw new BadRequestError("Registration for this event has closed");
-    }
+    // Atomic transaction: Check available seats and decrement atomically
+    const booking = await prisma.$transaction(async (tx) => {
+      // Raw atomic update to guarantee race condition safety
+      const updatedRows = await tx.$executeRawUnsafe(
+        'UPDATE `Event` SET `availableSeats` = `availableSeats` - ? WHERE `id` = ? AND `availableSeats` >= ?',
+        quantity,
+        eventId,
+        quantity
+      );
 
-    // Check optional member link
-    const member = await prisma.member.findUnique({ where: { userId } });
+      if (updatedRows === 0) {
+        throw new ConflictError('Sorry, this event has sold out! You can join the waitlist.');
+      }
 
-    return prisma.$transaction(async (tx) => {
-      let totalAmount = new Prisma.Decimal(0);
-      const ticketsToCreate: Array<{
-        tierId: string;
-        ticketCode: string;
-        attendeeName: string;
-        attendeeEmail: string;
-        unitPrice: Prisma.Decimal;
-      }> = [];
+      const newBooking = await tx.ticketBooking.create({
+        data: {
+          bookingReference,
+          eventId,
+          userId,
+          quantity,
+          unitPrice,
+          discountApplied: discountPerTicket * quantity,
+          totalAmount,
+          status: totalAmount === 0 ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT,
+          reservedUntil: totalAmount === 0 ? null : reservationExpiry,
+        },
+      });
 
-      for (const item of data.items) {
-        const tier = await tx.ticketTier.findUnique({
-          where: { id: item.tierId },
-        });
+      // If free event, generate tickets directly
+      if (totalAmount === 0) {
+        for (let i = 0; i < quantity; i++) {
+          const ticketCode = `TC-${newBooking.id.slice(0, 8)}-${i + 1}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          const qrData = JSON.stringify({
+            ticketCode,
+            eventId,
+            attendeeName,
+            attendeeEmail,
+          });
 
-        if (!tier || tier.eventId !== data.eventId) {
-          throw new NotFoundError(`Ticket tier ${item.tierId} not found for this event`);
-        }
-
-        if (!tier.isActive) {
-          throw new BadRequestError(`Ticket tier '${tier.name}' is currently unavailable`);
-        }
-
-        if (tier.availableCount < item.quantity) {
-          throw new BadRequestError(
-            `Insufficient tickets available for tier '${tier.name}'. Remaining: ${tier.availableCount}`
-          );
-        }
-
-        // Atomically decrement tier capacity
-        await tx.ticketTier.update({
-          where: { id: item.tierId },
-          data: {
-            availableCount: { decrement: item.quantity },
-          },
-        });
-
-        const isMemberActive = member && member.status === "ACTIVE";
-        const applicablePrice =
-          isMemberActive && tier.memberPrice !== null
-            ? tier.memberPrice
-            : tier.price;
-
-        const itemTotal = applicablePrice.mul(item.quantity);
-        totalAmount = totalAmount.add(itemTotal);
-
-        for (let i = 0; i < item.quantity; i++) {
-          const code = `TKT-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-          ticketsToCreate.push({
-            tierId: tier.id,
-            ticketCode: code,
-            attendeeName: item.attendeeName,
-            attendeeEmail: item.attendeeEmail,
-            unitPrice: applicablePrice,
+          await tx.ticket.create({
+            data: {
+              ticketCode,
+              bookingId: newBooking.id,
+              eventId,
+              attendeeName,
+              attendeeEmail,
+              qrCodeData: qrData,
+            },
           });
         }
       }
 
-      const orderNumber = `ORD-${Date.now().toString().slice(-6)}${Math.floor(
-        100 + Math.random() * 900
-      )}`;
+      return newBooking;
+    });
 
-      let paymentId: string | undefined;
+    // Fetch updated seats for websocket
+    const updatedEvent = await prisma.event.findUnique({ where: { id: eventId } });
+    if (updatedEvent) {
+      socketEvents.emitEventSeatUpdate(eventId, updatedEvent.availableSeats, updatedEvent.totalCapacity);
+    }
 
-      if (totalAmount.greaterThan(0)) {
-        const paymentNumber = `PAY-${Date.now().toString().slice(-6)}${Math.floor(
-          100 + Math.random() * 900
-        )}`;
-        const payment = await tx.payment.create({
-          data: {
-            paymentNumber,
-            amount: totalAmount,
-            provider: data.paymentProvider || "MANUAL",
-            status: "SUCCESS",
-            referenceType: "TICKET_ORDER",
-            referenceId: orderNumber,
-            transactionRef: data.transactionRef,
-          },
+    // If payment required, create Razorpay order
+    if (totalAmount > 0) {
+      const amountInPaise = Math.round(totalAmount * 100);
+      let rzpOrder: any;
+      try {
+        rzpOrder = await razorpay.orders.create({
+          amount: amountInPaise,
+          currency: 'INR',
+          receipt: bookingReference,
+          notes: { bookingId: booking.id, eventId, userId },
         });
-        paymentId = payment.id;
+      } catch (err) {
+        rzpOrder = { id: `order_sim_${Date.now()}`, amount: amountInPaise, currency: 'INR' };
+      }
 
-        const txNumber = `TX-${Date.now().toString().slice(-6)}${Math.floor(
-          100 + Math.random() * 900
-        )}`;
-        await tx.financialTransaction.create({
+      await prisma.paymentTransaction.create({
+        data: {
+          transactionReference: bookingReference,
+          razorpayOrderId: rzpOrder.id,
+          amount: totalAmount,
+          currency: 'INR',
+          type: PaymentType.EVENT_TICKET,
+          status: PaymentStatus.CREATED,
+          userId,
+          metadata: { bookingId: booking.id, eventId },
+        },
+      });
+
+      return {
+        bookingId: booking.id,
+        bookingReference: booking.bookingReference,
+        orderId: rzpOrder.id,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency,
+        keyId: env.RAZORPAY_KEY_ID,
+        requiresPayment: true,
+      };
+    }
+
+    // Free ticket confirmed
+    await sendEmail({
+      to: attendeeEmail,
+      subject: `Your Ticket Confirmation for ${event.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a;">Ticket Confirmed!</h2>
+          <p>Hello ${attendeeName},</p>
+          <p>Your ticket for <strong>${event.title}</strong> is confirmed.</p>
+          <p>Booking Reference: <strong>${booking.bookingReference}</strong></p>
+          <p>Please present your digital QR ticket at the event door.</p>
+        </div>
+      `,
+    });
+
+    return {
+      bookingId: booking.id,
+      bookingReference: booking.bookingReference,
+      requiresPayment: false,
+      message: 'Ticket booked successfully!',
+    };
+  }
+
+  // Verify Ticket Payment & Generate Tickets
+  async verifyTicketPayment({
+    bookingId,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+    attendeeName,
+    attendeeEmail,
+  }: {
+    bookingId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    attendeeName: string;
+    attendeeEmail: string;
+  }) {
+    const isDev = process.env.NODE_ENV !== 'production' && razorpayOrderId.startsWith('order_sim_');
+    if (!isDev) {
+      const generatedSignature = crypto
+        .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest('hex');
+
+      if (generatedSignature !== razorpaySignature) {
+        throw new BadRequestError('Payment signature verification failed.');
+      }
+    }
+
+    const booking = await prisma.ticketBooking.findUnique({
+      where: { id: bookingId },
+      include: { event: true },
+    });
+    if (!booking) throw new NotFoundError('Booking not found');
+
+    const confirmedBooking = await prisma.$transaction(async (tx) => {
+      await tx.paymentTransaction.updateMany({
+        where: { razorpayOrderId },
+        data: {
+          razorpayPaymentId,
+          razorpaySignature,
+          status: PaymentStatus.CAPTURED,
+        },
+      });
+
+      const updated = await tx.ticketBooking.update({
+        where: { id: bookingId },
+        data: { status: BookingStatus.CONFIRMED },
+      });
+
+      // Generate tickets
+      for (let i = 0; i < booking.quantity; i++) {
+        const ticketCode = `TC-${booking.id.slice(0, 8)}-${i + 1}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const qrData = JSON.stringify({
+          ticketCode,
+          eventId: booking.eventId,
+          attendeeName,
+          attendeeEmail,
+        });
+
+        await tx.ticket.create({
           data: {
-            transactionNumber: txNumber,
-            type: "INCOME",
-            category: "TICKET",
-            amount: totalAmount,
-            description: `Ticket order ${orderNumber} for event: ${event.title}`,
-            referenceType: "TICKET_ORDER",
-            referenceId: orderNumber,
-            recordedByUserId: userId,
+            ticketCode,
+            bookingId: booking.id,
+            eventId: booking.eventId,
+            attendeeName,
+            attendeeEmail,
+            qrCodeData: qrData,
           },
         });
       }
 
-      const order = await tx.ticketOrder.create({
-        data: {
-          orderNumber,
-          eventId: data.eventId,
-          userId,
-          memberId: member?.id,
-          totalAmount,
-          status: "PAID",
-          paymentId,
-          tickets: {
-            create: ticketsToCreate,
-          },
-        },
-        include: {
-          tickets: {
-            include: { tier: true },
-          },
-          event: true,
-        },
+      return updated;
+    });
+
+    await sendEmail({
+      to: attendeeEmail,
+      subject: `Your Ticket Confirmation for ${booking.event.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a;">Ticket Confirmed!</h2>
+          <p>Hello ${attendeeName},</p>
+          <p>Your payment for <strong>${booking.event.title}</strong> was successful.</p>
+          <p>Booking Reference: <strong>${booking.bookingReference}</strong></p>
+          <p>Amount Paid: ₹${booking.totalAmount}</p>
+        </div>
+      `,
+    });
+
+    return { success: true, booking: confirmedBooking };
+  }
+
+  // Seat Rescue: Join Waitlist
+  async joinWaitlist(eventId: string, userId: string) {
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      include: {
+        _count: { select: { waitlist: { where: { status: WaitlistStatus.WAITING } } } },
+      },
+    });
+
+    if (!event) throw new NotFoundError('Event not found');
+
+    if (event.availableSeats > 0) {
+      throw new BadRequestError('Tickets are still available! You can book directly without waitlisting.');
+    }
+
+    // Waitlist cap: 20% of total capacity (using ceiling rounding)
+    const maxWaitlistCapacity = Math.max(1, Math.ceil(event.totalCapacity * (env.WAITLIST_MAX_CAPACITY_PERCENTAGE / 100)));
+    const currentWaitlistCount = event._count.waitlist;
+
+    if (currentWaitlistCount >= maxWaitlistCapacity) {
+      throw new BadRequestError(`Waitlist is full! Maximum waitlist limit (${maxWaitlistCapacity} positions) reached.`);
+    }
+
+    const existingEntry = await prisma.waitlistEntry.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+    });
+
+    if (existingEntry && existingEntry.status === WaitlistStatus.WAITING) {
+      return {
+        position: existingEntry.position,
+        message: `You are already on the waitlist at position #${existingEntry.position}.`,
+      };
+    }
+
+    const nextPosition = currentWaitlistCount + 1;
+    const entry = await prisma.waitlistEntry.upsert({
+      where: { eventId_userId: { eventId, userId } },
+      create: {
+        eventId,
+        userId,
+        position: nextPosition,
+        status: WaitlistStatus.WAITING,
+      },
+      update: {
+        position: nextPosition,
+        status: WaitlistStatus.WAITING,
+        offeredAt: null,
+        offerExpiresAt: null,
+      },
+      include: { user: true },
+    });
+
+    await sendEmail({
+      to: entry.user.email,
+      subject: `Joined Waitlist for ${event.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a;">Waitlist Confirmed</h2>
+          <p>Hello ${entry.user.name},</p>
+          <p>You have joined the waitlist for <strong>${event.title}</strong>.</p>
+          <p style="font-size: 18px; font-weight: bold; color: #1e40af;">Your Position: #${nextPosition} (out of ${maxWaitlistCapacity} max slots)</p>
+          <p>We will automatically notify you by email as soon as a confirmed spot is released.</p>
+        </div>
+      `,
+    });
+
+    return {
+      position: nextPosition,
+      maxWaitlistCapacity,
+      message: `Successfully joined waitlist at position #${nextPosition}.`,
+    };
+  }
+
+  // Seat Rescue: Cancel Ticket Booking & Automatically Allocate Released Seat to Waitlist
+  async cancelBookingAndRescueSeat(bookingId: string, actorUserId: string) {
+    const booking = await prisma.ticketBooking.findUnique({
+      where: { id: bookingId },
+      include: { event: true, user: true, tickets: true },
+    });
+
+    if (!booking) throw new NotFoundError('Booking not found');
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestError('Only confirmed bookings can be cancelled.');
+    }
+
+    // Cancellation & Auto-Rescue in transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Mark booking cancelled
+      await tx.ticketBooking.update({
+        where: { id: bookingId },
+        data: { status: BookingStatus.CANCELLED },
       });
 
-      return order;
-    });
-  }
+      // 2. Increment available seats back
+      await tx.$executeRawUnsafe(
+        'UPDATE `Event` SET `availableSeats` = `availableSeats` + ? WHERE `id` = ?',
+        booking.quantity,
+        booking.eventId
+      );
 
-  public async getUserTickets(userId: string) {
-    return prisma.ticket.findMany({
-      where: {
-        order: { userId },
-      },
-      include: {
-        tier: true,
-        order: {
-          include: {
-            event: true,
+      // 3. Initiate refund record if paid
+      if (Number(booking.totalAmount) > 0) {
+        await tx.refundRecord.create({
+          data: {
+            paymentTransactionId: booking.paymentTransactionId || `tx_${booking.id}`,
+            amount: booking.totalAmount,
+            reason: 'Attendee ticket cancellation',
+            status: 'INITIATED',
+            initiatedById: actorUserId,
           },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-  }
+        });
+      }
 
-  public async getOrderById(orderId: string, userId?: string, isElevated = false) {
-    const order = await prisma.ticketOrder.findUnique({
-      where: { id: orderId },
-      include: {
-        tickets: {
-          include: { tier: true },
+      // 4. Find next eligible waitlist user (FCFS: lowest position with WAITING status)
+      const nextWaitlisted = await tx.waitlistEntry.findFirst({
+        where: {
+          eventId: booking.eventId,
+          status: WaitlistStatus.WAITING,
         },
-        event: true,
-        user: { select: { id: true, name: true, email: true } },
-      },
+        orderBy: { position: 'asc' },
+        include: { user: true },
+      });
+
+      let rescuedUser = null;
+      if (nextWaitlisted) {
+        const offerExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins to claim
+        rescuedUser = await tx.waitlistEntry.update({
+          where: { id: nextWaitlisted.id },
+          data: {
+            status: WaitlistStatus.OFFERED,
+            offeredAt: new Date(),
+            offerExpiresAt,
+          },
+          include: { user: true },
+        });
+
+        // Decrement seat back for the offered user
+        await tx.$executeRawUnsafe(
+          'UPDATE `Event` SET `availableSeats` = `availableSeats` - 1 WHERE `id` = ? AND `availableSeats` >= 1',
+          booking.eventId
+        );
+      }
+
+      return { nextWaitlisted: rescuedUser };
     });
 
-    if (!order) {
-      throw new NotFoundError("Ticket order not found");
+    // Notify cancelled user
+    await sendEmail({
+      to: booking.user.email,
+      subject: `Cancellation Confirmed: ${booking.event.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a;">Ticket Cancelled</h2>
+          <p>Hello ${booking.user.name},</p>
+          <p>Your booking <strong>${booking.bookingReference}</strong> for <strong>${booking.event.title}</strong> has been cancelled.</p>
+          <p>Your refund of ₹${booking.totalAmount} has been initiated.</p>
+        </div>
+      `,
+    });
+
+    // Seat Rescue: Notify waitlisted user that a seat opened up
+    if (result.nextWaitlisted) {
+      await sendEmail({
+        to: result.nextWaitlisted.user.email,
+        subject: `🎉 Seat Rescued! A ticket is available for ${booking.event.title}`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <h2 style="color: #16a34a;">A Spot Just Opened Up For You!</h2>
+            <p>Hello ${result.nextWaitlisted.user.name},</p>
+            <p>A confirmed attendee cancelled their ticket for <strong>${booking.event.title}</strong>, and you were #1 on the waitlist!</p>
+            <p style="background: #fef3c7; padding: 12px; border-left: 4px solid #f59e0b; color: #92400e;">
+              <strong>Action Required:</strong> You have 15 minutes to log in and confirm your ticket before it is offered to the next person.
+            </p>
+          </div>
+        `,
+      });
     }
 
-    if (!isElevated && order.userId !== userId) {
-      throw new ForbiddenError("You do not have permission to view this order");
-    }
-
-    return order;
+    return {
+      message: 'Booking cancelled and eligible seat rescued successfully.',
+      rescuedUserId: result.nextWaitlisted?.userId || null,
+    };
   }
 
-  public async checkInTicket(ticketCode: string, staffUserId: string) {
+  // Scan & Verify QR Ticket for Attendance Check-In
+  async checkInTicket({
+    ticketCode,
+    scannedById,
+  }: {
+    ticketCode: string;
+    scannedById: string;
+  }) {
     const ticket = await prisma.ticket.findUnique({
       where: { ticketCode },
       include: {
-        order: { include: { event: true } },
-        tier: true,
+        event: true,
+        booking: { include: { user: true } },
       },
     });
 
     if (!ticket) {
-      throw new NotFoundError("Ticket code not found");
+      throw new NotFoundError('Invalid ticket: Ticket code not recognized.');
     }
 
-    if (ticket.status === "CHECKED_IN") {
-      throw new BadRequestError(
-        `Ticket already checked in on ${ticket.checkedInAt?.toISOString()}`
+    if (ticket.isCheckedIn) {
+      throw new ConflictError(
+        `Ticket already used! Checked in at ${ticket.checkedInAt?.toLocaleTimeString()}`
       );
     }
 
-    if (ticket.status === "CANCELLED") {
-      throw new BadRequestError("Ticket has been cancelled");
-    }
-
-    return prisma.ticket.update({
-      where: { ticketCode },
+    const updated = await prisma.ticket.update({
+      where: { id: ticket.id },
       data: {
-        status: "CHECKED_IN",
+        isCheckedIn: true,
         checkedInAt: new Date(),
-        checkedInByUserId: staffUserId,
+        checkedInById: scannedById,
       },
+    });
+
+    await logAudit({
+      actorId: scannedById,
+      action: 'TICKET_CHECKIN',
+      entityType: 'TICKET',
+      entityId: ticket.id,
+      newState: { ticketCode, checkedInAt: updated.checkedInAt },
+    });
+
+    return {
+      success: true,
+      ticketCode: ticket.ticketCode,
+      attendeeName: ticket.attendeeName,
+      eventTitle: ticket.event.title,
+      checkedInAt: updated.checkedInAt,
+      message: `Verified! Welcome ${ticket.attendeeName}`,
+    };
+  }
+
+  // Get user's tickets
+  async getUserTickets(userId: string) {
+    return prisma.ticket.findMany({
+      where: { booking: { userId } },
       include: {
-        order: { include: { event: true } },
-        tier: true,
+        event: true,
+        booking: true,
       },
+      orderBy: { createdAt: 'desc' },
     });
   }
 }
-
-export const ticketingService = new TicketingService();

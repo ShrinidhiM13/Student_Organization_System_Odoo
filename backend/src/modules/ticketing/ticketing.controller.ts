@@ -1,47 +1,77 @@
-import { Request, Response } from "express";
-import { ticketingService, TicketingService } from "./ticketing.service";
-import { sendSuccess } from "../../shared/utils/response.util";
-import { HttpStatus } from "../../shared/constants/http-status.constants";
+import { Request, Response, NextFunction } from 'express';
+import { TicketingService } from './ticketing.service';
+import { sendSuccess } from '../../shared/utils/response';
+
+const service = new TicketingService();
 
 export class TicketingController {
-  private service: TicketingService;
-
-  constructor(service = ticketingService) {
-    this.service = service;
+  async bookTicket(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.bookTicket({
+        eventId: req.body.eventId,
+        userId: req.user!.id,
+        quantity: req.body.quantity,
+        attendeeName: req.body.attendeeName || req.user!.name,
+        attendeeEmail: req.body.attendeeEmail || req.user!.email,
+      });
+      return sendSuccess({ res, data: result, message: 'Ticket booking processed' });
+    } catch (err) {
+      return next(err);
+    }
   }
 
-  public order = async (req: Request, res: Response): Promise<void> => {
-    const order = await this.service.orderTickets(req.user!.id, req.body);
-    sendSuccess(res, order, HttpStatus.CREATED);
-  };
+  async verifyPayment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.verifyTicketPayment({
+        bookingId: req.body.bookingId,
+        razorpayOrderId: req.body.razorpayOrderId,
+        razorpayPaymentId: req.body.razorpayPaymentId,
+        razorpaySignature: req.body.razorpaySignature,
+        attendeeName: req.body.attendeeName || req.user!.name,
+        attendeeEmail: req.body.attendeeEmail || req.user!.email,
+      });
+      return sendSuccess({ res, data: result, message: 'Payment confirmed & ticket issued' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public getMyTickets = async (req: Request, res: Response): Promise<void> => {
-    const tickets = await this.service.getUserTickets(req.user!.id);
-    sendSuccess(res, tickets, HttpStatus.OK);
-  };
+  async joinWaitlist(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.joinWaitlist(req.params.eventId as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public getOrderById = async (req: Request, res: Response): Promise<void> => {
-    const userRoles = req.user?.roles || [];
-    const isElevated =
-      userRoles.includes("ADMIN") ||
-      userRoles.includes("PRESIDENT") ||
-      userRoles.includes("EVENT_MANAGER");
+  async cancelBooking(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.cancelBookingAndRescueSeat(req.params.bookingId as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-    const order = await this.service.getOrderById(
-      req.params.id,
-      req.user?.id,
-      isElevated
-    );
-    sendSuccess(res, order, HttpStatus.OK);
-  };
+  async checkIn(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.checkInTicket({
+        ticketCode: req.body.ticketCode,
+        scannedById: req.user!.id,
+      });
+      return sendSuccess({ res, data: result, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public checkIn = async (req: Request, res: Response): Promise<void> => {
-    const ticket = await this.service.checkInTicket(
-      req.body.ticketCode,
-      req.user!.id
-    );
-    sendSuccess(res, ticket, HttpStatus.OK);
-  };
+  async getMyTickets(req: Request, res: Response, next: NextFunction) {
+    try {
+      const tickets = await service.getUserTickets(req.user!.id);
+      return sendSuccess({ res, data: tickets, message: 'Your tickets retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
-
-export const ticketingController = new TicketingController();

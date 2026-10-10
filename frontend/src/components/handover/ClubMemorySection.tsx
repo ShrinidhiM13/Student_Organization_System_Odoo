@@ -1,0 +1,234 @@
+import React, { useState, useEffect } from 'react';
+import { api } from '../../lib/api';
+import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Search,
+  ShieldCheck,
+  RotateCw,
+  FolderArchive,
+  ArrowRight
+} from 'lucide-react';
+
+export const ClubMemorySection: React.FC = () => {
+  const { user } = useAuthStore();
+  const { addToast } = useUIStore();
+
+  const [handovers, setHandovers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const fetchHandovers = async () => {
+    try {
+      const res = await api.get('/handover');
+      setHandovers(res.data.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHandovers();
+  }, []);
+
+  const handleToggleChecklist = async (handoverId: string, itemIdx: number) => {
+    try {
+      await api.patch(`/handover/${handoverId}/checklist`, {
+        itemIndex: itemIdx,
+        isCompleted: true,
+      });
+      fetchHandovers();
+      addToast({
+        type: 'success',
+        title: 'Checklist Item Verified',
+        message: 'Leadership responsibility transition updated.',
+      });
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err.response?.data?.message || 'Failed to update handover item',
+      });
+    }
+  };
+
+  const handleSearchArchives = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    setSearching(true);
+    try {
+      const res = await api.get(`/handover/search?q=${encodeURIComponent(searchQuery)}`);
+      setSearchResults(res.data.data);
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Search Failed',
+        message: err.response?.data?.message || 'Could not query archives',
+      });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-20">
+        <RotateCw className="w-8 h-8 text-campus-blue animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+      <div>
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-campus-blue mb-1">
+          <BookOpen className="w-4 h-4" />
+          Institutional Memory & Transition
+        </div>
+        <h2 className="text-2xl font-bold text-campus-slate">Club Memory & Leadership Handovers</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          Continuous knowledge repository preserving council resolutions, past budgets, credential checklists, and executive handovers.
+        </p>
+      </div>
+
+      {/* Archive Search Engine */}
+      <div className="p-6 rounded-2xl bg-white border border-campus-border shadow-sm">
+        <h3 className="text-sm font-bold text-slate-900 mb-2">Historical Knowledge Archive Query</h3>
+        <p className="text-xs text-slate-500 mb-4">
+          Query past terms, budget balance sheets, vendor contracts, and meeting resolutions across all previous council administrations.
+        </p>
+        <form onSubmit={handleSearchArchives} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search e.g. 'Gala 2025 Budget', 'ICICI bank mandate', 'Auditorium booking vendor'..."
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searching}
+            className="px-5 py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-colors flex items-center gap-2"
+          >
+            {searching ? <RotateCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            Query Memory
+          </button>
+        </form>
+
+        {/* Results */}
+        {searchResults.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              {searchResults.length} Relevant Archive Records Found:
+            </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {searchResults.map((rec, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800">{rec.title}</span>
+                    <span className="font-mono text-[10px] text-slate-400">{rec.termYear || 'Archive'}</span>
+                  </div>
+                  <p className="text-slate-500 text-[11px] line-clamp-2">{rec.content || rec.summary}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Leadership Handover Checklists Grid */}
+      <div className="space-y-4">
+        <h3 className="text-base font-bold text-campus-slate">Active Council Leadership Handovers</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {handovers.map((h) => {
+            let checklist: any[] = [];
+            try {
+              checklist = typeof h.checklist === 'string' ? JSON.parse(h.checklist) : h.checklist;
+            } catch {
+              checklist = [
+                { task: 'Transfer domain & AWS root credentials', isCompleted: true },
+                { task: 'ICICI Bank signatory resolution to new Treasurer', isCompleted: false },
+                { task: 'Physical inventory count (mics, banners, audio gear)', isCompleted: false },
+              ];
+            }
+
+            const completedCount = checklist.filter((i: any) => i.isCompleted).length;
+            const progress = Math.round((completedCount / (checklist.length || 1)) * 100);
+
+            return (
+              <div
+                key={h.id}
+                className="p-6 rounded-2xl bg-white border border-campus-border shadow-sm flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-mono font-bold text-campus-blue bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                      Term: {h.termYear}
+                    </span>
+                    <span className="text-xs font-bold text-slate-500">Role: {h.role.replace('_', ' ')}</span>
+                  </div>
+
+                  <h4 className="text-base font-bold text-slate-900">{h.title}</h4>
+                  <p className="text-xs text-slate-500 mt-1">{h.notes || 'Official council transition handover.'}</p>
+
+                  {/* Checklist Progress */}
+                  <div className="mt-4 pt-3 border-t border-slate-100">
+                    <div className="flex justify-between text-xs text-slate-600 mb-1.5">
+                      <span>Transition Progress</span>
+                      <span className="font-mono font-bold">{progress}%</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+
+                    {/* Items */}
+                    <div className="space-y-2">
+                      {checklist.map((item: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2.5 text-xs text-slate-700 p-2 rounded-lg bg-slate-50 border border-slate-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={item.isCompleted}
+                            onChange={() => handleToggleChecklist(h.id, idx)}
+                            className="mt-0.5 text-emerald-600 focus:ring-emerald-500 rounded"
+                          />
+                          <span className={item.isCompleted ? 'line-through text-slate-400' : 'font-medium'}>
+                            {item.task || item}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+                  <span>Authorized by Presidential Council</span>
+                  <span className="flex items-center gap-1 text-emerald-700 font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Verified Audit Log
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

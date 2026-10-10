@@ -1,71 +1,70 @@
-import express, { Application, Request, Response } from "express";
-import helmet from "helmet";
-import cors from "cors";
-import cookieParser from "cookie-parser";
-import { env } from "./config/env";
-import { corsOptions } from "./config/cors";
-import { requestIdMiddleware } from "./shared/middleware/request-id.middleware";
-import { httpLoggerMiddleware } from "./shared/middleware/http-logger.middleware";
-import { defaultRateLimiter } from "./shared/middleware/rate-limiter.middleware";
-import { notFoundMiddleware } from "./shared/middleware/not-found.middleware";
-import { errorHandlerMiddleware } from "./shared/middleware/error-handler.middleware";
-import apiRouter from "./routes";
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { apiRateLimiter } from './shared/middlewares/rateLimiter';
+import { errorHandler } from './shared/middlewares/errorHandler';
 
-export const createApp = (): Application => {
-  const app: Application = express();
+// Modules
+import authRoutes from './modules/auth/auth.routes';
+import rolesRoutes from './modules/roles/roles.routes';
+import verificationRoutes from './modules/verification/verification.routes';
+import membershipRoutes from './modules/memberships/membership.routes';
+import eventRoutes from './modules/events/event.routes';
+import ticketingRoutes from './modules/ticketing/ticketing.routes';
+import fundraisingRoutes from './modules/fundraising/fundraising.routes';
+import merchandiseRoutes from './modules/merchandise/merchandise.routes';
+import financeRoutes from './modules/finance/finance.routes';
+import contentRoutes from './modules/content/content.routes';
+import handoverRoutes from './modules/handover/handover.routes';
 
-  if (env.TRUST_PROXY) {
-    app.set("trust proxy", 1);
-  }
+const app = express();
 
-  // Security headers
-  app.use(helmet());
+// Security middlewares
+app.use(helmet());
+app.use(
+  cors({
+    origin: '*',
+    credentials: true,
+  })
+);
 
-  // CORS
-  app.use(cors(corsOptions));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-  // Request ID
-  app.use(requestIdMiddleware);
+// Apply IP-based rate limiting on all /api routes
+app.use('/api', apiRateLimiter);
 
-  // Structured HTTP request logging
-  app.use(httpLoggerMiddleware);
-
-  // Body and cookie parsing
-  app.use(
-    express.json({
-      limit: "10mb",
-      verify: (req: any, _res, buf) => {
-        req.rawBody = buf;
-      },
-    })
-  );
-  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-  app.use(cookieParser());
-
-  // Root endpoint
-  app.get("/", (_req: Request, res: Response) => {
-    res.json({
-      name: "Student Organization System API",
-      status: "operational",
-      version: "1.0.0",
-      documentation: `${env.API_PREFIX}/health`,
-    });
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    service: 'Skyline Student Organization API',
   });
+});
 
-  // Rate limiting applied to API routes
-  app.use(env.API_PREFIX, defaultRateLimiter);
+// Mount modules
+app.use('/api/auth', authRoutes);
+app.use('/api/roles', rolesRoutes);
+app.use('/api/verification', verificationRoutes);
+app.use('/api/memberships', membershipRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/ticketing', ticketingRoutes);
+app.use('/api/fundraising', fundraisingRoutes);
+app.use('/api/merchandise', merchandiseRoutes);
+app.use('/api/finance', financeRoutes);
+app.use('/api/content', contentRoutes);
+app.use('/api/handover', handoverRoutes);
 
-  // Mount API routes
-  app.use(env.API_PREFIX, apiRouter);
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `API route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
 
-  // 404 handler
-  app.use(notFoundMiddleware);
+// Central error handler
+app.use(errorHandler);
 
-  // Centralized error handler
-  app.use(errorHandlerMiddleware);
-
-  return app;
-};
-
-export const app = createApp();
 export default app;

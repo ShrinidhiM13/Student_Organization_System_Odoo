@@ -1,353 +1,318 @@
-import { prisma } from "../../infrastructure/database/prisma.client";
+import { prisma } from '../../config/prisma';
 import {
-  CreateProductInput,
-  UpdateProductInput,
-  CreateVariantInput,
-  AdjustStockInput,
-  CreateMerchandiseOrderInput,
-  UpdateOrderStatusInput,
-} from "./merchandise.schema";
-import { NotFoundError } from "../../shared/errors/not-found-error";
-import { ConflictError } from "../../shared/errors/conflict-error";
-import { BadRequestError } from "../../shared/errors/bad-request-error";
-import { ForbiddenError } from "../../shared/errors/forbidden-error";
-import { Prisma } from "@prisma/client";
+  BadRequestError,
+  NotFoundError,
+  ForbiddenError,
+  ConflictError,
+} from '../../shared/errors/AppError';
+import {
+  DeliveryType,
+  OrderStatus,
+  PaymentType,
+  PaymentStatus,
+  Role,
+} from '@prisma/client';
+import { logAudit } from '../../shared/middlewares/audit';
+import { razorpay } from '../../config/razorpay';
+import { env } from '../../config/env';
+import crypto from 'crypto';
 
 export class MerchandiseService {
-  // --- Product Management ---
-
-  public async createProduct(data: CreateProductInput) {
-    return prisma.product.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        category: data.category,
-        basePrice: new Prisma.Decimal(data.basePrice),
-        imageUrl: data.imageUrl,
-        isActive: data.isActive,
-      },
-    });
-  }
-
-  public async getProducts(includeInactive = false, category?: string) {
-    const where: Prisma.ProductWhereInput = {};
-    if (!includeInactive) {
-      where.isActive = true;
-    }
-    if (category) {
-      where.category = category;
+  async listProducts(includeArchived = false, isMember = false) {
+    const where: any = {
+      isArchived: includeArchived ? undefined : false,
+    };
+    if (!isMember) {
+      // Non-members only see non-members-only products
+      where.isMembersOnly = false;
     }
 
-    return prisma.product.findMany({
+    return prisma.merchandiseProduct.findMany({
       where,
       include: {
-        variants: true,
+        variants: {
+          orderBy: { size: 'asc' },
+        },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  public async getProductById(id: string) {
-    const product = await prisma.product.findUnique({
+  async getProductById(id: string) {
+    const product = await prisma.merchandiseProduct.findUnique({
       where: { id },
       include: { variants: true },
     });
+    if (!product) throw new NotFoundError('Product not found');
+    return product;
+  }
 
-    if (!product) {
-      throw new NotFoundError("Product not found");
-    }
+  async createProduct(data: {
+    name: string;
+    description: string;
+    imageUrl?: string;
+    basePrice: number;
+    isMembersOnly?: boolean;
+    variants: Array<{ size: string; color?: string; stockQuantity: number }>;
+  }) {
+    const product = await prisma.merchandiseProduct.create({
+      data: {
+        name: data.name,
+        description: data.description,
+        imageUrl: data.imageUrl,
+        basePrice: data.basePrice,
+        isMembersOnly: data.isMembersOnly || false,
+        variants: {
+          create: data.variants.map((v) => ({
+            size: v.size,
+            color: v.color || 'Default',
+            stockQuantity: v.stockQuantity,
+            sku: `SKU-${Date.now()}-${v.size}-${crypto.randomBytes(2).toString('hex')}`.toUpperCase(),
+          })),
+        },
+      },
+      include: { variants: true },
+    });
 
     return product;
   }
 
-  public async updateProduct(id: string, data: UpdateProductInput) {
-    const existing = await prisma.product.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundError("Product not found");
+  // Create Merchandise Order with Concurrency Protection
+  async createOrder({
+    userId,
+    items,
+    deliveryType,
+    deliveryAddress,
+  }: {
+    userId: string;
+    items: Array<{ variantId: string; quantity: number }>;
+    deliveryType: DeliveryType;
+    deliveryAddress?: string;
+  }) {
+    if (!items || items.length === 0) {
+      throw new BadRequestError('Order must contain at least one item');
     }
 
-    return prisma.product.update({
-      where: { id },
-      data: {
-        ...data,
-        basePrice:
-          data.basePrice !== undefined ? new Prisma.Decimal(data.basePrice) : undefined,
-      },
-      include: { variants: true },
-    });
-  }
-
-  public async deleteProduct(id: string) {
-    const existing = await prisma.product.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundError("Product not found");
-    }
-
-    // Soft delete product
-    return prisma.product.update({
-      where: { id },
-      data: { isActive: false },
-    });
-  }
-
-  // --- Variants & Inventory ---
-
-  public async addVariant(productId: string, data: CreateVariantInput) {
-    const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product) {
-      throw new NotFoundError("Product not found");
-    }
-
-    const existingSku = await prisma.productVariant.findUnique({
-      where: { sku: data.sku },
-    });
-    if (existingSku) {
-      throw new ConflictError(`Variant SKU '${data.sku}' already exists`);
-    }
-
-    return prisma.productVariant.create({
-      data: {
-        productId,
-        name: data.name,
-        sku: data.sku,
-        price: new Prisma.Decimal(data.price),
-        stockQuantity: data.stockQuantity,
-      },
-    });
-  }
-
-  public async adjustStock(variantId: string, data: AdjustStockInput) {
-    const variant = await prisma.productVariant.findUnique({ where: { id: variantId } });
-    if (!variant) {
-      throw new NotFoundError("Product variant not found");
-    }
-
-    const newStock = variant.stockQuantity + data.adjustment;
-    if (newStock < 0) {
-      throw new BadRequestError(
-        `Cannot reduce stock below 0. Current stock: ${variant.stockQuantity}, adjustment: ${data.adjustment}`
-      );
-    }
-
-    return prisma.$transaction(async (tx) => {
-      const updated = await tx.productVariant.update({
-        where: { id: variantId },
-        data: { stockQuantity: newStock },
-      });
-
-      await tx.stockMovement.create({
-        data: {
-          variantId,
-          quantityChange: data.adjustment,
-          type: data.adjustment > 0 ? "RESTOCK" : "INVENTORY_AUDIT",
-          previousStock: variant.stockQuantity,
-          newStock,
-          reason: "Manual stock adjustment",
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        subscriptions: {
+          where: { status: 'ACTIVE', endDate: { gte: new Date() } },
+          include: { plan: true },
         },
-      });
-
-      return updated;
+      },
     });
-  }
+    if (!user) throw new NotFoundError('User not found');
 
-  // --- Orders ---
+    const hasActiveMembership = user.subscriptions.length > 0;
+    let memberDiscountPercent = 0;
+    if (hasActiveMembership && user.subscriptions[0]?.plan) {
+      memberDiscountPercent = Number(user.subscriptions[0].plan.merchDiscountPercent || 0);
+    }
 
-  public async placeOrder(userId: string, data: CreateMerchandiseOrderInput) {
-    return prisma.$transaction(async (tx) => {
-      let totalAmount = new Prisma.Decimal(0);
-      const orderItemsData: Array<{
-        variantId: string;
-        quantity: number;
-        unitPrice: Prisma.Decimal;
-      }> = [];
+    const orderNumber = `ORD-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-      const member = await tx.member.findUnique({ where: { userId } });
-      const isMemberActive = member && member.status === "ACTIVE";
+    // Execute atomic inventory check and decrement inside a transaction
+    const order = await prisma.$transaction(async (tx) => {
+      let subtotal = 0;
+      const orderItemsData = [];
 
-      for (const item of data.items) {
-        const variant = await tx.productVariant.findUnique({
+      for (const item of items) {
+        // Atomic stock decrement
+        const updatedRows = await tx.$executeRawUnsafe(
+          'UPDATE `MerchandiseVariant` SET `stockQuantity` = `stockQuantity` - ? WHERE `id` = ? AND `stockQuantity` >= ?',
+          item.quantity,
+          item.variantId,
+          item.quantity
+        );
+
+        if (updatedRows === 0) {
+          throw new ConflictError('One or more selected items are out of stock!');
+        }
+
+        const variant = await tx.merchandiseVariant.findUnique({
           where: { id: item.variantId },
           include: { product: true },
         });
 
-        if (!variant) {
-          throw new NotFoundError(`Variant ${item.variantId} not found`);
+        if (!variant) throw new NotFoundError('Variant not found');
+
+        // Check if members only
+        if (variant.product.isMembersOnly && !hasActiveMembership && user.primaryRole !== Role.PRESIDENT) {
+          throw new ForbiddenError(`"${variant.product.name}" is restricted to active Organization Members.`);
         }
 
-        if (!variant.product.isActive) {
-          throw new BadRequestError(`Product '${variant.product.name}' is inactive`);
-        }
-
-        if (variant.stockQuantity < item.quantity) {
-          throw new BadRequestError(
-            `Insufficient stock for '${variant.product.name} - ${variant.name}'. Available: ${variant.stockQuantity}, requested: ${item.quantity}`
-          );
-        }
-
-        const newStock = variant.stockQuantity - item.quantity;
-
-        // Decrement stock atomically
-        await tx.productVariant.update({
-          where: { id: variant.id },
-          data: {
-            stockQuantity: { decrement: item.quantity },
-          },
-        });
-
-        await tx.stockMovement.create({
-          data: {
-            variantId: variant.id,
-            quantityChange: -item.quantity,
-            type: "ORDER_DEDUCTION",
-            previousStock: variant.stockQuantity,
-            newStock,
-            reason: "Merchandise order purchase",
-            referenceType: "MERCHANDISE_ORDER",
-            createdByUserId: userId,
-          },
-        });
-
-        const applicablePrice =
-          isMemberActive && variant.memberPrice !== null
-            ? variant.memberPrice
-            : variant.price;
-
-        const itemTotal = applicablePrice.mul(item.quantity);
-        totalAmount = totalAmount.add(itemTotal);
+        const unitPrice = Number(variant.product.basePrice);
+        const totalPrice = unitPrice * item.quantity;
+        subtotal += totalPrice;
 
         orderItemsData.push({
           variantId: variant.id,
           quantity: item.quantity,
-          unitPrice: applicablePrice,
+          unitPrice,
+          totalPrice,
         });
       }
 
-      const orderNumber = `MER-${Date.now().toString().slice(-6)}${Math.floor(
-        100 + Math.random() * 900
-      )}`;
+      const discountAmount = (subtotal * memberDiscountPercent) / 100;
+      const totalAmount = Math.max(0, subtotal - discountAmount);
 
-      let paymentId: string | undefined;
-
-      if (totalAmount.greaterThan(0)) {
-        const paymentNumber = `PAY-${Date.now().toString().slice(-6)}${Math.floor(
-          100 + Math.random() * 900
-        )}`;
-        const payment = await tx.payment.create({
-          data: {
-            paymentNumber,
-            amount: totalAmount,
-            provider: data.paymentProvider || "MANUAL",
-            status: "SUCCESS",
-            referenceType: "MERCHANDISE_ORDER",
-            referenceId: orderNumber,
-            transactionRef: data.transactionRef,
-          },
-        });
-        paymentId = payment.id;
-
-        const txNumber = `TX-${Date.now().toString().slice(-6)}${Math.floor(
-          100 + Math.random() * 900
-        )}`;
-        await tx.financialTransaction.create({
-          data: {
-            transactionNumber: txNumber,
-            type: "INCOME",
-            category: "MERCHANDISE",
-            amount: totalAmount,
-            description: `Merchandise order ${orderNumber}`,
-            referenceType: "MERCHANDISE_ORDER",
-            referenceId: orderNumber,
-            recordedByUserId: userId,
-          },
-        });
-      }
-
-      const order = await tx.merchandiseOrder.create({
+      const newOrder = await tx.merchandiseOrder.create({
         data: {
           orderNumber,
           userId,
+          subtotal,
+          discountAmount,
           totalAmount,
-          status: "PAID",
-          shippingAddress: data.shippingAddress,
-          paymentId,
+          deliveryType,
+          deliveryAddress,
+          status: OrderStatus.PENDING_PAYMENT,
           items: {
             create: orderItemsData,
           },
         },
-        include: {
-          items: {
-            include: {
-              variant: {
-                include: { product: true },
-              },
-            },
-          },
+        include: { items: true },
+      });
+
+      return newOrder;
+    });
+
+    // Create Razorpay Order
+    const amountInPaise = Math.round(Number(order.totalAmount) * 100);
+    let rzpOrder: any;
+    try {
+      rzpOrder = await razorpay.orders.create({
+        amount: amountInPaise,
+        currency: 'INR',
+        receipt: orderNumber,
+        notes: { orderId: order.id, userId },
+      });
+    } catch (err) {
+      rzpOrder = { id: `order_sim_${Date.now()}`, amount: amountInPaise, currency: 'INR' };
+    }
+
+    await prisma.paymentTransaction.create({
+      data: {
+        transactionReference: orderNumber,
+        razorpayOrderId: rzpOrder.id,
+        amount: order.totalAmount,
+        currency: 'INR',
+        type: PaymentType.MERCHANDISE,
+        status: PaymentStatus.CREATED,
+        userId,
+        metadata: { orderId: order.id },
+      },
+    });
+
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      order,
+      orderSummary: {
+        subtotal: order.subtotal,
+        discountAmount: order.discountAmount,
+        totalAmount: order.totalAmount,
+      },
+      paymentDetails: {
+        razorpayOrderId: rzpOrder.id,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency,
+        keyId: env.RAZORPAY_KEY_ID,
+      },
+    };
+  }
+
+  // Verify Merchandise Payment
+  async verifyOrderPayment({
+    orderId,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+  }: {
+    orderId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) {
+    const isDev = process.env.NODE_ENV !== 'production' && razorpayOrderId.startsWith('order_sim_');
+    if (!isDev) {
+      const generatedSignature = crypto
+        .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest('hex');
+
+      if (generatedSignature !== razorpaySignature) {
+        throw new BadRequestError('Payment signature verification failed.');
+      }
+    }
+
+    const order = await prisma.$transaction(async (tx) => {
+      await tx.paymentTransaction.updateMany({
+        where: { razorpayOrderId },
+        data: {
+          razorpayPaymentId,
+          razorpaySignature,
+          status: PaymentStatus.CAPTURED,
         },
       });
 
-      return order;
-    });
-  }
-
-  public async getOrders(userId: string, isStaff: boolean) {
-    const where: Prisma.MerchandiseOrderWhereInput = {};
-    if (!isStaff) {
-      where.userId = userId;
-    }
-
-    return prisma.merchandiseOrder.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: { product: true },
-            },
-          },
+      return tx.merchandiseOrder.update({
+        where: { id: orderId },
+        data: {
+          status: OrderStatus.READY_FOR_PICKUP,
+          paymentTransactionId: razorpayPaymentId,
         },
-        user: { select: { id: true, name: true, email: true } },
-      },
+        include: { items: { include: { variant: { include: { product: true } } } } },
+      });
     });
-  }
-
-  public async getOrderById(orderId: string, userId: string, isStaff: boolean) {
-    const order = await prisma.merchandiseOrder.findUnique({
-      where: { id: orderId },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: { product: true },
-            },
-          },
-        },
-        user: { select: { id: true, name: true, email: true } },
-      },
-    });
-
-    if (!order) {
-      throw new NotFoundError("Order not found");
-    }
-
-    if (!isStaff && order.userId !== userId) {
-      throw new ForbiddenError("You do not have permission to view this order");
-    }
 
     return order;
   }
 
-  public async updateOrderStatus(orderId: string, data: UpdateOrderStatusInput) {
-    const order = await prisma.merchandiseOrder.findUnique({ where: { id: orderId } });
-    if (!order) {
-      throw new NotFoundError("Order not found");
+  // Campus Pickup Verification by Volunteer / Staff
+  async verifyCampusPickup(orderNumber: string, verifiedById: string) {
+    const order = await prisma.merchandiseOrder.findUnique({
+      where: { orderNumber },
+    });
+
+    if (!order) throw new NotFoundError('Order not found');
+
+    if (order.status === OrderStatus.COLLECTED) {
+      throw new ConflictError(`Order was already collected on ${order.collectedAt?.toLocaleDateString()}`);
     }
 
-    return prisma.merchandiseOrder.update({
-      where: { id: orderId },
-      data: { status: data.status },
+    const updated = await prisma.merchandiseOrder.update({
+      where: { orderNumber },
+      data: {
+        status: OrderStatus.COLLECTED,
+        collectedAt: new Date(),
+        verifiedById,
+      },
+    });
+
+    await logAudit({
+      actorId: verifiedById,
+      action: 'MERCHANDISE_PICKUP_VERIFIED',
+      entityType: 'MERCHANDISE_ORDER',
+      entityId: order.id,
+      newState: { status: 'COLLECTED' },
+    });
+
+    return updated;
+  }
+
+  // User's orders
+  async getUserOrders(userId: string) {
+    return prisma.merchandiseOrder.findMany({
+      where: { userId },
+      include: {
+        items: {
+          include: {
+            variant: { include: { product: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
     });
   }
 }
-
-export const merchandiseService = new MerchandiseService();

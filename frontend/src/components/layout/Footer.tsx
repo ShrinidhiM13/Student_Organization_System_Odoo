@@ -1,146 +1,81 @@
-"use client";
-
-import React from "react";
-import Link from "next/link";
-import { Layers, Heart, Sparkles } from "lucide-react";
+import React from 'react';
+import { ShieldCheck, Mail, MapPin, Globe, Award } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[#102B4C] text-slate-300 border-t border-slate-800 pt-16 pb-12">
+    <footer className="w-full border-t border-campus-border bg-white pt-12 pb-8 mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-slate-800">
-          {/* Brand Col */}
-          <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[#D8F36A]">
-                <Layers className="w-5 h-5" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-slate-100">
+          {/* Column 1: Brand Info */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-campus-blue flex items-center justify-center text-white">
+                <ShieldCheck className="w-4 h-4" />
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-2xl tracking-tight text-white">
-                  Skyline<span className="text-[#0879E8]">.</span>
-                </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#D8F36A] text-[#102B4C]">
-                  Student OS
-                </span>
-              </div>
-            </Link>
-            <p className="text-sm text-slate-400 max-w-sm leading-relaxed">
-              The unified operating system for student associations. Seamlessly managing members, sold-out event ticket rescue, OCR receipt bookkeeping, editorial archives, and annual leadership handovers.
+              <span className="font-bold text-base text-campus-slate">SKYLINE</span>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Official Student Activities Council & Collegiate Network platform. Empowering leadership,
+              student conferences, verified credentials, and campus commerce.
             </p>
-            <div className="flex items-center gap-2 pt-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                Single-Org Architecture Active
-              </span>
+            <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              System Status: All Services Operational
             </div>
           </div>
 
-          {/* Special Features */}
+          {/* Column 2: Governance & Portals */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-wider mb-4 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#D8F36A]" />
-              Special Features
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/app/seat-rescue" className="hover:text-white transition-colors">
-                  Seat Rescue (Waitlist)
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/receipt-to-books" className="hover:text-white transition-colors">
-                  Receipt-to-Books (OCR)
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/editorial" className="hover:text-white transition-colors">
-                  Editorial & Archives
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/club-memory" className="hover:text-white transition-colors">
-                  Club Memory (Handover)
-                </Link>
-              </li>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Governance</h4>
+            <ul className="space-y-2 text-xs text-slate-600">
+              <li>Presidential Executive Council</li>
+              <li>Treasury & Financial Audit Ledger</li>
+              <li>Event Head Technical Steering</li>
+              <li>Seat Rescue Policy & Protocols</li>
+              <li>Receipt-to-Books Anti-Fraud Policy</li>
             </ul>
           </div>
 
-          {/* Platform Capabilities */}
+          {/* Column 3: Student Opportunities */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-wider mb-4">
-              Core Modules
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/events" className="hover:text-white transition-colors">
-                  Events & Ticketing
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/members" className="hover:text-white transition-colors">
-                  Member Directory & QR
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/merchandise" className="hover:text-white transition-colors">
-                  Merch & Inventory
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/fundraising" className="hover:text-white transition-colors">
-                  Fundraisers & Tasks
-                </Link>
-              </li>
-              <li>
-                <Link href="/app/finances" className="hover:text-white transition-colors">
-                  Financial Ledger
-                </Link>
-              </li>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Opportunities</h4>
+            <ul className="space-y-2 text-xs text-slate-600">
+              <li>Student Member Verification</li>
+              <li>Event Volunteer Cohorts</li>
+              <li>Merchandise & Official Swag</li>
+              <li>Fundraising Initiatives</li>
+              <li>Club Memory Leadership Handover</li>
             </ul>
           </div>
 
-          {/* Resources & Info */}
+          {/* Column 4: Secretariat & Contact */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-wider mb-4">
-              Resources
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/about" className="hover:text-white transition-colors">
-                  About Skyline
-                </Link>
-              </li>
-              <li>
-                <Link href="/blog" className="hover:text-white transition-colors">
-                  Blog & Campus News
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact Committee
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className="hover:text-white transition-colors">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-white transition-colors">
-                  Terms of Service
-                </Link>
-              </li>
-            </ul>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Secretariat</h4>
+            <div className="space-y-2 text-xs text-slate-600">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <span>Student Activities Center, Skyline Main Campus, BLR</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>support@skylineorg.edu</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>https://skylineorg.edu</span>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Bottom row */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>
-            © {new Date().getFullYear()} Skyline Student Association. All rights reserved.
-          </p>
-          <div className="flex items-center gap-1">
-            Built for collegiate excellence & leadership continuity
+        {/* Bottom copyright */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-400 gap-4">
+          <p>© 2026 Skyline Student Organization System. Built with Kinetic Campus Design System.</p>
+          <div className="flex items-center gap-6">
+            <span>Terms of Service</span>
+            <span>Privacy Policy</span>
+            <span>Student Code of Conduct</span>
+            <span>Reimbursement Guidelines</span>
           </div>
         </div>
       </div>

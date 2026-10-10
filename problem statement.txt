@@ -1,0 +1,110 @@
+Student Organization System
+Build one system to run events, members and money in one place.
+1) The Challenge
+Your task is to build one unified software platform that solves the real, day-to-day
+problems of running a student organization. Think of it as the digital backbone of a busy
+campus club. Read the scenes that follow as things that actually happen during a normal
+semester, and design the system that makes each of them easy.
+2) Meet the Skyline Student Association
+The Skyline Student Association runs events, sells memberships and merchandise, and
+manages a small budget raised from dues, ticket sales and fundraisers. New students
+join every month, volunteers plan events on the side, and the leadership team is elected
+every year. Everyone involved is a student with classes to attend, so nothing about
+running the club should take more time than it has to.
+How Things Run Today
+● Member sign-ups: Tracked in a spreadsheet
+● Event tickets: Sold at the door for cash
+● Club budget: Tracked in a notebook
+● Announcements: Sent one by one on WhatsApp
+● Volunteer expenses: Reimbursed after chasing receipts
+Members lose track of events, money goes missing, and nobody knows who still owes
+what.
+3) A Semester with the Club
+The scenes below follow one semester with the Skyline Student Association, from a new
+student signing up to the treasurer closing the books. Every one of them is a problem
+someone in the club faces today.
+A new student joins
+Someone signs up at a table on campus. The club needs to know who they are, whether
+they have paid their dues, and what that membership gets them, like discounts on
+tickets and merchandise.
+Memberships run out at the end of the year, and someone should be reminded to renew
+before it lapses. Whenever a member turns up at an event, it should be easy to check
+that they are, in fact, a member.
+Selling tickets for the spring gala
+The club is hosting its biggest event of the year. Tickets need to go on sale online, with
+different prices for members and non-members, and a limit on how many seats are left.
+On the night, someone at the door should be able to check a ticket in seconds, without a
+printed list. After the event, the club wants to know how many people actually showed
+up, and how much the event made.
+Announcing the next meeting
+The club needs to tell every member about a meeting, a deadline, or a change of plan.
+Right now, someone types the same message into several WhatsApp groups and hopes
+everyone sees it.
+A simple website and a mailing list would let the club post one announcement that
+reaches everyone, and keep a record of what was said and when, instead of it getting
+lost in a chat.
+Ordering hoodies for the club
+The club wants to sell branded hoodies and T-shirts to members. Someone needs to
+collect sizes, take orders and payment, and know how many of each size are actually
+left in stock.
+Selling online would let members order from their phones, at any hour, without someone
+manually noting down every order on paper and chasing people for payment afterwards.
+Planning a fundraiser
+A small team of volunteers is organizing a bake sale to raise money for the club. Tasks
+need to be split up: who is baking, who is buying supplies, who is managing the table on
+the day.
+Someone should be able to see, at a glance, what still needs to be done, who is doing it,
+and whether the fundraiser is on track, instead of everything living in someone’s head or
+a group chat.
+The treasurer, at the end of the semester
+The treasurer needs to explain where the club’s money went: dues collected, tickets
+sold, merchandise sold, and every expense a volunteer was reimbursed for.
+Right now, that means going through a notebook and a pile of receipts. The club wants
+one place that shows what came in, what went out, and how much is left, so anyone on
+the team can understand it at a glance.
+
+some extra feature:
+Antigravity Implementation Prompt — Skyline Student Organization System
+Study the existing project codebase and the provided Student Organization System problem statement. Implement the following four features directly into the existing application, integrating them with its current modules, database, UI, authentication, and permissions.
+Do not build a separate application. Follow the existing architecture, coding conventions, and design system. Implement functional features, not mockups or placeholder buttons.
+1. Seat Rescue — Automatically Fill Cancelled Spots
+When an event sells out, display a popup stating that tickets are sold out, allowing users to join the waitlist and view their current position.
+Limit the waitlist to 20% of the event's total ticket capacity. Define a sensible rounding rule for small capacities.
+Apply First Come, First Served (FCFS) priority.
+When a confirmed attendee cancels, initiate their eligible refund and allocate the released seat to the next eligible waitlisted user. Define a reliable allocation and payment workflow that prevents overselling and duplicate bookings.
+Update waitlist positions and booking statuses promptly.
+Integrate SMTP email notifications for joining the waitlist, position changes, seat availability, ticket confirmation, and unsuccessful allocation.
+Handle payment failures, refund failures, expired offers, and repeated cancellation requests.
+Integrate with Events, Ticketing, Memberships, Payments, and Financial Management.
+2. Receipt-to-Books — Expenses Without Paperwork
+Allow volunteers to upload receipt images using their camera or attach files.
+Extract merchant name, date, amount, tax, and other relevant fields using OCR or receipt-processing technology.
+Allow users to review and correct extracted information before submitting an expense.
+Provide manual entry when receipts are unreadable, unsupported, incomplete, or extraction fails.
+Detect potential duplicate receipts and suspicious expenses. Display warnings to the treasurer during review, including reasons and links to potentially matching records.
+Allow the treasurer to approve, reject, or request corrections.
+Link expenses to the relevant volunteer, event, fundraiser, budget, receipt, and reimbursement.
+Maintain approval history and integrate approved expenses and completed reimbursements with the financial ledger.
+Do not automatically reject an expense solely because it triggers a duplicate or suspicious-entry warning.
+3. Archives and Blogs
+Implement blog creation and editing with rich-text content, images, captions, categories, tags, and author details.
+Support drafts, reviews, approvals, scheduled publishing, publication, unpublishing, and archiving.
+Create searchable historical event archives and link articles to their associated events.
+Support public and member-only content with appropriate access controls.
+Include SEO metadata, accessible image descriptions, responsive layouts, and content moderation.
+Maintain content version history and preserve previously published versions.
+Include editorial permissions, image usage permissions, and privacy safeguards.
+Clearly distinguish announcements, blog articles, and permanent event archives.
+Integrate with Events, Announcements, Club Memory, Members, and the public-facing website.
+4. Club Memory — Leadership Handover & Historical Knowledge
+Build a leadership handover system that transfers historical knowledge and operational responsibilities when a president, treasurer, event organizer, or volunteer lead leaves their role.
+Allow outgoing and incoming leaders to manage handovers, responsibilities, deadlines, pending tasks, and completion status.
+Automatically collect relevant historical records, including previous events, financial reports, budgets, expenses, fundraising results, meeting decisions, documents, and completed projects.
+Provide an incoming leader dashboard showing historical context, ongoing activities, unresolved issues, upcoming deadlines, and recommended next steps.
+Provide handover checklists for reviewing documents, pending approvals, incomplete tasks, and important responsibilities.
+Support acknowledgement by outgoing and incoming leaders.
+Transfer appropriate role permissions and responsibilities while revoking outgoing role-specific access when necessary.
+Preserve original authorship, historical records, and audit trails.
+Clearly identify missing information and unresolved financial discrepancies.
+Provide historical search by academic year, semester, role, event, project, and record type.
+Integrate with Members & Roles, Events, Finance, Fundraising, Volunteers, Tasks, Merchandise, Announcements, Documents, and Audit Logs.

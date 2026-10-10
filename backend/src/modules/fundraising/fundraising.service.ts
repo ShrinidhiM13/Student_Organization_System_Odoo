@@ -1,172 +1,142 @@
-import { prisma } from "../../infrastructure/database/prisma.client";
-import {
-  CreateFundraiserInput,
-  UpdateFundraiserInput,
-  DonateFundraiserInput,
-} from "./fundraising.schema";
-import { NotFoundError } from "../../shared/errors/not-found-error";
-import { BadRequestError } from "../../shared/errors/bad-request-error";
-import { Prisma } from "@prisma/client";
+import { prisma } from '../../config/prisma';
+import { BadRequestError, NotFoundError } from '../../shared/errors/AppError';
+import { FundraisingStatus, PaymentMode } from '@prisma/client';
+import { logAudit } from '../../shared/middlewares/audit';
+import { socketEvents } from '../../shared/websocket/socket';
 
 export class FundraisingService {
-  public async createCampaign(data: CreateFundraiserInput) {
-    return prisma.fundraiser.create({
+  async listCampaigns(status?: FundraisingStatus) {
+    return prisma.fundraisingCampaign.findMany({
+      where: status ? { status } : undefined,
+      include: {
+        headUser: { select: { id: true, name: true, email: true } },
+        createdBy: { select: { id: true, name: true } },
+        _count: { select: { contributions: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getCampaignById(id: string) {
+    const campaign = await prisma.fundraisingCampaign.findUnique({
+      where: { id },
+      include: {
+        headUser: { select: { id: true, name: true, email: true } },
+        contributions: {
+          include: {
+            collector: { select: { id: true, name: true, email: true } },
+          },
+          orderBy: { collectedAt: 'desc' },
+        },
+      },
+    });
+    if (!campaign) throw new NotFoundError('Campaign not found');
+    return campaign;
+  }
+
+  async createCampaign(
+    data: {
+      title: string;
+      description: string;
+      targetAmount: number;
+      startDate: Date;
+      endDate?: Date;
+      headUserId?: string;
+    },
+    createdById: string
+  ) {
+    const campaign = await prisma.fundraisingCampaign.create({
       data: {
         title: data.title,
         description: data.description,
-        targetAmount: new Prisma.Decimal(data.targetAmount),
-        startDate: data.startDate ? new Date(data.startDate) : new Date(),
-        endDate: new Date(data.endDate),
-        coverImageUrl: data.coverImageUrl,
-        status: data.status,
-      },
-    });
-  }
-
-  public async getCampaigns(includeAll = false) {
-    const where: Prisma.FundraiserWhereInput = {};
-    if (!includeAll) {
-      where.status = "ACTIVE";
-    }
-
-    return prisma.fundraiser.findMany({
-      where,
-      orderBy: { endDate: "asc" },
-      include: {
-        _count: { select: { donations: true } },
-      },
-    });
-  }
-
-  public async getCampaignById(id: string) {
-    const campaign = await prisma.fundraiser.findUnique({
-      where: { id },
-      include: {
-        donations: {
-          take: 10,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            donorName: true,
-            amount: true,
-            isAnonymous: true,
-            message: true,
-            createdAt: true,
-          },
-        },
-      },
-    });
-
-    if (!campaign) {
-      throw new NotFoundError("Fundraising campaign not found");
-    }
-
-    return {
-      ...campaign,
-      donations: campaign.donations.map((d: any) => ({
-        ...d,
-        donorName: d.isAnonymous ? "Anonymous Supporter" : d.donorName,
-      })),
-    };
-  }
-
-  public async updateCampaign(id: string, data: UpdateFundraiserInput) {
-    const existing = await prisma.fundraiser.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundError("Fundraising campaign not found");
-    }
-
-    return prisma.fundraiser.update({
-      where: { id },
-      data: {
-        ...data,
-        targetAmount:
-          data.targetAmount !== undefined
-            ? new Prisma.Decimal(data.targetAmount)
-            : undefined,
-        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        targetAmount: data.targetAmount,
+        startDate: new Date(data.startDate),
         endDate: data.endDate ? new Date(data.endDate) : undefined,
+        headUserId: data.headUserId,
+        createdById,
+        status: FundraisingStatus.ACTIVE,
       },
     });
+
+    await logAudit({
+      actorId: createdById,
+      action: 'CREATE_FUNDRAISER',
+      entityType: 'FUNDRAISING_CAMPAIGN',
+      entityId: campaign.id,
+      newState: { targetAmount: data.targetAmount },
+    });
+
+    return campaign;
   }
 
-  public async recordDonation(
-    campaignId: string,
-    data: DonateFundraiserInput,
-    userId?: string
-  ) {
-    const campaign = await prisma.fundraiser.findUnique({
+  // Record cash collection (e.g. at bake sale table)
+  async recordCashCollection({
+    campaignId,
+    collectorId,
+    donorName,
+    donorContact,
+    amount,
+    notes,
+  }: {
+    campaignId: string;
+    collectorId: string;
+    donorName: string;
+    donorContact?: string;
+    amount: number;
+    notes?: string;
+  }) {
+    if (amount <= 0) throw new BadRequestError('Amount must be greater than 0');
+
+    const receiptNumber = `FND-${campaignId.slice(0, 4)}-${Date.now()}`;
+
+    const contribution = await prisma.$transaction(async (tx) => {
+      // 1. Create contribution
+      const contrib = await tx.fundraisingContribution.create({
+        data: {
+          campaignId,
+          collectorId,
+          donorName,
+          donorContact,
+          amount,
+          paymentMode: PaymentMode.CASH,
+          receiptNumber,
+          notes,
+        },
+      });
+
+      // 2. Increment campaign collectedAmount atomically
+      await tx.$executeRawUnsafe(
+        'UPDATE `FundraisingCampaign` SET `collectedAmount` = `collectedAmount` + ? WHERE `id` = ?',
+        amount,
+        campaignId
+      );
+
+      return contrib;
+    });
+
+    const updated = await prisma.fundraisingCampaign.findUnique({
       where: { id: campaignId },
     });
-
-    if (!campaign) {
-      throw new NotFoundError("Fundraising campaign not found");
+    if (updated) {
+      socketEvents.emitFundraisingUpdate(
+        campaignId,
+        Number(updated.collectedAmount),
+        Number(updated.targetAmount)
+      );
     }
 
-    if (campaign.status !== "ACTIVE") {
-      throw new BadRequestError("This fundraising campaign is no longer active");
-    }
-
-    return prisma.$transaction(async (tx) => {
-      const amountDecimal = new Prisma.Decimal(data.amount);
-
-      // Increment campaign current amount
-      await tx.fundraiser.update({
-        where: { id: campaignId },
-        data: {
-          currentAmount: { increment: amountDecimal },
-        },
-      });
-
-      const paymentNumber = `PAY-${Date.now().toString().slice(-6)}${Math.floor(
-        100 + Math.random() * 900
-      )}`;
-      const payment = await tx.payment.create({
-        data: {
-          paymentNumber,
-          amount: amountDecimal,
-          provider: data.paymentProvider || "MANUAL",
-          status: "SUCCESS",
-          referenceType: "DONATION",
-          referenceId: campaign.id,
-          transactionRef: data.transactionRef,
-        },
-      });
-
-      const txNumber = `TX-${Date.now().toString().slice(-6)}${Math.floor(
-        100 + Math.random() * 900
-      )}`;
-      await tx.financialTransaction.create({
-        data: {
-          transactionNumber: txNumber,
-          type: "INCOME",
-          category: "DONATION",
-          amount: amountDecimal,
-          description: `Donation to ${campaign.title} by ${
-            data.isAnonymous ? "Anonymous" : data.donorName
-          }`,
-          referenceType: "DONATION",
-          referenceId: campaign.id,
-          recordedByUserId: userId,
-        },
-      });
-
-      const donation = await tx.donation.create({
-        data: {
-          fundraiserId: campaign.id,
-          userId,
-          donorName: data.donorName,
-          donorEmail: data.donorEmail,
-          amount: amountDecimal,
-          isAnonymous: data.isAnonymous,
-          message: data.message,
-          paymentId: payment.id,
-        },
-      });
-
-      return donation;
+    await logAudit({
+      actorId: collectorId,
+      action: 'RECORD_CASH_COLLECTION',
+      entityType: 'FUNDRAISING_CONTRIBUTION',
+      entityId: contribution.id,
+      newState: { amount, receiptNumber },
     });
+
+    return {
+      contribution,
+      updatedTotal: updated ? Number(updated.collectedAmount) : amount,
+      receiptNumber,
+    };
   }
 }
-
-export const fundraisingService = new FundraisingService();

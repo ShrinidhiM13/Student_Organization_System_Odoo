@@ -1,0 +1,998 @@
+You are a senior frontend performance engineer and scalable React/Next.js architect.
+
+I want you to audit, refactor and optimize this entire frontend for production-grade performance.
+
+PRIMARY OBJECTIVE
+Build a frontend that feels extremely fast and responsive even when the backend has many APIs, large datasets, dashboards, charts and multiple UI sections.
+
+Do NOT blindly implement every optimization listed below.
+
+First inspect the existing application architecture, identify bottlenecks, then apply only optimizations that actually make sense.
+
+TECH STACK
+- Next.js App Router
+- React
+- JavaScript/JSX unless the existing project already uses TypeScript
+- Tailwind CSS
+- Shadcn UI if already present
+- TanStack Query for server/API state
+- Zustand for client/global state
+- REST APIs
+- Existing backend APIs must remain compatible
+- Do not unnecessarily introduce new dependencies
+
+==================================================
+1. PERFORMANCE ARCHITECTURE
+==================================================
+
+Design the frontend around these principles:
+
+1. Critical content first
+2. Progressive loading
+3. Lazy loading
+4. Route-level code splitting
+5. Component-level code splitting
+6. API request deduplication
+7. Intelligent caching
+8. Prefetching based on user intent
+9. Virtualization for large lists
+10. Avoid unnecessary re-renders
+11. Avoid API waterfalls
+12. Minimize JavaScript shipped to the browser
+13. Keep server components server-side whenever possible
+14. Stream non-critical UI where appropriate
+15. Measure performance instead of blindly optimizing
+
+Never make the entire dashboard wait for every API.
+
+==================================================
+2. DASHBOARD API ARCHITECTURE
+==================================================
+
+Current problem:
+
+A dashboard/page may trigger 12-20 APIs simultaneously when the user opens it.
+
+Do NOT allow this architecture unless all requests are genuinely critical.
+
+Divide APIs into:
+
+A. CRITICAL
+Required immediately for the first useful screen.
+
+Examples:
+- user/session
+- summary metrics
+- primary table/list
+- essential permissions
+
+B. IMPORTANT
+Needed shortly after the page becomes usable.
+
+Examples:
+- secondary statistics
+- charts
+- recent activity
+- secondary widgets
+
+C. DEFERRED
+Only load when:
+- user scrolls to the component
+- user opens a tab
+- user expands a section
+- component becomes visible
+- user interacts with it
+
+Examples:
+- expensive charts
+- analytics
+- large tables
+- activity history
+- recommendations
+- secondary dashboards
+
+The page should become interactive as early as possible.
+
+DO NOT wait for all 12-20 APIs before rendering the page.
+
+==================================================
+3. API REQUEST STRATEGY
+==================================================
+
+Use TanStack Query for server state.
+
+Every API query should have:
+
+- queryKey
+- queryFn
+- appropriate staleTime
+- appropriate gcTime
+- retry policy
+- enabled conditions where necessary
+- error handling
+- loading strategy
+
+Avoid duplicate requests.
+
+Example:
+
+useQuery({
+  queryKey: ["dashboard", "summary"],
+  queryFn: fetchDashboardSummary,
+  staleTime: 30_000,
+  gcTime: 5 * 60_000,
+})
+
+Do not refetch data unnecessarily every time a component mounts.
+
+Use appropriate staleTime based on data volatility.
+
+For example:
+
+User profile:
+staleTime: several minutes
+
+Dashboard statistics:
+staleTime: 30-60 seconds
+
+Frequently changing operational data:
+short staleTime
+
+Static/reference data:
+several minutes or longer
+
+Never use aggressive refetching by default.
+
+==================================================
+4. TANSTACK QUERY PREFETCHING
+==================================================
+
+Use TanStack Query prefetching intelligently.
+
+When the user is likely to navigate to another page, prefetch its critical data before navigation.
+
+Examples:
+
+- Link hover
+- Link focus
+- Pointer intent
+- Sidebar navigation intent
+- Tabs
+- Buttons that lead to another page
+
+Example architecture:
+
+User hovers "Orders"
+        ↓
+Prefetch Orders API
+        ↓
+User clicks Orders
+        ↓
+Page opens with cached data
+
+Use:
+
+queryClient.prefetchQuery(...)
+
+or
+
+queryClient.ensureQueryData(...)
+
+where appropriate.
+
+Do NOT prefetch every route automatically.
+
+Only prefetch likely next destinations.
+
+Avoid wasting bandwidth on routes the user is unlikely to visit.
+
+==================================================
+5. NEXT.JS ROUTE PREFETCHING
+==================================================
+
+Use Next.js Link intelligently.
+
+Do not replace normal Next.js navigation unnecessarily.
+
+For frequently accessed routes:
+
+<Link href="/dashboard/orders">
+
+Allow Next.js route prefetching where appropriate.
+
+For large/infrequent routes, consider disabling automatic prefetch and implement intent-based prefetching if appropriate.
+
+Example:
+
+<Link
+  href="/reports"
+  prefetch={false}
+>
+
+Then use custom intent-based TanStack Query prefetch if the route is expensive.
+
+The goal is:
+
+PREFETCH WHEN USER INTENT IS HIGH.
+
+NOT:
+
+PREFETCH EVERYTHING.
+
+==================================================
+6. COMPONENT LAZY LOADING
+==================================================
+
+Use dynamic imports for expensive client components.
+
+Examples:
+
+- Chart libraries
+- Maps
+- Rich editors
+- Large data tables
+- PDF viewers
+- Advanced filters
+- Heavy visualization components
+
+Example:
+
+const AnalyticsChart = dynamic(
+  () => import("./AnalyticsChart"),
+  {
+    loading: () => <ChartSkeleton />
+  }
+)
+
+Do not dynamically import tiny components unnecessarily.
+
+Only split components when it meaningfully reduces initial bundle size.
+
+==================================================
+7. INTERSECTION OBSERVER
+==================================================
+
+Use IntersectionObserver for components that should load when they become visible.
+
+Example:
+
+Dashboard:
+
+--------------------------------
+Summary Metrics     ← immediate
+--------------------------------
+Revenue Chart       ← important
+--------------------------------
+Orders              ← immediate
+--------------------------------
+Customer Analytics  ← lazy
+--------------------------------
+Activity Timeline   ← lazy
+--------------------------------
+
+When a deferred component approaches the viewport:
+
+1. Detect visibility
+2. Prefetch required API
+3. Load component if necessary
+4. Render it
+
+Do NOT wait until the user sees a blank area.
+
+Use rootMargin to preload slightly before visibility.
+
+Example concept:
+
+rootMargin: "300px"
+
+This allows data/component loading before the user reaches it.
+
+==================================================
+8. VIRTUALIZATION
+==================================================
+
+For large lists/tables, DO NOT render thousands of DOM nodes.
+
+Use virtualization when datasets are large.
+
+Examples:
+
+- 1,000+ users
+- large transaction tables
+- order lists
+- logs
+- messages
+- activity feeds
+
+Use a suitable open-source virtualization library only when necessary.
+
+Prefer rendering only visible rows.
+
+Maintain:
+
+- keyboard accessibility
+- row selection
+- scrolling
+- pagination
+- sorting
+- filtering
+
+Do not virtualize small lists.
+
+==================================================
+9. API WATERFALL PREVENTION
+==================================================
+
+Identify API waterfalls.
+
+Bad:
+
+Page loads
+ ↓
+Get user
+ ↓
+Get organization
+ ↓
+Get permissions
+ ↓
+Get dashboard
+ ↓
+Get statistics
+
+Whenever dependencies are not real dependencies, run requests concurrently.
+
+Good:
+
+Page
+ ├── user
+ ├── organization
+ ├── permissions
+ └── dashboard
+       ├── statistics
+       └── recent orders
+
+Only serialize requests when request B genuinely depends on request A.
+
+==================================================
+10. REQUEST DEDUPLICATION
+==================================================
+
+If multiple components need the same data:
+
+DO NOT make multiple network requests.
+
+Example:
+
+Navbar → current user
+Sidebar → current user
+Profile → current user
+
+These should share:
+
+["current-user"]
+
+through TanStack Query.
+
+Use a shared query key and centralized query functions.
+
+==================================================
+11. STATE MANAGEMENT ARCHITECTURE
+==================================================
+
+Separate state into three categories.
+
+A. SERVER STATE
+Use TanStack Query.
+
+Examples:
+
+- users
+- orders
+- products
+- dashboard metrics
+- notifications from API
+- reports
+- API responses
+
+Do NOT copy server data into Zustand unnecessarily.
+
+B. CLIENT GLOBAL STATE
+Use Zustand.
+
+Examples:
+
+- sidebar state
+- selected filters
+- UI preferences
+- active organization
+- modal state
+- temporary workflow state
+- shopping cart if appropriate
+
+C. LOCAL COMPONENT STATE
+Use React useState/useReducer.
+
+Examples:
+
+- dropdown open
+- input state
+- local modal
+- temporary component state
+
+DO NOT put everything into Zustand.
+
+DO NOT put server/API responses into Zustand unless there is a specific architectural reason.
+
+==================================================
+12. ZUSTAND OPTIMIZATION
+==================================================
+
+Use selectors.
+
+Bad:
+
+const store = useAppStore();
+
+Good:
+
+const sidebarOpen = useAppStore(
+  state => state.sidebarOpen
+);
+
+Components should subscribe only to the state they actually need.
+
+Avoid unnecessary global state updates.
+
+Use shallow comparison where appropriate.
+
+Keep Zustand stores modular rather than creating one enormous store.
+
+==================================================
+13. TANSTACK QUERY CACHE STRATEGY
+==================================================
+
+Design cache policies based on data volatility.
+
+Use:
+
+- staleTime
+- gcTime
+- invalidateQueries
+- setQueryData
+- prefetchQuery
+- placeholderData
+- keepPreviousData patterns where applicable
+
+After mutations:
+
+DO NOT blindly invalidate the entire application cache.
+
+Invalidate only affected queries.
+
+Example:
+
+Creating an order should not invalidate:
+
+["dashboard", "analytics", "users", "products", "settings"]
+
+unless they are genuinely affected.
+
+Prefer targeted cache updates.
+
+==================================================
+14. LOADING UX
+==================================================
+
+Avoid full-page loading spinners whenever possible.
+
+Use:
+
+- skeleton loaders
+- Suspense boundaries
+- streaming
+- partial rendering
+- optimistic UI where safe
+
+Bad:
+
+Loading...
+(entire dashboard blocked)
+
+Better:
+
+Dashboard shell
+   ↓
+Sidebar ready
+   ↓
+Header ready
+   ↓
+Summary cards
+   ↓
+Primary table
+   ↓
+Charts
+   ↓
+Secondary widgets
+
+The user should see useful content immediately.
+
+==================================================
+15. NEXT.JS SERVER COMPONENTS
+==================================================
+
+Use React Server Components wherever possible.
+
+Do NOT add:
+
+"use client"
+
+to components unless they actually require:
+
+- browser APIs
+- event handlers
+- local state
+- client-side hooks
+- Zustand
+- TanStack Query
+
+Keep static/server-renderable components as Server Components.
+
+Minimize the client component boundary.
+
+==================================================
+16. STREAMING AND SUSPENSE
+==================================================
+
+Use Suspense boundaries for independently loadable sections.
+
+Example:
+
+Dashboard
+├── Header
+├── SummaryCards
+├── Suspense
+│    └── RevenueChart
+├── Suspense
+│    └── RecentOrders
+└── Suspense
+     └── ActivityFeed
+
+One slow component must NOT block the entire page.
+
+Provide meaningful skeletons for each section.
+
+==================================================
+17. BROWSER CACHE / HTTP CACHE
+==================================================
+
+Where backend/API architecture allows it, support:
+
+- Cache-Control
+- ETag
+- If-None-Match
+- Last-Modified
+- conditional requests
+
+Use ETags for resources where appropriate.
+
+Avoid downloading identical data repeatedly.
+
+If a response has not changed, allow the server/browser to return a lightweight 304 response where supported.
+
+Do not implement custom caching if standard HTTP caching solves the problem.
+
+==================================================
+18. CACHE INVALIDATION
+==================================================
+
+Avoid stale data while also avoiding unnecessary requests.
+
+Define explicit cache policies.
+
+For mutable data:
+
+fetch
+ ↓
+cache
+ ↓
+mutation
+ ↓
+targeted invalidation/update
+ ↓
+refetch only affected data
+
+Do NOT solve stale data by setting:
+
+staleTime: 0
+
+everywhere.
+
+==================================================
+19. IMAGE OPTIMIZATION
+==================================================
+
+Use next/image where appropriate.
+
+Optimize:
+
+- dimensions
+- responsive sizes
+- lazy loading
+- priority loading only for critical above-the-fold images
+- modern formats
+- appropriate compression
+
+DO NOT mark every image as priority.
+
+Only critical above-the-fold images should receive high priority.
+
+Avoid layout shifts by always reserving image dimensions.
+
+==================================================
+20. FONT OPTIMIZATION
+==================================================
+
+Use next/font where appropriate.
+
+Avoid unnecessary external font requests.
+
+Load only required font weights/styles.
+
+Avoid render-blocking font strategies.
+
+==================================================
+21. RESOURCE PRIORITIES
+==================================================
+
+Use resource priority techniques carefully.
+
+Examples:
+
+- preload critical resources
+- preconnect to required third-party origins
+- dns-prefetch when useful
+- fetchpriority for genuinely critical resources
+
+DO NOT preload everything.
+
+Incorrect preload usage can hurt performance.
+
+Use priority hints only when justified by the critical rendering path.
+
+==================================================
+22. CSS PERFORMANCE
+==================================================
+
+Keep responsive CSS and component CSS logically separated.
+
+Avoid huge global CSS files.
+
+Avoid unnecessary CSS.
+
+Remove dead styles.
+
+Use Tailwind efficiently.
+
+Do not dynamically construct huge Tailwind class sets that prevent proper optimization.
+
+Avoid excessive DOM nesting.
+
+Prefer CSS over JavaScript for simple visual behavior.
+
+==================================================
+23. JAVASCRIPT BUNDLE OPTIMIZATION
+==================================================
+
+Analyze bundle size.
+
+Identify:
+
+- large dependencies
+- duplicate dependencies
+- unused dependencies
+- heavy icon libraries
+- heavy chart libraries
+- unnecessary polyfills
+- duplicate utility libraries
+
+Use tree-shaking-friendly imports.
+
+Prefer:
+
+import { specificFunction } from "library"
+
+where supported.
+
+Do not import entire libraries unnecessarily.
+
+Use dynamic imports for genuinely heavy features.
+
+==================================================
+24. DEAD CODE ELIMINATION
+==================================================
+
+Remove:
+
+- unused components
+- unused hooks
+- unused utilities
+- unused dependencies
+- dead API clients
+- duplicate components
+- old state stores
+- unused CSS
+- unused icons
+
+Do not remove code if it is dynamically referenced without verifying usage.
+
+==================================================
+25. CONNECTION REUSE
+==================================================
+
+Avoid creating unnecessary API clients/connections on every render.
+
+Reuse configured API clients where appropriate.
+
+Do not create unnecessary WebSocket connections.
+
+For WebSockets:
+
+- establish connection only when required
+- reuse connection
+- unsubscribe correctly
+- clean up on unmount
+- avoid duplicate subscriptions
+
+==================================================
+26. SEARCH / FILTER OPTIMIZATION
+==================================================
+
+Do not fire an API request on every keystroke.
+
+Use debouncing for search.
+
+Example:
+
+User types:
+
+a
+ap
+app
+appl
+apple
+
+Do NOT make 5 API requests.
+
+Instead debounce the request.
+
+Use appropriate debounce duration depending on UX.
+
+For large datasets:
+
+Prefer server-side:
+
+- filtering
+- sorting
+- pagination
+- search
+
+Do not download 100,000 records to the browser just to filter them.
+
+==================================================
+27. PAGINATION
+==================================================
+
+For large datasets use:
+
+- cursor pagination where appropriate
+- server-side pagination
+- infinite queries when suitable
+
+Use TanStack Query's infinite query capabilities for feeds/infinite scrolling.
+
+Do not fetch the entire dataset.
+
+==================================================
+28. PREFETCHING ON USER INTENT
+==================================================
+
+Implement intelligent intent-based prefetching.
+
+Examples:
+
+Hover:
+    prefetch next page data
+
+Focus:
+    prefetch
+
+Sidebar navigation intent:
+    prefetch
+
+Visible near viewport:
+    prefetch
+
+Do NOT prefetch every possible page.
+
+Think like a high-scale consumer application:
+
+PREFETCH WHAT THE USER IS LIKELY TO NEED.
+
+==================================================
+29. TAB-BASED DASHBOARDS
+==================================================
+
+If a dashboard contains:
+
+Overview
+Analytics
+Orders
+Users
+Reports
+Settings
+
+DO NOT load all APIs immediately.
+
+Initial:
+
+Overview APIs
+
+When user selects Analytics:
+
+prefetch/load Analytics APIs
+
+When user selects Orders:
+
+prefetch/load Orders APIs
+
+If navigation intent can be detected:
+
+prefetch before the user clicks.
+
+Keep previously loaded tab data cached where appropriate.
+
+==================================================
+30. MOBILE PERFORMANCE
+==================================================
+
+Optimize specifically for mobile networks.
+
+Assume:
+
+- slower CPU
+- high latency
+- unstable network
+- limited bandwidth
+
+Avoid sending large JS bundles.
+
+Use responsive images.
+
+Lazy load expensive content.
+
+Prioritize meaningful content.
+
+Avoid unnecessary third-party scripts.
+
+==================================================
+31. THIRD-PARTY SCRIPTS
+==================================================
+
+Audit all:
+
+- analytics
+- chat widgets
+- tracking scripts
+- maps
+- payment SDKs
+- social embeds
+
+Do not load third-party scripts before they are needed.
+
+Use appropriate Next.js script loading strategies.
+
+Examples:
+
+afterInteractive
+lazyOnload
+
+Load expensive widgets only when required.
+
+==================================================
+32. CORE WEB VITALS
+==================================================
+
+Optimize and measure:
+
+LCP
+INP
+CLS
+
+Also monitor:
+
+TTFB
+FCP
+bundle size
+JavaScript execution time
+API latency
+number of requests
+request waterfalls
+
+Do not claim that performance improved without measuring it.
+
+==================================================
+33. PERFORMANCE BUDGET
+==================================================
+
+Establish practical budgets.
+
+Monitor:
+
+- initial JS
+- route JS
+- number of critical API requests
+- image sizes
+- font sizes
+- third-party scripts
+- DOM size
+
+If a page suddenly introduces a huge dependency or bundle increase, flag it.
+
+==================================================
+34. ERROR AND EMPTY STATES
+==================================================
+
+Performance optimization must not sacrifice reliability.
+
+Every API section should support:
+
+loading
+success
+empty
+error
+retry
+
+A failed secondary API should not destroy the entire dashboard.
+
+Example:
+
+Summary cards → success
+
+Revenue chart → error + retry
+
+Activity feed → loading
+
+The dashboard should remain usable.
+
+==================================================
+35. ACCESSIBILITY
+==================================================
+
+Do NOT sacrifice accessibility for performance.
+
+Maintain:
+
+- semantic HTML
+- keyboard navigation
+- ARIA where appropriate
+- focus management
+- accessible loading states
+- accessible virtualized lists
+- screen-reader compatibility
+
+==================================================
+36. ANTI-PATTERNS TO REMOVE
+==================================================
+
+Find and eliminate patterns such as:
+
+❌ Fetching 15 APIs on initial render
+❌ useEffect(() => fetch(...)) everywhere
+❌ Duplicate API calls
+❌ Copying API data into Zustand unnecessarily
+❌ Global loading spinner for entire dashboard
+❌ Loading heavy charts immediately
+❌ Rendering thousands of DOM nodes
+❌ Refetching on every component mount without staleTime
+❌ Blindly invalidating entire application cache
+❌ Blocking main thread with client-side heavy computations

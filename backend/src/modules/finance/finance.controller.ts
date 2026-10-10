@@ -1,45 +1,127 @@
-import { Request, Response } from "express";
-import { financeService, FinanceService } from "./finance.service";
-import { sendSuccess } from "../../shared/utils/response.util";
-import { HttpStatus } from "../../shared/constants/http-status.constants";
+import { Request, Response, NextFunction } from 'express';
+import { FinanceService } from './finance.service';
+import { sendSuccess } from '../../shared/utils/response';
+import { ClaimStatus } from '@prisma/client';
+
+const service = new FinanceService();
 
 export class FinanceController {
-  private service: FinanceService;
-
-  constructor(service = financeService) {
-    this.service = service;
+  async parseOcr(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { fileUrl, rawText } = req.body;
+      const result = await service.parseReceiptOcr(fileUrl, rawText);
+      return sendSuccess({ res, data: result, message: 'Receipt scanned & parsed' });
+    } catch (err) {
+      return next(err);
+    }
   }
 
-  public recordTransaction = async (
-    req: Request,
-    res: Response
-  ): Promise<void> => {
-    const transaction = await this.service.recordTransaction(
-      req.body,
-      req.user?.id
-    );
-    sendSuccess(res, transaction, HttpStatus.CREATED);
-  };
+  async submitClaim(req: Request, res: Response, next: NextFunction) {
+    try {
+      const claim = await service.submitExpenseClaim({
+        userId: req.user!.id,
+        eventId: req.body.eventId,
+        budgetId: req.body.budgetId,
+        category: req.body.category,
+        amount: Number(req.body.amount),
+        description: req.body.description,
+        receipts: req.body.receipts,
+      });
+      return sendSuccess({ res, statusCode: 201, data: claim, message: 'Expense claim submitted' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public listTransactions = async (
-    req: Request,
-    res: Response
-  ): Promise<void> => {
-    const result = await this.service.getTransactions(req.query as any);
-    sendSuccess(res, result, HttpStatus.OK);
-  };
+  async reviewClaim(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.reviewExpenseClaim({
+        claimId: req.params.id as string,
+        decision: req.body.decision,
+        rejectionReason: req.body.rejectionReason,
+        treasurerId: req.user!.id,
+      });
+      return sendSuccess({ res, data: result, message: `Claim ${req.body.decision.toLowerCase()}` });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public getSummary = async (_req: Request, res: Response): Promise<void> => {
-    const summary = await this.service.getFinanceSummary();
-    sendSuccess(res, summary, HttpStatus.OK);
-  };
+  async markReimbursed(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.markReimbursed(
+        req.params.id as string,
+        req.body.reimbursementRef,
+        req.user!.id
+      );
+      return sendSuccess({ res, data: result, message: 'Reimbursement recorded' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public listPayments = async (req: Request, res: Response): Promise<void> => {
-    const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
-    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
-    const result = await this.service.getPayments(page, limit);
-    sendSuccess(res, result, HttpStatus.OK);
-  };
+  async getOverview(req: Request, res: Response, next: NextFunction) {
+    try {
+      const overview = await service.getFinancialOverview();
+      return sendSuccess({ res, data: overview, message: 'Financial overview calculated' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async listClaims(req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = req.query.status as ClaimStatus | undefined;
+      const myOnly = req.query.my === 'true';
+      const claims = await service.listClaims(status, myOnly ? req.user!.id : undefined);
+      return sendSuccess({ res, data: claims, message: 'Expense claims retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async createBudget(req: Request, res: Response, next: NextFunction) {
+    try {
+      const budget = await service.createBudget({
+        ...req.body,
+        createdById: req.user!.id,
+      });
+      return sendSuccess({ res, statusCode: 201, data: budget, message: 'Budget created' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async listBudgets(req: Request, res: Response, next: NextFunction) {
+    try {
+      const budgets = await service.listBudgets();
+      return sendSuccess({ res, data: budgets, message: 'Budgets retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async createSponsor(req: Request, res: Response, next: NextFunction) {
+    try {
+      const sponsor = await service.createSponsor({
+        ...req.body,
+        createdById: req.user!.id,
+      });
+      return sendSuccess({ res, statusCode: 201, data: sponsor, message: 'Sponsor recorded' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async recordManualIncome(req: Request, res: Response, next: NextFunction) {
+    try {
+      const adjustment = await service.recordManualIncome({
+        ...req.body,
+        createdById: req.user!.id,
+      });
+      return sendSuccess({ res, statusCode: 201, data: adjustment, message: 'Manual income recorded' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
-
-export const financeController = new FinanceController();

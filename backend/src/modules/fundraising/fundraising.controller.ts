@@ -1,44 +1,52 @@
-import { Request, Response } from "express";
-import { fundraisingService, FundraisingService } from "./fundraising.service";
-import { sendSuccess } from "../../shared/utils/response.util";
-import { HttpStatus } from "../../shared/constants/http-status.constants";
+import { Request, Response, NextFunction } from 'express';
+import { FundraisingService } from './fundraising.service';
+import { sendSuccess } from '../../shared/utils/response';
+import { FundraisingStatus } from '@prisma/client';
+
+const service = new FundraisingService();
 
 export class FundraisingController {
-  private service: FundraisingService;
-
-  constructor(service = fundraisingService) {
-    this.service = service;
+  async listCampaigns(req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = req.query.status as FundraisingStatus | undefined;
+      const campaigns = await service.listCampaigns(status);
+      return sendSuccess({ res, data: campaigns, message: 'Campaigns retrieved' });
+    } catch (err) {
+      return next(err);
+    }
   }
 
-  public create = async (req: Request, res: Response): Promise<void> => {
-    const campaign = await this.service.createCampaign(req.body);
-    sendSuccess(res, campaign, HttpStatus.CREATED);
-  };
+  async getCampaign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const campaign = await service.getCampaignById(req.params.id as string);
+      return sendSuccess({ res, data: campaign, message: 'Campaign details retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public list = async (req: Request, res: Response): Promise<void> => {
-    const includeAll = req.query.includeAll === "true";
-    const campaigns = await this.service.getCampaigns(includeAll);
-    sendSuccess(res, campaigns, HttpStatus.OK);
-  };
+  async createCampaign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const campaign = await service.createCampaign(req.body, req.user!.id);
+      return sendSuccess({ res, statusCode: 201, data: campaign, message: 'Campaign created' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 
-  public getById = async (req: Request, res: Response): Promise<void> => {
-    const campaign = await this.service.getCampaignById(req.params.id);
-    sendSuccess(res, campaign, HttpStatus.OK);
-  };
-
-  public update = async (req: Request, res: Response): Promise<void> => {
-    const campaign = await this.service.updateCampaign(req.params.id, req.body);
-    sendSuccess(res, campaign, HttpStatus.OK);
-  };
-
-  public donate = async (req: Request, res: Response): Promise<void> => {
-    const donation = await this.service.recordDonation(
-      req.params.id,
-      req.body,
-      req.user?.id
-    );
-    sendSuccess(res, donation, HttpStatus.CREATED);
-  };
+  async recordCollection(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.recordCashCollection({
+        campaignId: req.params.id as string,
+        collectorId: req.user!.id,
+        donorName: req.body.donorName,
+        donorContact: req.body.donorContact,
+        amount: Number(req.body.amount),
+        notes: req.body.notes,
+      });
+      return sendSuccess({ res, statusCode: 201, data: result, message: 'Cash collection recorded' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
-
-export const fundraisingController = new FundraisingController();

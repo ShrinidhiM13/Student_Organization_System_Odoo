@@ -1,0 +1,46 @@
+## Authentication, Registration & Role Management
+
+### 1. User Types
+
+The signup form must provide three radio-button options:
+
+- **Organization Member:** A student who wants to purchase a membership subscription.
+- **Ticket / Merchandise Buyer:** A general user who can purchase merchandise and book tickets for public events. Both activities belong to the same role.
+- **Volunteer:** A user who registers to volunteer at organizational events and requires admin approval.
+
+### 2. Authentication Methods
+
+Support two authentication options for Members and Ticket / Merchandise Buyers:
+
+**Option A — Google OAuth**
+
+- Allow direct sign-in using Google.
+- No email OTP required.
+
+**Option B — Email and Password**
+
+1. Collect name, email address, password, and confirm password.
+2. Send a six-digit OTP to the registered email using SMTP.
+3. Verify the OTP before activating the account.
+
+### 3. Member Registration & Verification
+
+After authentication, users selecting **Organization Member** must complete a student verification form containing required ,academic,  including a student ID card or other supporting documents.
+
+- Submit the application for admin approval.
+- Keep membership pending until approved.
+- Once approved, allow the user to pay the membership subscription fee.
+- Activate verified membership only after successful payment.
+- Grant access to the Member Dashboard after activation.
+
+### 4. Volunteer Registration
+
+Users selecting **Volunteer** must complete the required registration form after authentication. required ,academic,  including a student ID card or other supporting documents.. Submit their application for admin approval and grant volunteer access only after approval. Preserve their application and approval status.
+
+### 5. Role & Access Rules
+
+- Keep authentication, user accounts, membership status, and volunteer approval as separate concepts.
+- A general buyer can purchase eligible public-event tickets and merchandise without becoming a member.
+- Only approved members with an active, paid subscription can access member-exclusive benefits and events.
+- Admins must be able to review applications, approve or reject them, and provide rejection reasons.
+- Enforce all permissions and eligibility rules on the backend.

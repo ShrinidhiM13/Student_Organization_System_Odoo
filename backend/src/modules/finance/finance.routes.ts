@@ -1,35 +1,32 @@
-import { Router } from "express";
-import { financeController } from "./finance.controller";
-import {
-  createTransactionSchema,
-  queryTransactionSchema,
-} from "./finance.schema";
-import { validateRequest } from "../../shared/middleware/validate.middleware";
-import {
-  authenticate,
-  requireRole,
-} from "../../shared/middleware/auth-guard.middleware";
-import { asyncHandler } from "../../shared/utils/async-handler.util";
+import { Router } from 'express';
+import { FinanceController } from './finance.controller';
+import { requireAuth } from '../../shared/middlewares/auth';
+import { requirePresident, requireTreasurer, requireRole } from '../../shared/middlewares/rbac';
+import { Role } from '@prisma/client';
 
 const router = Router();
+const controller = new FinanceController();
 
-// All finance operations require administrative/financial leadership roles
-router.use(authenticate, requireRole("ADMIN", "PRESIDENT", "TREASURER"));
+router.use(requireAuth);
 
-router.get(
-  "/transactions",
-  validateRequest({ query: queryTransactionSchema }),
-  asyncHandler(financeController.listTransactions)
-);
+// Receipt-to-books OCR helper (available to all users submitting claims)
+router.post('/parse-receipt', controller.parseOcr);
 
-router.post(
-  "/transactions",
-  validateRequest({ body: createTransactionSchema }),
-  asyncHandler(financeController.recordTransaction)
-);
+// Expense claims
+router.post('/claims', controller.submitClaim);
+router.get('/claims', controller.listClaims);
 
-router.get("/summary", asyncHandler(financeController.getSummary));
+// Review & Reimbursement (Treasurer or President)
+router.post('/claims/:id/review', requireRole(Role.TREASURER, Role.PRESIDENT), controller.reviewClaim);
+router.post('/claims/:id/reimburse', requireTreasurer, controller.markReimbursed);
 
-router.get("/payments", asyncHandler(financeController.listPayments));
+// Financial Reports & Budgets (Treasurer & President)
+router.get('/overview', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getOverview);
+router.get('/budgets', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listBudgets);
+router.post('/budgets', requireTreasurer, controller.createBudget);
+
+// Sponsor tracking & Manual Income (President / Treasurer)
+router.post('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createSponsor);
+router.post('/manual-income', requireRole(Role.TREASURER, Role.PRESIDENT), controller.recordManualIncome);
 
 export default router;
