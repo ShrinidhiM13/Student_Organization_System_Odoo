@@ -7,7 +7,6 @@ import { SeatRescueModal } from "@/components/special-features/SeatRescueModal";
 import { MOCK_EVENTS } from "@/lib/mocks/events.mock";
 import {
   Zap,
-  Sparkles,
   ArrowRight,
   Calendar,
   MapPin,
@@ -78,20 +77,20 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f9f9ff] text-[#111c2d] font-sans antialiased selection:bg-[#84cc16]/30 selection:text-[#111c2d]">
+    <div className="min-h-screen bg-[#f9f9ff] text-[#111c2d] font-sans antialiased selection:bg-[#0073E6]/20 selection:text-[#0073E6]">
       {/* 1. Header Navigation */}
       <header className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div className="flex justify-between items-center w-full px-6 md:px-10 max-w-7xl mx-auto h-20">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-[#416900] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
+            <div className="w-9 h-9 rounded-xl bg-[#0073E6] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
               <Zap className="w-5 h-5 fill-current" />
             </div>
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-xl tracking-tight text-[#111c2d]">
-                Skyline<span className="text-[#416900]">.</span>
+                Skyline<span className="text-[#0073E6]">.</span>
               </span>
-              <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-lime-50 text-[#416900] border border-lime-200/60">
+              <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-blue-50 text-[#0073E6] border border-blue-200/70">
                 Student Hub
               </span>
             </div>
@@ -99,19 +98,19 @@ export default function HomePage() {
 
           {/* Center Navigation Links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-            <a href="#events" className="hover:text-[#416900] transition-colors">
+            <a href="#events" className="hover:text-[#0073E6] transition-colors">
               Events
             </a>
-            <a href="#benefits" className="hover:text-[#416900] transition-colors">
+            <a href="#benefits" className="hover:text-[#0073E6] transition-colors">
               Benefits
             </a>
-            <a href="#pricing" className="hover:text-[#416900] transition-colors">
+            <a href="#pricing" className="hover:text-[#0073E6] transition-colors">
               Pricing
             </a>
-            <a href="#how-it-works" className="hover:text-[#416900] transition-colors">
+            <a href="#how-it-works" className="hover:text-[#0073E6] transition-colors">
               How It Works
             </a>
-            <a href="#faq" className="hover:text-[#416900] transition-colors">
+            <a href="#faq" className="hover:text-[#0073E6] transition-colors">
               FAQs
             </a>
           </nav>
@@ -121,10 +120,10 @@ export default function HomePage() {
             {isAuthenticated ? (
               <Link
                 href="/app"
-                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-[#111c2d] hover:border-[#416900]/50 transition-all shadow-xs"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-[#111c2d] hover:border-[#0073E6]/50 transition-all shadow-xs"
               >
                 <span>Console: {currentRole}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#416900]" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#0073E6]" />
               </Link>
             ) : (
               <Link
@@ -137,7 +136,7 @@ export default function HomePage() {
 
             <Link
               href="/register"
-              className="bg-[#416900] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm hover:bg-[#325200] transition-all transform active:scale-95 flex items-center gap-1.5"
+              className="bg-[#0073E6] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm hover:bg-[#005bb5] transition-all transform active:scale-95 flex items-center gap-1.5 shadow-blue-500/20"
             >
               <span>Join Now</span>
               <ArrowRight className="w-4 h-4" />
@@ -147,38 +146,43 @@ export default function HomePage() {
       </header>
 
       <main className="w-full overflow-hidden">
-        {/* 2. Hero Section */}
-        <section className="relative pt-16 pb-20 md:pt-24 md:pb-28 px-6 md:px-10 max-w-7xl mx-auto flex flex-col items-center text-center">
-          {/* Ambient Radial Mesh Lighting */}
-          <div className="absolute inset-0 -z-10 flex items-center justify-center opacity-40 pointer-events-none">
-            <div className="w-[520px] h-[520px] bg-lime-200/40 rounded-full blur-[130px]" />
-            <div className="w-[420px] h-[420px] bg-blue-200/40 rounded-full blur-[110px]" />
-          </div>
+        {/* 2. Hero Section - Covers Viewport with Campus Background Image */}
+        <section className="relative min-h-[calc(100vh-5rem)] flex flex-col justify-center items-center py-6 sm:py-8 px-6 md:px-10 max-w-7xl mx-auto text-center">
+          {/* Authentic College Campus Photography Background */}
+          <div
+            className="absolute inset-0 bg-cover bg-center -z-20 opacity-20 pointer-events-none"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=2000&q=80')",
+            }}
+          />
+          {/* Frosted Light Gradient Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/92 via-[#f9f9ff]/85 to-[#f9f9ff] -z-10 pointer-events-none" />
 
-          {/* Badge Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 mb-6 text-xs font-medium text-slate-600 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#416900]" />
-            <span>The premier student organization operating system</span>
+          {/* Ambient Radial Lighting */}
+          <div className="absolute inset-0 -z-10 flex items-center justify-center opacity-40 pointer-events-none">
+            <div className="w-[520px] h-[520px] bg-blue-200/40 rounded-full blur-[130px]" />
+            <div className="w-[420px] h-[420px] bg-sky-200/30 rounded-full blur-[110px]" />
           </div>
 
           {/* Headline */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#111c2d] max-w-4xl mb-6 leading-[1.1]">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#111c2d] max-w-3xl mb-3 leading-[1.15]">
             Your campus life{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#416900] via-[#0073E6] to-[#97339a]">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0073E6] via-[#2563EB] to-[#4F46E5]">
               deserves more.
             </span>
           </h1>
 
           {/* Subheading */}
-          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mb-10 leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-600 max-w-2xl mb-6 leading-relaxed">
             Discover college music nights, hackathons, cultural festivals, and a verified community of builders, creators, and campus leaders at Skyline.
           </p>
 
           {/* Hero Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center mb-16">
+          <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full justify-center mb-8">
             <Link
               href="/register"
-              className="w-full sm:w-auto bg-[#416900] text-white px-8 py-4 rounded-xl text-sm font-bold shadow-md hover:bg-[#325200] transition-all transform active:scale-98 flex items-center justify-center gap-2"
+              className="w-full sm:w-auto bg-[#0073E6] text-white px-8 py-3.5 rounded-xl text-sm font-bold shadow-md hover:bg-[#005bb5] transition-all transform active:scale-98 flex items-center justify-center gap-2 shadow-blue-500/25"
             >
               <span>Join Skyline Today</span>
               <ArrowRight className="w-4 h-4" />
@@ -186,17 +190,17 @@ export default function HomePage() {
 
             <a
               href="#events"
-              className="w-full sm:w-auto bg-white text-[#111c2d] border border-slate-200 px-8 py-4 rounded-xl text-sm font-semibold hover:bg-slate-50 hover:border-[#416900]/40 transition-all flex items-center justify-center gap-2 shadow-xs"
+              className="w-full sm:w-auto bg-white/90 backdrop-blur-sm text-[#111c2d] border border-slate-200 px-8 py-3.5 rounded-xl text-sm font-semibold hover:bg-blue-50/50 hover:border-[#0073E6]/40 transition-all flex items-center justify-center gap-2 shadow-xs"
             >
               <Calendar className="w-4 h-4 text-[#0073E6]" />
               <span>Explore Events</span>
             </a>
           </div>
 
-          {/* Authentic College Event Imagery Collage */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
+          {/* Authentic College Event Imagery Collage - Proportioned to cover viewport */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full max-w-5xl">
             {/* Card 1: Community */}
-            <div className="relative h-72 rounded-2xl overflow-hidden group border border-slate-200 bg-white shadow-md">
+            <div className="relative h-44 sm:h-48 md:h-52 rounded-xl overflow-hidden group border border-slate-200 bg-white shadow-md">
               <div
                 className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
                 style={{
@@ -205,21 +209,21 @@ export default function HomePage() {
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 text-left">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#84cc16] block mb-1">
+              <div className="absolute bottom-4 left-4 right-4 text-left">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 block mb-0.5">
                   Community
                 </span>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-base font-bold text-white">
                   Collaborative Spaces &amp; Lounges
                 </h3>
-                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
                   Connect across student chapters and study guilds.
                 </p>
               </div>
             </div>
 
             {/* Card 2: Cultural / Nightlife */}
-            <div className="relative h-72 md:-mt-6 rounded-2xl overflow-hidden group border border-blue-200 bg-white shadow-xl z-10">
+            <div className="relative h-44 sm:h-48 md:h-52 md:-mt-3 rounded-xl overflow-hidden group border border-blue-200 bg-white shadow-xl z-10">
               <div
                 className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
                 style={{
@@ -228,24 +232,24 @@ export default function HomePage() {
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
-              <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-bold text-[#0073E6] border border-blue-200/50 shadow-xs">
+              <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-bold text-[#0073E6] border border-blue-200/50 shadow-xs">
                 Live Campus Music
               </div>
-              <div className="absolute bottom-5 left-5 right-5 text-left">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block mb-1">
+              <div className="absolute bottom-4 left-4 right-4 text-left">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 block mb-0.5">
                   Nightlife &amp; Culture
                 </span>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-base font-bold text-white">
                   Annual Spring Gala 2026
                 </h3>
-                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
                   Live jazz, ballroom dining, and Seat Rescue waitlist.
                 </p>
               </div>
             </div>
 
             {/* Card 3: Hackathons & Labs */}
-            <div className="relative h-72 rounded-2xl overflow-hidden group border border-slate-200 bg-white shadow-md">
+            <div className="relative h-44 sm:h-48 md:h-52 rounded-xl overflow-hidden group border border-slate-200 bg-white shadow-md">
               <div
                 className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
                 style={{
@@ -254,14 +258,14 @@ export default function HomePage() {
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 text-left">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-fuchsia-400 block mb-1">
+              <div className="absolute bottom-4 left-4 right-4 text-left">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block mb-0.5">
                   Innovation
                 </span>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-base font-bold text-white">
                   Hackathons &amp; Product Labs
                 </h3>
-                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
                   36 hours of software builds with ₹50,000 cash prizes.
                 </p>
               </div>
@@ -272,7 +276,7 @@ export default function HomePage() {
         {/* 3. Student Membership Benefits / Value Proposition */}
         <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto" id="benefits">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
               Value Proposition
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
@@ -285,8 +289,8 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Benefit 1 */}
-            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#416900]/50 transition-all shadow-sm hover:shadow-md">
-              <div className="w-12 h-12 rounded-xl bg-lime-100 flex items-center justify-center text-[#416900] mb-6 group-hover:bg-[#416900] group-hover:text-white transition-colors">
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#0073E6]/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-[#0073E6] mb-6 group-hover:bg-[#0073E6] group-hover:text-white transition-colors">
                 <Compass className="w-6 h-6" />
               </div>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3">
@@ -298,8 +302,8 @@ export default function HomePage() {
             </div>
 
             {/* Benefit 2 */}
-            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#0073E6]/50 transition-all shadow-sm hover:shadow-md">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-[#0073E6] mb-6 group-hover:bg-[#0073E6] group-hover:text-white transition-colors">
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-sky-500/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600 mb-6 group-hover:bg-sky-600 group-hover:text-white transition-colors">
                 <Ticket className="w-6 h-6" />
               </div>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3">
@@ -311,8 +315,8 @@ export default function HomePage() {
             </div>
 
             {/* Benefit 3 */}
-            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#97339a]/50 transition-all shadow-sm hover:shadow-md">
-              <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center text-[#97339a] mb-6 group-hover:bg-[#97339a] group-hover:text-white transition-colors">
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-indigo-500/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-6 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                 <Award className="w-6 h-6" />
               </div>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3">
@@ -332,7 +336,7 @@ export default function HomePage() {
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
                 Campus Schedule
               </span>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d]">
@@ -353,7 +357,7 @@ export default function HomePage() {
                   onClick={() => setActiveCategory(cat.key)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                     activeCategory === cat.key
-                      ? "bg-[#416900] text-white shadow-sm"
+                      ? "bg-[#0073E6] text-white shadow-sm"
                       : "bg-white text-slate-600 hover:text-[#111c2d] border border-slate-200"
                   }`}
                 >
@@ -370,7 +374,7 @@ export default function HomePage() {
               return (
                 <div
                   key={evt.id}
-                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col group hover:border-[#416900]/50 transition-all shadow-sm hover:shadow-md"
+                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col group hover:border-[#0073E6]/50 transition-all shadow-sm hover:shadow-md"
                 >
                   {/* Card Image */}
                   <div className="relative h-48 overflow-hidden bg-slate-100">
@@ -382,7 +386,7 @@ export default function HomePage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60" />
 
                     {/* Tag pill */}
-                    <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-md text-[11px] font-bold text-[#416900] border border-slate-200 shadow-xs">
+                    <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-md text-[11px] font-bold text-[#0073E6] border border-slate-200 shadow-xs">
                       {evt.category}
                     </span>
 
@@ -391,7 +395,7 @@ export default function HomePage() {
                       className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-extrabold shadow-xs ${
                         isSoldOut
                           ? "bg-rose-50 text-rose-700 border border-rose-200"
-                          : "bg-[#416900] text-white"
+                          : "bg-[#0073E6] text-white"
                       }`}
                     >
                       {isSoldOut ? "Sold Out" : evt.ticketTiers?.[0]?.price ? `₹${evt.ticketTiers[0].price * 10}` : "Free RSVP"}
@@ -405,7 +409,7 @@ export default function HomePage() {
                       <span>{new Date(evt.startDate).toLocaleDateString("en-IN", { month: "short", day: "numeric", weekday: "short" })}</span>
                     </div>
 
-                    <h3 className="text-base font-bold text-[#111c2d] mb-2 group-hover:text-[#416900] transition-colors line-clamp-1">
+                    <h3 className="text-base font-bold text-[#111c2d] mb-2 group-hover:text-[#0073E6] transition-colors line-clamp-1">
                       {evt.title}
                     </h3>
 
@@ -425,7 +429,7 @@ export default function HomePage() {
                             setSelectedEventId(evt.id);
                             setSeatRescueModalOpen(true);
                           }}
-                          className="text-[#416900] font-bold hover:underline flex items-center gap-0.5"
+                          className="text-[#0073E6] font-bold hover:underline flex items-center gap-0.5"
                         >
                           <span>Seat Rescue</span>
                           <ChevronRight className="w-3.5 h-3.5" />
@@ -450,7 +454,7 @@ export default function HomePage() {
         {/* 5. Membership Pricing in Indian Rupees (₹) */}
         <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto" id="pricing">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
               Membership Tiers
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
@@ -480,15 +484,15 @@ export default function HomePage() {
 
                 <ul className="space-y-3.5 mb-8 text-sm">
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Browse live campus events schedule</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Standard event RSVPs &amp; mobile pass</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Join up to 2 student clubs &amp; committees</span>
                   </li>
                   <li className="flex items-center gap-3 text-slate-400 line-through">
@@ -507,13 +511,13 @@ export default function HomePage() {
             </div>
 
             {/* Premium Skyline Member Tier (In INR ₹499) */}
-            <div className="bg-white border-2 border-[#416900] p-8 rounded-3xl flex flex-col justify-between relative shadow-xl hover:shadow-2xl transition-all">
-              <div className="absolute -top-3.5 right-8 bg-[#416900] text-white px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider shadow-sm">
+            <div className="bg-white border-2 border-[#0073E6] p-8 rounded-3xl flex flex-col justify-between relative shadow-xl hover:shadow-2xl transition-all">
+              <div className="absolute -top-3.5 right-8 bg-[#0073E6] text-white px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider shadow-sm">
                 Most Popular
               </div>
 
               <div>
-                <span className="text-[#416900] text-xs font-bold uppercase tracking-wider block mb-2">
+                <span className="text-[#0073E6] text-xs font-bold uppercase tracking-wider block mb-2">
                   All Access
                 </span>
                 <h3 className="text-2xl font-bold text-[#111c2d] mb-3">
@@ -528,23 +532,23 @@ export default function HomePage() {
 
                 <ul className="space-y-3.5 mb-8 text-sm">
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Unlimited event RSVPs &amp; priority VIP seating</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Seat Rescue automated waitlist priority</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Join unlimited student clubs &amp; societies</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>20% discount on official merchandise store</span>
                   </li>
                   <li className="flex items-center gap-3 text-[#111c2d]">
-                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <Check className="w-4 h-4 text-[#0073E6] flex-shrink-0" />
                     <span>Verified leadership credentials in Club Memory</span>
                   </li>
                 </ul>
@@ -552,7 +556,7 @@ export default function HomePage() {
 
               <Link
                 href="/register"
-                className="w-full py-3.5 rounded-xl bg-[#416900] text-white text-sm font-bold shadow-md hover:bg-[#325200] text-center transition-all transform active:scale-98 block"
+                className="w-full py-3.5 rounded-xl bg-[#0073E6] text-white text-sm font-bold shadow-md hover:bg-[#005bb5] text-center transition-all transform active:scale-98 block shadow-blue-500/25"
               >
                 Join Now
               </Link>
@@ -566,7 +570,7 @@ export default function HomePage() {
           id="how-it-works"
         >
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
               Three-Step Process
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
@@ -580,7 +584,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
             {/* Step 1 */}
             <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
-              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+              <span className="text-5xl font-extrabold text-[#0073E6]/15 absolute top-5 right-6">
                 01
               </span>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
@@ -593,7 +597,7 @@ export default function HomePage() {
 
             {/* Step 2 */}
             <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
-              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+              <span className="text-5xl font-extrabold text-[#0073E6]/15 absolute top-5 right-6">
                 02
               </span>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
@@ -606,7 +610,7 @@ export default function HomePage() {
 
             {/* Step 3 */}
             <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
-              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+              <span className="text-5xl font-extrabold text-[#0073E6]/15 absolute top-5 right-6">
                 03
               </span>
               <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
@@ -622,11 +626,11 @@ export default function HomePage() {
         {/* 7. Community & Social Proof */}
         <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto">
           <div className="bg-white border border-slate-200 rounded-3xl p-8 md:p-14 relative overflow-hidden shadow-sm">
-            <div className="absolute -right-20 -bottom-20 w-96 h-96 bg-lime-100/50 rounded-full blur-[100px] pointer-events-none" />
+            <div className="absolute -right-20 -bottom-20 w-96 h-96 bg-blue-100/50 rounded-full blur-[100px] pointer-events-none" />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
               <div>
-                <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+                <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
                   Campus Community
                 </span>
                 <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-6">
@@ -638,15 +642,15 @@ export default function HomePage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
                   <div>
-                    <div className="text-3xl font-extrabold text-[#416900] mb-1">385+</div>
+                    <div className="text-3xl font-extrabold text-[#0073E6] mb-1">385+</div>
                     <div className="text-xs text-slate-500">Active Members</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-extrabold text-[#0073E6] mb-1">45+</div>
+                    <div className="text-3xl font-extrabold text-sky-600 mb-1">45+</div>
                     <div className="text-xs text-slate-500">Student Clubs</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-extrabold text-[#97339a] mb-1">120+</div>
+                    <div className="text-3xl font-extrabold text-indigo-600 mb-1">120+</div>
                     <div className="text-xs text-slate-500">Events Hosted</div>
                   </div>
                 </div>
@@ -662,7 +666,7 @@ export default function HomePage() {
                 <div className="absolute bottom-4 left-4 right-4">
                   <div className="bg-white/95 backdrop-blur-md p-3 rounded-xl border border-slate-200 text-xs flex items-center justify-between shadow-xs">
                     <span className="font-bold text-[#111c2d]">Annual Student Association</span>
-                    <span className="text-[#416900] font-semibold">AY 2026-2027</span>
+                    <span className="text-[#0073E6] font-semibold">AY 2026-2027</span>
                   </div>
                 </div>
               </div>
@@ -673,7 +677,7 @@ export default function HomePage() {
         {/* 8. Frequently Asked Questions (Accordion) */}
         <section className="py-20 px-6 md:px-10 max-w-4xl mx-auto" id="faq">
           <div className="text-center mb-14">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0073E6] block mb-2">
               Support &amp; Answers
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
@@ -694,14 +698,14 @@ export default function HomePage() {
                 >
                   <button
                     onClick={() => toggleFaq(idx)}
-                    className="w-full flex justify-between items-center p-6 text-left focus:outline-none hover:text-[#416900] transition-colors"
+                    className="w-full flex justify-between items-center p-6 text-left focus:outline-none hover:text-[#0073E6] transition-colors"
                   >
                     <span className="text-base font-bold text-[#111c2d] pr-4">
                       {faq.q}
                     </span>
                     <ChevronDown
                       className={`w-5 h-5 text-slate-400 transition-transform duration-300 flex-shrink-0 ${
-                        isOpen ? "rotate-180 text-[#416900]" : ""
+                        isOpen ? "rotate-180 text-[#0073E6]" : ""
                       }`}
                     />
                   </button>
@@ -719,14 +723,14 @@ export default function HomePage() {
 
         {/* 9. Final High-Conversion Call to Action */}
         <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto">
-          <div className="bg-gradient-to-br from-lime-50/60 via-white to-blue-50/60 border border-slate-200 rounded-3xl p-10 md:p-20 text-center relative overflow-hidden shadow-md">
+          <div className="bg-gradient-to-br from-blue-50/70 via-white to-sky-50/70 border border-slate-200 rounded-3xl p-10 md:p-20 text-center relative overflow-hidden shadow-md">
             <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none">
-              <div className="w-[620px] h-[620px] bg-lime-200 rounded-full blur-[140px]" />
+              <div className="w-[620px] h-[620px] bg-blue-200 rounded-full blur-[140px]" />
             </div>
 
             <h2 className="text-3xl sm:text-5xl font-extrabold text-[#111c2d] max-w-3xl mx-auto mb-6 leading-tight">
               Your campus story is still{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#416900] via-[#0073E6] to-[#97339a]">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0073E6] via-[#2563EB] to-[#4F46E5]">
                 being written.
               </span>
             </h2>
@@ -738,7 +742,7 @@ export default function HomePage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
                 href="/register"
-                className="w-full sm:w-auto bg-[#416900] text-white px-9 py-4 rounded-xl text-sm font-bold shadow-md hover:bg-[#325200] transition-all transform active:scale-98 flex items-center justify-center gap-2"
+                className="w-full sm:w-auto bg-[#0073E6] text-white px-9 py-4 rounded-xl text-sm font-bold shadow-md hover:bg-[#005bb5] transition-all transform active:scale-98 flex items-center justify-center gap-2 shadow-blue-500/25"
               >
                 <span>Join Skyline Today</span>
                 <ArrowRight className="w-4 h-4" />
@@ -752,32 +756,32 @@ export default function HomePage() {
       <footer className="bg-white w-full border-t border-slate-200">
         <div className="flex flex-col md:flex-row justify-between items-center w-full px-6 md:px-10 py-10 max-w-7xl mx-auto gap-6 text-xs text-slate-500">
           <div className="flex items-center gap-2 font-bold text-base text-[#111c2d]">
-            <div className="w-6 h-6 rounded-lg bg-[#416900] flex items-center justify-center text-white shadow-xs">
+            <div className="w-6 h-6 rounded-lg bg-[#0073E6] flex items-center justify-center text-white shadow-xs">
               <Zap className="w-3.5 h-3.5 fill-current" />
             </div>
             <span>Skyline Student Organization System</span>
           </div>
 
           <div className="flex flex-wrap justify-center gap-6">
-            <a href="#events" className="hover:text-[#416900] transition-colors">
+            <a href="#events" className="hover:text-[#0073E6] transition-colors">
               Events
             </a>
-            <a href="#benefits" className="hover:text-[#416900] transition-colors">
+            <a href="#benefits" className="hover:text-[#0073E6] transition-colors">
               Benefits
             </a>
-            <a href="#pricing" className="hover:text-[#416900] transition-colors">
+            <a href="#pricing" className="hover:text-[#0073E6] transition-colors">
               Pricing
             </a>
-            <a href="#how-it-works" className="hover:text-[#416900] transition-colors">
+            <a href="#how-it-works" className="hover:text-[#0073E6] transition-colors">
               How It Works
             </a>
-            <a href="#faq" className="hover:text-[#416900] transition-colors">
+            <a href="#faq" className="hover:text-[#0073E6] transition-colors">
               FAQs
             </a>
-            <Link href="/privacy" className="hover:text-[#416900] transition-colors">
+            <Link href="/privacy" className="hover:text-[#0073E6] transition-colors">
               Privacy Policy
             </Link>
-            <Link href="/terms" className="hover:text-[#416900] transition-colors">
+            <Link href="/terms" className="hover:text-[#0073E6] transition-colors">
               Terms of Service
             </Link>
           </div>
