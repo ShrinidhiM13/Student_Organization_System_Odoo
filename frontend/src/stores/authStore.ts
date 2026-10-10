@@ -12,9 +12,17 @@ export interface User {
   studentIdNumber?: string;
   collegeName?: string;
   department?: string;
+  institution?: string;
+  academicProgram?: string;
   graduationYear?: number;
   isVolunteerVerified: boolean;
   avatarUrl?: string;
+  phone?: string;
+  hasActiveMembership?: boolean;
+  membershipStatus?: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE';
+  volunteerStatus?: 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE';
+  studentApplication?: any;
+  volunteerApplication?: any;
 }
 
 interface AuthState {

@@ -59,6 +59,7 @@ app.get('/api/health', healthHandler);
 // Mount modules
 app.use('/api/auth', authRoutes);
 app.use('/api/roles', rolesRoutes);
+app.use('/api/admin', rolesRoutes);
 app.use('/api/verification', verificationRoutes);
 app.use('/api/memberships', membershipRoutes);
 app.use('/api/events', eventRoutes);

@@ -30,6 +30,31 @@ export function requireRole(...allowedRoles: Role[]) {
 export const requirePresident = requireRole(Role.PRESIDENT);
 export const requireTreasurer = requireRole(Role.TREASURER);
 
+// Strict role enforcement where President is NOT automatically granted access
+// Used for Treasurer-exclusive financial operations: budget creation, claim review, reimbursement, manual income
+export function requireStrictRole(...allowedRoles: Role[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return next(new UnauthorizedError('Authentication required'));
+    }
+
+    const hasRole = allowedRoles.some((r) => req.user!.roles.includes(r));
+    if (!hasRole) {
+      return next(
+        new ForbiddenError(
+          `Financial access denied. Only authorized financial roles (${allowedRoles.join(
+            ', '
+          )}) have permission. Club President and other roles are strictly prohibited from approving, modifying, or managing financial records.`
+        )
+      );
+    }
+
+    return next();
+  };
+}
+
+export const requireTreasurerStrict = requireStrictRole(Role.TREASURER);
+
 export function requireEventHead(eventIdParam = 'eventId') {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {

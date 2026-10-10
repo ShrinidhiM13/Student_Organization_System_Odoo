@@ -165,23 +165,39 @@ export class FinanceService {
   }
 
   // Treasurer: Review Expense Claim (Approve / Reject / Correction)
-  async reviewExpenseClaim({
-    claimId,
-    decision,
-    rejectionReason,
-    treasurerId,
-  }: {
+  async reviewExpenseClaim(data: {
     claimId: string;
     decision: 'APPROVED' | 'REJECTED' | 'CORRECTION_REQUESTED';
     rejectionReason?: string;
-    treasurerId: string;
+    treasurerId?: string;
+    reviewerId?: string;
   }) {
+    const { claimId, decision, rejectionReason } = data;
+    const treasurerId = data.treasurerId || data.reviewerId;
+    if (!treasurerId) {
+      throw new BadRequestError('Reviewer ID is required');
+    }
+
     const claim = await prisma.expenseClaim.findUnique({
       where: { id: claimId },
       include: { budget: true },
     });
 
     if (!claim) throw new NotFoundError('Expense claim not found');
+
+    // Rule: The Club President and other non-treasurer roles are strictly prohibited from approving financial claims
+    const reviewer = await prisma.user.findUnique({
+      where: { id: treasurerId },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const reviewerRoles = Array.from(
+      new Set([reviewer?.primaryRole, ...(reviewer?.roleAssignments.map((r) => r.role) || [])])
+    );
+    if (!reviewerRoles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from approving, modifying, or reviewing financial expense claims. Only the Treasurer holds financial authorization.'
+      );
+    }
 
     // Rule: User CANNOT approve their own expense claims!
     if (claim.userId === treasurerId) {
@@ -222,9 +238,23 @@ export class FinanceService {
   }
 
   // Treasurer: Mark Reimbursement Paid
-  async markReimbursed(claimId: string, reimbursementRef: string, treasurerId: string) {
+  async markReimbursed(claimId: string, reimbursementRefOrTreasurerId: string, treasurerId?: string) {
     const claim = await prisma.expenseClaim.findUnique({ where: { id: claimId } });
     if (!claim) throw new NotFoundError('Expense claim not found');
+
+    const effectiveTreasurerId = treasurerId || reimbursementRefOrTreasurerId;
+    const reimbursementRef = treasurerId ? reimbursementRefOrTreasurerId : `REIMB-${Date.now()}`;
+
+    const user = await prisma.user.findUnique({
+      where: { id: effectiveTreasurerId },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const roles = Array.from(new Set([user?.primaryRole, ...(user?.roleAssignments.map((r) => r.role) || [])]));
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from disbursing funds or marking reimbursements. Only the Treasurer holds financial authorization.'
+      );
+    }
 
     if (claim.status !== ClaimStatus.APPROVED) {
       throw new BadRequestError('Only approved expense claims can be reimbursed');
@@ -258,6 +288,17 @@ export class FinanceService {
     allocatedAmount: number;
     createdById: string;
   }) {
+    const creator = await prisma.user.findUnique({
+      where: { id: data.createdById },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from creating or modifying budget allocations. Only the Treasurer holds budget authorization.'
+      );
+    }
+
     return prisma.budget.create({
       data: {
         title: data.title,
@@ -302,14 +343,30 @@ export class FinanceService {
     });
   }
 
-  // Manual Income Entry (President or Treasurer)
+  // Manual Income Entry (Strictly Treasurer only)
   async recordManualIncome(data: {
     type?: any;
     amount: number;
     description: string;
     referenceId?: string;
-    createdById: string;
+    createdById?: string;
+    userId?: string;
   }) {
+    const createdById = data.createdById || data.userId;
+    if (!createdById) {
+      throw new BadRequestError('CreatedById or userId is required');
+    }
+    const creator = await prisma.user.findUnique({
+      where: { id: createdById },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from recording financial adjustments or manual income entries. Only the Treasurer holds financial ledger authorization.'
+      );
+    }
+
     let resolvedType: AdjustmentType = AdjustmentType.INTERNAL_SALES;
     const rawType = String(data.type || '').toUpperCase();
     if (rawType.includes('DONATION')) {
@@ -328,7 +385,7 @@ export class FinanceService {
         amount: Number(data.amount),
         description: data.description,
         referenceId: data.referenceId,
-        createdById: data.createdById,
+        createdById: createdById,
       },
     });
   }

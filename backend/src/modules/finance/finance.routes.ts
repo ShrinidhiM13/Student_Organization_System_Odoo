@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { FinanceController } from './finance.controller';
 import { requireAuth } from '../../shared/middlewares/auth';
-import { requirePresident, requireTreasurer, requireRole } from '../../shared/middlewares/rbac';
+import { requireTreasurerStrict, requireRole } from '../../shared/middlewares/rbac';
 import { Role } from '@prisma/client';
 
 const router = Router();
@@ -13,27 +13,32 @@ router.use(requireAuth);
 router.post('/parse-receipt', controller.parseOcr);
 router.post('/upload-receipt', controller.parseOcr);
 
-// Expense claims
+// Expense claims (submit claim available to authenticated claimants; list claims viewable by submitters / executives)
 router.post('/claims', controller.submitClaim);
 router.post('/expense-claims', controller.submitClaim);
 router.get('/claims', controller.listClaims);
 router.get('/expense-claims', controller.listClaims);
 
-// Review & Reimbursement (Treasurer or President)
-router.post('/claims/:id/review', requireRole(Role.TREASURER, Role.PRESIDENT), controller.reviewClaim);
-router.post('/expense-claims/:id/review', requireRole(Role.TREASURER, Role.PRESIDENT), controller.reviewClaim);
-router.post('/claims/:id/reimburse', requireTreasurer, controller.markReimbursed);
-router.post('/expense-claims/:id/reimburse', requireTreasurer, controller.markReimbursed);
+// Review & Reimbursement (Strictly Treasurer only - President prohibited from approving/reimbursing)
+router.post('/claims/:id/review', requireTreasurerStrict, controller.reviewClaim);
+router.post('/expense-claims/:id/review', requireTreasurerStrict, controller.reviewClaim);
+router.post('/claims/:id/reimburse', requireTreasurerStrict, controller.markReimbursed);
+router.post('/expense-claims/:id/reimburse', requireTreasurerStrict, controller.markReimbursed);
 
-// Financial Reports & Budgets (Treasurer & President)
+// Financial Reports & Budgets
+// Read-only overview and budgets viewable by Treasurer & President for governance
 router.get('/overview', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getOverview);
 router.get('/budgets', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listBudgets);
 router.get('/budget', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listBudgets);
-router.post('/budgets', requireTreasurer, controller.createBudget);
-router.post('/budget', requireTreasurer, controller.createBudget);
 
-// Sponsor tracking & Manual Income (President / Treasurer)
+// Budget creation & modification: Strictly Treasurer only
+router.post('/budgets', requireTreasurerStrict, controller.createBudget);
+router.post('/budget', requireTreasurerStrict, controller.createBudget);
+
+// Sponsor tracking & Manual Income:
+// Sponsors: Partnership coordination between Treasurer & President
 router.post('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createSponsor);
-router.post('/manual-income', requireRole(Role.TREASURER, Role.PRESIDENT), controller.recordManualIncome);
+// Manual Income & adjustments: Strictly Treasurer only
+router.post('/manual-income', requireTreasurerStrict, controller.recordManualIncome);
 
 export default router;

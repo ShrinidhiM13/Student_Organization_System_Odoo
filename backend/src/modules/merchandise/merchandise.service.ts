@@ -147,6 +147,7 @@ export class MerchandiseService {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
           include: { plan: true },
         },
+        studentApplication: true,
       },
     });
     if (!user) throw new NotFoundError('User not found');
@@ -186,6 +187,11 @@ export class MerchandiseService {
 
         // Check if members only
         if (variant.product.isMembersOnly && !hasActiveMembership && user.primaryRole !== Role.PRESIDENT) {
+          if (user.studentApplication?.status === 'PENDING') {
+            throw new ForbiddenError(
+              `"${variant.product.name}" is restricted to active members. Your membership application is currently Pending Approval.`
+            );
+          }
           throw new ForbiddenError(`"${variant.product.name}" is restricted to active Organization Members.`);
         }
 

@@ -38,12 +38,16 @@ import {
   Loader2,
   Image as ImageIcon
 } from 'lucide-react';
+import { ImageUpload } from '../../components/common/ImageUpload';
 
 export const ExecutiveDashboard: React.FC = () => {
   const { user, activeRole } = useAuthStore();
   const { addToast, activeTab, setActiveTab } = useUIStore();
 
   const isPresident = (user?.role || (user as any)?.primaryRole || activeRole) === 'PRESIDENT';
+  const isTreasurer =
+    (user?.role || (user as any)?.primaryRole || activeRole) === 'TREASURER' ||
+    (user?.roles || []).includes('TREASURER');
 
 
   // Stats
@@ -115,6 +119,7 @@ export const ExecutiveDashboard: React.FC = () => {
   const [eventAccessType, setEventAccessType] = useState<'OPEN_TO_ALL' | 'MEMBERS_ONLY'>('OPEN_TO_ALL');
   const [eventMaxVolunteers, setEventMaxVolunteers] = useState('10');
   const [eventHeadUserId, setEventHeadUserId] = useState('');
+  const [eventImageUrl, setEventImageUrl] = useState('');
 
   const [assignHeadOpen, setAssignHeadOpen] = useState(false);
   const [headEventId, setHeadEventId] = useState('');
@@ -142,6 +147,35 @@ export const ExecutiveDashboard: React.FC = () => {
   const [merchIsMembersOnly, setMerchIsMembersOnly] = useState(false);
   const [merchStock, setMerchStock] = useState('50');
 
+  // Rate Limiter Toggle State (President only)
+  const [rateLimitEnabled, setRateLimitEnabled] = useState(true);
+  const [rateLimitToggling, setRateLimitToggling] = useState(false);
+
+  const handleToggleRateLimit = async () => {
+    setRateLimitToggling(true);
+    try {
+      const nextState = !rateLimitEnabled;
+      const res = await api.post('/roles/rate-limit/toggle', { enabled: nextState });
+      const enabled = res.data?.data?.enabled ?? nextState;
+      setRateLimitEnabled(enabled);
+      addToast({
+        type: enabled ? 'success' : 'warning',
+        title: enabled ? 'Rate Limiting Activated' : 'Rate Limiting Deactivated',
+        message: enabled
+          ? 'System rate limiting is now active. All API and Auth request throttling is enforced.'
+          : 'System rate limiting has been turned OFF by the President. All API request throttling is bypassed.',
+      });
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Rate Limit Toggle Failed',
+        message: err.response?.data?.message || 'Could not toggle rate limiting.',
+      });
+    } finally {
+      setRateLimitToggling(false);
+    }
+  };
+
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -159,6 +193,7 @@ export const ExecutiveDashboard: React.FC = () => {
         calls.push(api.get('/verification/volunteer/list').catch(() => ({ data: { data: [] } })));
         calls.push(api.get('/content/announcements').catch(() => ({ data: { data: [] } })));
         calls.push(api.get('/merchandise/products').catch(() => ({ data: { data: [] } })));
+        calls.push(api.get('/roles/rate-limit').catch(() => ({ data: { data: { enabled: true } } })));
       }
 
       const results = await Promise.all(calls);
@@ -172,6 +207,11 @@ export const ExecutiveDashboard: React.FC = () => {
       const volRes = isPresident && results[7] ? results[7]?.data?.data || [] : [];
       const annRes = isPresident && results[8] ? results[8]?.data?.data || [] : [];
       const merchRes = isPresident && results[9] ? results[9]?.data?.data || [] : [];
+      const rlRes = isPresident && results[10] ? results[10]?.data?.data : null;
+
+      if (rlRes && typeof rlRes.enabled === 'boolean') {
+        setRateLimitEnabled(rlRes.enabled);
+      }
 
       setExpenseClaims(expRes.data?.data || []);
       setBudgetsList(budRes);
@@ -284,6 +324,7 @@ export const ExecutiveDashboard: React.FC = () => {
       await api.post('/events', {
         title: eventTitle,
         description: eventDescription,
+        imageUrl: eventImageUrl || undefined,
         location: eventLocation,
         startDate: new Date(eventStartDate),
         endDate: new Date(eventEndDate),
@@ -301,6 +342,7 @@ export const ExecutiveDashboard: React.FC = () => {
       setCreateEventOpen(false);
       setEventTitle('');
       setEventDescription('');
+      setEventImageUrl('');
       fetchData();
     } catch (err: any) {
       addToast({
@@ -692,13 +734,47 @@ export const ExecutiveDashboard: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={fetchData}
-          className="self-start sm:self-auto py-1.5 px-3.5 rounded-full border border-black/15 bg-white hover:bg-black/5 text-xs font-semibold text-black flex items-center gap-1.5 transition-all shadow-sm"
-        >
-          <RotateCw className="w-3.5 h-3.5" />
-          Refresh Registry
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
+          {isPresident && (
+            <button
+              type="button"
+              onClick={handleToggleRateLimit}
+              disabled={rateLimitToggling}
+              className={`py-1.5 px-3.5 rounded-full border text-xs font-bold transition-all flex items-center gap-2 shadow-xs cursor-pointer ${
+                rateLimitEnabled
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+              }`}
+              title={
+                rateLimitEnabled
+                  ? 'Click to turn off rate limiting across all API endpoints'
+                  : 'Click to turn on rate limiting across all API endpoints'
+              }
+            >
+              {rateLimitToggling ? (
+                <RotateCw className="w-3.5 h-3.5 animate-spin" />
+              ) : rateLimitEnabled ? (
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+              ) : (
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+              )}
+              <span>Rate Limiting: {rateLimitEnabled ? 'ON' : 'OFF'}</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  rateLimitEnabled ? 'bg-emerald-600' : 'bg-amber-500'
+                }`}
+              />
+            </button>
+          )}
+
+          <button
+            onClick={fetchData}
+            className="py-1.5 px-3.5 rounded-full border border-black/15 bg-white hover:bg-black/5 text-xs font-semibold text-black flex items-center gap-1.5 transition-all shadow-sm"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            Refresh Registry
+          </button>
+        </div>
       </div>
 
       {/* Deficit Alert Warning (as per roles_permissions.md line 51) */}
@@ -1391,6 +1467,10 @@ export const ExecutiveDashboard: React.FC = () => {
                                 <span className="text-[11px] text-amber-600 font-medium">
                                   Self-Approval Blocked
                                 </span>
+                              ) : !isTreasurer ? (
+                                <span className="text-[11px] text-[#777777] font-medium">
+                                  Treasurer Authorization Required
+                                </span>
                               ) : (
                                 <>
                                   <button
@@ -1425,6 +1505,81 @@ export const ExecutiveDashboard: React.FC = () => {
       {/* ================= TAB 3: EXECUTIVE ROLE MANAGEMENT & USERS ================= */}
       {activeTab === 'roles' && isPresident && (
         <div className="space-y-6">
+          {/* Presidential System Security: Rate Limiting Controller */}
+          <div className="p-6 rounded-2xl bg-white border border-black space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black/10 pb-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                    rateLimitEnabled
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                      : 'bg-amber-50 text-amber-900 border-amber-300'
+                  }`}
+                >
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-black">
+                      System Rate Limiting &amp; Traffic Throttling
+                    </h3>
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+                        rateLimitEnabled
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : 'bg-amber-50 text-amber-800 border-amber-300'
+                      }`}
+                    >
+                      {rateLimitEnabled ? 'Enabled (Active Protection)' : 'Disabled (Bypassed)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#555555] mt-0.5">
+                    Presidential override control. Turn off to bypass API limits during stress tests, hackathon rushes, or bulk on-boarding.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleToggleRateLimit}
+                disabled={rateLimitToggling}
+                className={`py-2 px-5 rounded-full text-xs font-bold border transition-all flex items-center gap-2 shrink-0 shadow-sm cursor-pointer ${
+                  rateLimitEnabled
+                    ? 'bg-white hover:bg-amber-50 text-amber-900 border-amber-300'
+                    : 'bg-black hover:bg-black/90 text-white border-black'
+                }`}
+              >
+                {rateLimitToggling && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>{rateLimitEnabled ? 'Turn OFF Rate Limiting' : 'Turn ON Rate Limiting'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-black/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#777777] block">
+                  General API Limiter
+                </span>
+                <span className="text-xs font-semibold text-black mt-0.5 block">
+                  300 requests per 15-minute sliding window
+                </span>
+                <span className="text-[11px] text-[#555555]">
+                  Status: {rateLimitEnabled ? 'Enforced' : 'Bypassed'}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-black/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#777777] block">
+                  Auth &amp; OTP Protection
+                </span>
+                <span className="text-xs font-semibold text-black mt-0.5 block">
+                  20 attempts per 10-minute sliding window
+                </span>
+                <span className="text-[11px] text-[#555555]">
+                  Status: {rateLimitEnabled ? 'Enforced' : 'Bypassed'}
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* User Roster & Role Actions */}
           <div className="p-6 rounded-xl bg-white border border-black space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1957,13 +2112,15 @@ export const ExecutiveDashboard: React.FC = () => {
                 Record internal selling, campus merchandise booths, offline member dues, and charitable donations.
               </p>
             </div>
-            <button
-              onClick={() => setManualIncomeOpen(true)}
-              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
-            >
-              <PlusCircle className="w-4 h-4" />
-              + Record Manual Income
-            </button>
+            {isTreasurer && (
+              <button
+                onClick={() => setManualIncomeOpen(true)}
+                className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+              >
+                <PlusCircle className="w-4 h-4" />
+                + Record Manual Income
+              </button>
+            )}
           </div>
 
           <div className="p-4 rounded-xl border border-black bg-slate-50 space-y-3">
@@ -2559,6 +2716,16 @@ export const ExecutiveDashboard: React.FC = () => {
               </div>
 
               <div>
+                <ImageUpload
+                  endpoint="/upload/event"
+                  value={eventImageUrl}
+                  onChange={setEventImageUrl}
+                  label="Event Banner / Cover Image"
+                  helperText="Upload official event poster or banner (Max 10MB)"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-black mb-1">Assign Event Head (Optional)</label>
                 <select
                   value={eventHeadUserId}
@@ -2846,53 +3013,13 @@ export const ExecutiveDashboard: React.FC = () => {
 
               {/* Upload Image Section */}
               <div>
-                <label className="block font-semibold text-black mb-1">Upload Product Image</label>
-                {merchImagePreview ? (
-                  <div className="relative mb-2 w-full h-36 rounded-lg overflow-hidden border border-black bg-slate-50 group">
-                    <img
-                      src={merchImagePreview}
-                      alt="Merchandise Preview"
-                      className="w-full h-full object-contain"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMerchImageUrl('');
-                        setMerchImagePreview('');
-                      }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-black text-white transition-colors"
-                      title="Remove image"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : null}
-
-                <div className="flex items-center gap-2">
-                  <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-black/40 hover:border-black bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs text-black font-semibold transition-all">
-                    {merchImageUploading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-black" />
-                        <span>Uploading Image...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-4 h-4 text-black" />
-                        <span>{merchImagePreview ? 'Replace Image' : 'Select Image File to Upload'}</span>
-                      </>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      disabled={merchImageUploading}
-                      onChange={handleImageUpload}
-                    />
-                  </label>
-                </div>
-                <p className="text-[10px] text-[#555555] mt-1">
-                  Supported formats: PNG, JPG, WebP. High-res product photos recommended.
-                </p>
+                <ImageUpload
+                  endpoint="/upload"
+                  value={merchImageUrl}
+                  onChange={setMerchImageUrl}
+                  label="Product Photo / Merch Mockup (Optional)"
+                  helperText="Upload official apparel or merchandise photo (Max 10MB)"
+                />
               </div>
 
               {/* Members Only toggle button (as per roles_permissions.md line 21) */}

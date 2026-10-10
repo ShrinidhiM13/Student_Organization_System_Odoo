@@ -14,6 +14,10 @@ export interface AuthUser {
   isEmailVerified: boolean;
   status: string;
   hasActiveMembership: boolean;
+  avatarUrl?: string | null;
+  membershipStatus?: string;
+  studentApplication?: any;
+  volunteerApplication?: any;
 }
 
 declare global {
@@ -56,6 +60,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
           },
           take: 1,
         },
+        studentApplication: true,
+        volunteerApplication: true,
       },
     });
 
@@ -68,15 +74,28 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       activeRoles.add(ra.role);
     });
 
+    let membershipStatus: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE' = 'NONE';
+    if (user.subscriptions.length > 0) {
+      membershipStatus = 'ACTIVE';
+    } else if (user.studentApplication) {
+      membershipStatus = user.studentApplication.status as 'PENDING' | 'APPROVED' | 'REJECTED';
+    } else if (user.primaryRole === Role.MEMBER) {
+      membershipStatus = 'PENDING';
+    }
+
     req.user = {
       id: user.id,
       email: user.email,
       name: user.name,
       primaryRole: user.primaryRole,
       roles: Array.from(activeRoles),
+      avatarUrl: user.avatarUrl,
       isEmailVerified: user.isEmailVerified,
       status: user.status,
       hasActiveMembership: user.subscriptions.length > 0,
+      membershipStatus,
+      studentApplication: user.studentApplication,
+      volunteerApplication: user.volunteerApplication,
     };
 
     return next();

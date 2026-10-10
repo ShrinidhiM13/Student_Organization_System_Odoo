@@ -103,4 +103,18 @@ export class VerificationController {
       return next(err);
     }
   }
+
+  async getMyStatus(req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = await service.getMyStatus(req.user!.id);
+      return sendSuccess({
+        res,
+        data: status,
+        message: 'Verification status retrieved',
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
+

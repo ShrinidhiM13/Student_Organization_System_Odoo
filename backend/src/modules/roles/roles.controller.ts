@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { RolesService } from './roles.service';
 import { sendSuccess } from '../../shared/utils/response';
 import { Role } from '@prisma/client';
+import { isRateLimitingEnabled, setRateLimitingEnabled } from '../../shared/middlewares/rateLimiter';
+import { logAudit } from '../../shared/middlewares/audit';
 
 const rolesService = new RolesService();
 
@@ -66,6 +68,45 @@ export class RolesController {
         res,
         data: result,
         message: result.message,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getRateLimitStatus(req: Request, res: Response, next: NextFunction) {
+    try {
+      const enabled = await isRateLimitingEnabled();
+      return sendSuccess({
+        res,
+        data: { enabled },
+        message: `Rate limiting is currently ${enabled ? 'active' : 'disabled'}`,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async toggleRateLimit(req: Request, res: Response, next: NextFunction) {
+    try {
+      const current = await isRateLimitingEnabled();
+      const target = typeof req.body.enabled === 'boolean' ? req.body.enabled : !current;
+      await setRateLimitingEnabled(target);
+
+      await logAudit({
+        actorId: req.user!.id,
+        action: 'SYSTEM_RATE_LIMIT_TOGGLED',
+        entityType: 'SYSTEM_CONFIG',
+        entityId: 'rate_limiting',
+        newState: { enabled: target },
+      });
+
+      return sendSuccess({
+        res,
+        data: { enabled: target },
+        message: target
+          ? 'Rate limiting has been turned ON by the President.'
+          : 'Rate limiting has been turned OFF by the President.',
       });
     } catch (err) {
       return next(err);

@@ -24,36 +24,42 @@ async function seed() {
       email: 'shrinidhimfreefire@gmail.com',
       role: Role.PRESIDENT,
       phone: '+91 9876543210',
+      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
     },
     {
       name: 'Anish Barke (Treasurer)',
       email: 'anishbarke9741@gmail.com',
       role: Role.TREASURER,
       phone: '+91 9876543211',
+      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
     },
     {
       name: 'Shrinidhi Head (Event Head)',
       email: 'shrinidhim9168@gmail.com',
       role: Role.EVENT_HEAD,
       phone: '+91 9876543212',
+      avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=400',
     },
     {
       name: 'Anish Member (Active Member)',
       email: 'anishsdmcbm@gmail.com',
       role: Role.MEMBER,
       phone: '+91 9876543213',
+      avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=400',
     },
     {
       name: 'Arkatva Volunteer (Volunteer)',
       email: 'arkatva.in@gmail.com',
       role: Role.VOLUNTEER,
       phone: '+91 9876543214',
+      avatarUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&q=80&w=400',
     },
     {
       name: 'Campus Visitor (Guest)',
       email: 'visitor@skyline.edu',
       role: Role.BUYER_VISITOR,
       phone: '+91 9876543215',
+      avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=400',
     },
   ];
 
@@ -70,6 +76,7 @@ async function seed() {
         status: UserStatus.ACTIVE,
         isEmailVerified: true,
         phone: acc.phone,
+        avatarUrl: acc.avatarUrl,
         roleAssignments: {
           create: {
             role: acc.role,
@@ -84,6 +91,8 @@ async function seed() {
         passwordHash,
         primaryRole: acc.role,
         isEmailVerified: true,
+        avatarUrl: acc.avatarUrl,
+        phone: acc.phone,
       },
     });
 
@@ -222,6 +231,7 @@ async function seed() {
     update: {
       title: 'Skyline Annual Spring Gala & Awards Night',
       ticketPrice: 250.0,
+      imageUrl: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=1200',
     },
   });
 
@@ -244,11 +254,12 @@ async function seed() {
       availableSeats: 40,
       maxVolunteers: 5,
       status: EventStatus.PUBLISHED,
-      imageUrl: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2',
+      imageUrl: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80&w=1200',
       createdById: createdUsers[Role.PRESIDENT]?.id || memberUser.id,
     },
     update: {
       accessType: EventAccessType.MEMBERS_ONLY,
+      imageUrl: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80&w=1200',
     },
   });
 
@@ -290,7 +301,7 @@ async function seed() {
         'Premium 380 GSM combed cotton fleece hoodie with embroidered Skyline crest and double-layered warm hood.',
       basePrice: 899.0,
       isMembersOnly: false,
-      imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2',
+      imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
       variants: {
         create: [
           { size: 'S', color: 'Midnight Navy', stockQuantity: 25, sku: 'HOOD-NVY-S' },
@@ -302,6 +313,7 @@ async function seed() {
     },
     update: {
       basePrice: 899.0,
+      imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
     },
   });
 
@@ -313,7 +325,7 @@ async function seed() {
       description: '100% organic breathable cotton t-shirt with screen-printed chest logo.',
       basePrice: 449.0,
       isMembersOnly: false,
-      imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518',
+      imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
       variants: {
         create: [
           { size: 'M', color: 'Jet Black', stockQuantity: 40, sku: 'TSH-BLK-M' },
@@ -323,6 +335,7 @@ async function seed() {
     },
     update: {
       basePrice: 449.0,
+      imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
     },
   });
 
@@ -334,7 +347,7 @@ async function seed() {
       description: 'Handcrafted vegan leather journal with embossed monogram, gold gilt pages, and metal ballpoint pen.',
       basePrice: 299.0,
       isMembersOnly: true, // Members-only item!
-      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363',
+      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
       variants: {
         create: [{ size: 'Free Size', color: 'Cognac Brown', stockQuantity: 50, sku: 'EXEC-KIT-BRN' }],
       },
@@ -342,6 +355,7 @@ async function seed() {
     update: {
       isMembersOnly: true,
       basePrice: 299.0,
+      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
     },
   });
 

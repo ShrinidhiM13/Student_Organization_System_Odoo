@@ -15,4 +15,10 @@ router.post('/assign', requirePresident, controller.changeRole);
 router.get('/history', requirePresident, controller.getRoleHistory);
 router.post('/reset-password', requirePresident, controller.resetPassword);
 
+// President Rate Limiting Management
+router.get('/rate-limit', requirePresident, controller.getRateLimitStatus);
+router.post('/rate-limit/toggle', requirePresident, controller.toggleRateLimit);
+router.get('/system/rate-limit', requirePresident, controller.getRateLimitStatus);
+router.post('/system/rate-limit/toggle', requirePresident, controller.toggleRateLimit);
+
 export default router;

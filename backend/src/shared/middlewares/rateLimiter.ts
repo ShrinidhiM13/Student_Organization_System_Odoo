@@ -1,6 +1,38 @@
 import { Request, Response, NextFunction } from 'express';
 import { redis } from '../../config/redis';
 
+// In-memory fallback if Redis is unavailable
+let rateLimitingEnabled = true;
+
+/**
+ * Check if global rate limiting is active.
+ * Checks Redis first, falling back to process memory.
+ */
+export const isRateLimitingEnabled = async (): Promise<boolean> => {
+  try {
+    const val = await redis.get('config:rate_limiting_enabled');
+    if (val !== null) {
+      return val === 'true' || val === '1';
+    }
+  } catch (err) {
+    // Redis unavailable; use local flag
+  }
+  return rateLimitingEnabled;
+};
+
+/**
+ * Toggle or set rate limiting active state.
+ */
+export const setRateLimitingEnabled = async (enabled: boolean): Promise<boolean> => {
+  rateLimitingEnabled = enabled;
+  try {
+    await redis.set('config:rate_limiting_enabled', enabled ? 'true' : 'false');
+  } catch (err) {
+    // Fall back to memory flag
+  }
+  return rateLimitingEnabled;
+};
+
 /**
  * IP-based Redis Rate Limiter utilizing permitted basic commands (INCR & PEXPIRE)
  * to comply with restricted Redis ACLs (avoiding SCRIPT LOAD / EVAL).
@@ -13,6 +45,14 @@ export const createRedisRateLimiter = (
 ) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
+      // Dynamic President bypass check
+      const enabled = await isRateLimitingEnabled();
+      if (!enabled) {
+        res.setHeader('RateLimit-Status', 'DISABLED');
+        return next();
+      }
+
+      res.setHeader('RateLimit-Status', 'ENABLED');
       const forwarded = req.headers['x-forwarded-for'];
       const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : req.socket.remoteAddress) || '127.0.0.1';
       // Sanitize IP for Redis key

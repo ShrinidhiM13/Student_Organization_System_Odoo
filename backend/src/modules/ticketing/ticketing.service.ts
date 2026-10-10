@@ -44,6 +44,7 @@ export class TicketingService {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
           include: { plan: true },
         },
+        studentApplication: true,
       },
     });
     if (!user) throw new NotFoundError('User not found');
@@ -56,6 +57,16 @@ export class TicketingService {
     // Rule: Members-only event check
     const hasActiveMembership = user.subscriptions.length > 0;
     if (event.accessType === EventAccessType.MEMBERS_ONLY && !hasActiveMembership && user.primaryRole !== Role.PRESIDENT) {
+      if (user.studentApplication?.status === 'PENDING') {
+        throw new ForbiddenError(
+          'Your student membership application is currently Pending Approval. Access to Members-Only events requires an approved membership.'
+        );
+      }
+      if (user.studentApplication?.status === 'REJECTED') {
+        throw new ForbiddenError(
+          'Your student membership application was Rejected. You can only access public open-to-all events.'
+        );
+      }
       throw new ForbiddenError('This is a Members-Only event. Active paid membership is required to register.');
     }
 

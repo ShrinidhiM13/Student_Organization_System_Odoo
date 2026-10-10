@@ -3,8 +3,10 @@ import { RolesService } from '../modules/roles/roles.service';
 import { TicketingService } from '../modules/ticketing/ticketing.service';
 import { FinanceService } from '../modules/finance/finance.service';
 import { MerchandiseService } from '../modules/merchandise/merchandise.service';
+import { VerificationService } from '../modules/verification/verification.service';
+import { isRateLimitingEnabled, setRateLimitingEnabled } from '../shared/middlewares/rateLimiter';
 import { prisma } from '../config/prisma';
-import { Role, DeliveryType } from '@prisma/client';
+import { Role, DeliveryType, ApplicationStatus, EventAccessType } from '@prisma/client';
 
 async function runTests() {
   console.log('====================================================');
@@ -29,6 +31,7 @@ async function runTests() {
   const ticketingService = new TicketingService();
   const financeService = new FinanceService();
   const merchandiseService = new MerchandiseService();
+  const verificationService = new VerificationService();
 
   try {
     // -------------------------------------------------------------------------
@@ -318,6 +321,199 @@ async function runTests() {
     await prisma.ticketBooking.deleteMany({ where: { eventId: microEvent.id } });
     await prisma.waitlistEntry.deleteMany({ where: { eventId: microEvent.id } });
     await prisma.event.delete({ where: { id: microEvent.id } });
+
+    // -------------------------------------------------------------------------
+    // TEST 9: Membership Approval Workflow & Access Restriction
+    // -------------------------------------------------------------------------
+    console.log('\n--- 9. Testing Membership Approval Workflow & Access Control ---');
+    const memberSignupEmail = `pending.member.${Date.now()}@skyline.org`;
+    const newMemberSignup = await authService.signup({
+      name: 'Unverified Student',
+      email: memberSignupEmail,
+      password: 'Password@123',
+      userType: 'MEMBER',
+      studentIdNumber: 'SRN-TEST-9988',
+      institution: 'Skyline Institute of Technology',
+      academicProgram: 'Computer Science',
+      graduationYear: 2027,
+      idDocumentUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136',
+    });
+
+    const newMemberUser = await prisma.user.findUnique({
+      where: { email: memberSignupEmail },
+      include: { studentApplication: true },
+    });
+    assert(
+      !!newMemberUser && newMemberUser.studentApplication?.status === ApplicationStatus.PENDING,
+      'New member signup strictly creates StudentVerificationApplication in PENDING status'
+    );
+
+    // Create a Members-Only test event
+    const exclusiveEvent = await prisma.event.create({
+      data: {
+        title: 'Members Exclusive Annual Hackathon',
+        description: 'Exclusive event for approved collegiate members.',
+        location: 'Lab 4',
+        startDate: new Date(Date.now() + 86400000),
+        endDate: new Date(Date.now() + 90000000),
+        accessType: EventAccessType.MEMBERS_ONLY,
+        ticketPrice: 100,
+        totalCapacity: 50,
+        availableSeats: 50,
+        status: 'PUBLISHED',
+        createdById: presidentUser!.id,
+      },
+    });
+
+    // Attempt booking while membership is PENDING -> must be blocked
+    let memberAccessBlocked = false;
+    try {
+      await ticketingService.bookTicket({
+        userId: newMemberUser!.id,
+        eventId: exclusiveEvent.id,
+        quantity: 1,
+        attendeeName: 'Unverified Student',
+        attendeeEmail: memberSignupEmail,
+      });
+    } catch (err: any) {
+      if (err.message.includes('Pending Approval') || err.message.includes('approved membership')) {
+        memberAccessBlocked = true;
+      }
+    }
+    assert(
+      memberAccessBlocked,
+      'Pending member is strictly restricted from purchasing MEMBERS_ONLY events'
+    );
+
+    // President approves the student verification application
+    const approvedApp = await verificationService.reviewStudentApplication({
+      applicationId: newMemberUser!.studentApplication!.id,
+      decision: 'APPROVED',
+      adminId: presidentUser!.id,
+    });
+    assert(
+      approvedApp.status === ApplicationStatus.APPROVED,
+      'President successfully approves student verification application'
+    );
+
+    const activeRoleAssignment = await prisma.roleAssignment.findFirst({
+      where: { userId: newMemberUser!.id, role: Role.MEMBER, isActive: true },
+    });
+    assert(
+      !!activeRoleAssignment,
+      'Active MEMBER role assignment confirmed in database upon verification approval'
+    );
+
+    // Test rejection workflow
+    const rejectEmail = `reject.member.${Date.now()}@skyline.org`;
+    await authService.signup({
+      name: 'Fake ID Applicant',
+      email: rejectEmail,
+      password: 'Password@123',
+      userType: 'MEMBER',
+      studentIdNumber: 'FAKE-123',
+      idDocumentUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136',
+    });
+    const rejectUser = await prisma.user.findUnique({
+      where: { email: rejectEmail },
+      include: { studentApplication: true },
+    });
+    const rejectedApp = await verificationService.reviewStudentApplication({
+      applicationId: rejectUser!.studentApplication!.id,
+      decision: 'REJECTED',
+      rejectionReason: 'Illegible photo ID card',
+      adminId: presidentUser!.id,
+    });
+    assert(
+      rejectedApp.status === ApplicationStatus.REJECTED &&
+      rejectedApp.rejectionReason === 'Illegible photo ID card',
+      'President rejection persists REJECTED status with rejection reason in database'
+    );
+
+    // Cleanup exclusive event
+    await prisma.event.delete({ where: { id: exclusiveEvent.id } });
+
+    // -------------------------------------------------------------------------
+    // TEST 10: Strict President Financial Restrictions
+    // -------------------------------------------------------------------------
+    console.log('\n--- 10. Testing President Strict Financial Prohibition ---');
+    const dummyClaim = await prisma.expenseClaim.create({
+      data: {
+        userId: originalUserId,
+        claimNumber: `CLM-TEST-${Date.now()}`,
+        description: 'Printing costs',
+        category: 'MARKETING',
+        amount: 800,
+        status: 'PENDING',
+      },
+    });
+
+    let presidentReviewBlocked = false;
+    try {
+      await financeService.reviewExpenseClaim({
+        claimId: dummyClaim.id,
+        decision: 'APPROVED',
+        reviewerId: presidentUser!.id,
+      });
+    } catch (err: any) {
+      if (err.message.includes('Club President is strictly prohibited')) {
+        presidentReviewBlocked = true;
+      }
+    }
+    assert(
+      presidentReviewBlocked,
+      'President is strictly blocked from reviewing or approving expense claims (403 Forbidden)'
+    );
+
+    let presidentReimburseBlocked = false;
+    try {
+      await financeService.markReimbursed(dummyClaim.id, presidentUser!.id);
+    } catch (err: any) {
+      if (err.message.includes('Club President is strictly prohibited')) {
+        presidentReimburseBlocked = true;
+      }
+    }
+    assert(
+      presidentReimburseBlocked,
+      'President is strictly blocked from marking reimbursement disbursements (403 Forbidden)'
+    );
+
+    let presidentIncomeBlocked = false;
+    try {
+      await financeService.recordManualIncome({
+        amount: 5000,
+        description: 'Fest Ticket Cash Collection',
+        userId: presidentUser!.id,
+      });
+    } catch (err: any) {
+      if (err.message.includes('Club President is strictly prohibited')) {
+        presidentIncomeBlocked = true;
+      }
+    }
+    assert(
+      presidentIncomeBlocked,
+      'President is strictly blocked from creating manual income ledger entries (403 Forbidden)'
+    );
+
+    // Cleanup dummy claim
+    await prisma.expenseClaim.delete({ where: { id: dummyClaim.id } });
+
+    // -------------------------------------------------------------------------
+    // TEST 11: President Rate Limiting Toggle
+    // -------------------------------------------------------------------------
+    console.log('\n--- 11. Testing President Rate Limiting Toggle ---');
+    const initialRlState = await isRateLimitingEnabled();
+    assert(typeof initialRlState === 'boolean', 'Rate limiting status query returns valid boolean state');
+
+    // Turn off rate limiting
+    await setRateLimitingEnabled(false);
+    const toggledOff = await isRateLimitingEnabled();
+    assert(toggledOff === false, 'President successfully toggles rate limiting OFF (traffic bypass)');
+
+    // Turn on rate limiting
+    await setRateLimitingEnabled(true);
+    const toggledOn = await isRateLimitingEnabled();
+    assert(toggledOn === true, 'President successfully toggles rate limiting ON (traffic protection)');
 
     console.log('\n====================================================');
     console.log(`TEST RESULTS SUMMARY: ${passed} PASSED, ${failed} FAILED`);

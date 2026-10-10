@@ -9,7 +9,7 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../../shared/errors/AppError';
-import { Role, UserStatus, OtpType } from '@prisma/client';
+import { Role, UserStatus, OtpType, ApplicationStatus } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
 
 function generateSixDigitOtp(): string {
@@ -20,6 +20,54 @@ function generateToken(userId: string): string {
   return jwt.sign({ userId }, env.JWT_SECRET, { expiresIn: '7d' });
 }
 
+export function formatAuthUserResponse(user: any) {
+  const roles = Array.from(
+    new Set([user.primaryRole, ...((user.roleAssignments || []).map((r: any) => r.role))])
+  );
+
+  let membershipStatus: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE' = 'NONE';
+  if (user.subscriptions && user.subscriptions.length > 0) {
+    membershipStatus = 'ACTIVE';
+  } else if (user.studentApplication) {
+    membershipStatus = user.studentApplication.status as 'PENDING' | 'APPROVED' | 'REJECTED';
+  } else if (user.primaryRole === Role.MEMBER) {
+    membershipStatus = 'PENDING';
+  }
+
+  let volunteerStatus: 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE' = 'NONE';
+  if (user.volunteerApplication) {
+    volunteerStatus = user.volunteerApplication.status as 'PENDING' | 'APPROVED' | 'REJECTED';
+  } else if (roles.includes(Role.VOLUNTEER)) {
+    volunteerStatus = 'APPROVED';
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.primaryRole,
+    primaryRole: user.primaryRole,
+    roles,
+    avatarUrl: user.avatarUrl || null,
+    phone: user.phone || null,
+    isEmailVerified: user.isEmailVerified,
+    status: user.status,
+    hasActiveMembership: user.subscriptions ? user.subscriptions.length > 0 : false,
+    activeSubscription: (user.subscriptions && user.subscriptions[0]) || null,
+    membershipStatus,
+    volunteerStatus,
+    studentApplication: user.studentApplication || null,
+    volunteerApplication: user.volunteerApplication || null,
+    isStudentVerified:
+      user.studentApplication?.status === 'APPROVED' ||
+      (user.subscriptions && user.subscriptions.length > 0),
+    studentIdNumber: user.studentApplication?.studentIdNumber || null,
+    collegeName: user.studentApplication?.institution || null,
+    department: user.studentApplication?.academicProgram || null,
+    graduationYear: user.studentApplication?.graduationYear || null,
+  };
+}
+
 export class AuthService {
   async signup(data: {
     name: string;
@@ -28,6 +76,17 @@ export class AuthService {
     confirmPassword?: string;
     userType?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER' | 'VISITOR';
     role?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER' | 'VISITOR';
+    avatarUrl?: string;
+    phone?: string;
+    studentIdNumber?: string;
+    institution?: string;
+    academicProgram?: string;
+    graduationYear?: number | string;
+    idDocumentUrl?: string;
+    skills?: string;
+    interests?: string;
+    availability?: string;
+    supportingDocUrl?: string;
   }) {
     let effectiveRole: Role = Role.MEMBER;
     const rawRole = data.userType || data.role;
@@ -43,27 +102,32 @@ export class AuthService {
       where: { email: data.email.toLowerCase() },
     });
 
+    let user: any;
     if (existingUser) {
       if (existingUser.isEmailVerified) {
         throw new ConflictError('An account with this email already exists.');
       }
       // If user exists but not verified, update password and resend OTP
       const passwordHash = await bcrypt.hash(data.password, 10);
-      await prisma.user.update({
+      user = await prisma.user.update({
         where: { id: existingUser.id },
         data: {
           name: data.name,
           passwordHash,
           primaryRole: effectiveRole,
+          avatarUrl: data.avatarUrl || existingUser.avatarUrl,
+          phone: data.phone || existingUser.phone,
         },
       });
     } else {
       const passwordHash = await bcrypt.hash(data.password, 10);
-      await prisma.user.create({
+      user = await prisma.user.create({
         data: {
           name: data.name,
           email: data.email.toLowerCase(),
           passwordHash,
+          avatarUrl: data.avatarUrl || null,
+          phone: data.phone || null,
           primaryRole: effectiveRole,
           status: UserStatus.PENDING_VERIFICATION,
           isEmailVerified: false,
@@ -74,6 +138,53 @@ export class AuthService {
               reason: 'Initial registration choice',
             },
           },
+        },
+      });
+    }
+
+    // Persist Student Verification Application if Member (Membership stays PENDING until approved)
+    if (effectiveRole === Role.MEMBER) {
+      await prisma.studentVerificationApplication.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          studentIdNumber: data.studentIdNumber || `SRN-${Date.now().toString().slice(-6)}`,
+          institution: data.institution || 'Skyline Collegiate Campus',
+          academicProgram: data.academicProgram || 'General Degree Program',
+          graduationYear: data.graduationYear ? Number(data.graduationYear) : new Date().getFullYear() + 2,
+          idDocumentUrl:
+            data.idDocumentUrl ||
+            data.avatarUrl ||
+            'https://images.unsplash.com/photo-1544717305-2782549b5136',
+          status: ApplicationStatus.PENDING,
+        },
+        update: {
+          studentIdNumber: data.studentIdNumber || undefined,
+          institution: data.institution || undefined,
+          academicProgram: data.academicProgram || undefined,
+          graduationYear: data.graduationYear ? Number(data.graduationYear) : undefined,
+          idDocumentUrl: data.idDocumentUrl || undefined,
+          status: ApplicationStatus.PENDING,
+        },
+      });
+    } else if (effectiveRole === Role.VOLUNTEER) {
+      await prisma.volunteerApplication.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          studentIdNumber: data.studentIdNumber || null,
+          institution: data.institution || null,
+          skills: data.skills || 'Event logistics, operational assistance',
+          interests: data.interests || 'Events and student coordination',
+          availability: data.availability || 'Weekends & campus event days',
+          supportingDocUrl: data.supportingDocUrl || data.idDocumentUrl || null,
+          status: ApplicationStatus.PENDING,
+        },
+        update: {
+          skills: data.skills || undefined,
+          interests: data.interests || undefined,
+          availability: data.availability || undefined,
+          status: ApplicationStatus.PENDING,
         },
       });
     }
@@ -183,6 +294,8 @@ export class AuthService {
         subscriptions: {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
         },
+        studentApplication: true,
+        volunteerApplication: true,
       },
     });
 
@@ -195,21 +308,10 @@ export class AuthService {
     });
 
     const token = generateToken(user.id);
-    const roles = Array.from(new Set([user.primaryRole, ...user.roleAssignments.map((r) => r.role)]));
 
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.primaryRole,
-        primaryRole: user.primaryRole,
-        roles,
-        isEmailVerified: user.isEmailVerified,
-        status: user.status,
-        hasActiveMembership: user.subscriptions.length > 0,
-      },
+      user: formatAuthUserResponse(user),
     };
   }
 
@@ -270,6 +372,8 @@ export class AuthService {
         subscriptions: {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
         },
+        studentApplication: true,
+        volunteerApplication: true,
       },
     });
 
@@ -287,21 +391,10 @@ export class AuthService {
     }
 
     const token = generateToken(user.id);
-    const roles = Array.from(new Set([user.primaryRole, ...user.roleAssignments.map((r) => r.role)]));
 
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.primaryRole,
-        primaryRole: user.primaryRole,
-        roles,
-        isEmailVerified: user.isEmailVerified,
-        status: user.status,
-        hasActiveMembership: user.subscriptions.length > 0,
-      },
+      user: formatAuthUserResponse(user),
     };
   }
 
@@ -419,8 +512,18 @@ export class AuthService {
     email?: string;
     name?: string;
     avatarUrl?: string;
+    phone?: string;
     userType?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER';
     redirectUri?: string;
+    studentIdNumber?: string;
+    institution?: string;
+    academicProgram?: string;
+    graduationYear?: number | string;
+    idDocumentUrl?: string;
+    skills?: string;
+    interests?: string;
+    availability?: string;
+    supportingDocUrl?: string;
   }): Promise<any> {
     let resolvedGoogleId = data.googleId;
     let resolvedEmail = data.email;
@@ -452,6 +555,8 @@ export class AuthService {
         subscriptions: {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
         },
+        studentApplication: true,
+        volunteerApplication: true,
       },
     });
 
@@ -462,6 +567,8 @@ export class AuthService {
         subscriptions: {
           where: { status: 'ACTIVE', endDate: { gte: new Date() } },
         },
+        studentApplication: true,
+        volunteerApplication: true,
       },
     });
 
@@ -481,7 +588,8 @@ export class AuthService {
           name: finalName,
           email,
           googleId: resolvedGoogleId,
-          avatarUrl: resolvedAvatar,
+          avatarUrl: resolvedAvatar || data.avatarUrl || null,
+          phone: data.phone || null,
           primaryRole: defaultRole,
           status: UserStatus.ACTIVE,
           isEmailVerified: true, // Google accounts do not require email OTP
@@ -496,8 +604,41 @@ export class AuthService {
         include: {
           roleAssignments: { where: { isActive: true } },
           subscriptions: true,
+          studentApplication: true,
+          volunteerApplication: true,
         },
       });
+
+      // For new Member registrations via Google OAuth: create pending student verification application
+      if (defaultRole === Role.MEMBER) {
+        const studentApp = await prisma.studentVerificationApplication.create({
+          data: {
+            userId: user.id,
+            studentIdNumber: data.studentIdNumber || `SRN-${Date.now().toString().slice(-6)}`,
+            institution: data.institution || 'Skyline Collegiate Campus',
+            academicProgram: data.academicProgram || 'General Degree Program',
+            graduationYear: data.graduationYear ? Number(data.graduationYear) : new Date().getFullYear() + 2,
+            idDocumentUrl:
+              data.idDocumentUrl ||
+              resolvedAvatar ||
+              'https://images.unsplash.com/photo-1544717305-2782549b5136',
+            status: ApplicationStatus.PENDING,
+          },
+        });
+        (user as any).studentApplication = studentApp;
+      } else if (defaultRole === Role.VOLUNTEER) {
+        const volApp = await prisma.volunteerApplication.create({
+          data: {
+            userId: user.id,
+            skills: data.skills || 'Event logistics, operational assistance',
+            interests: data.interests || 'Events and student coordination',
+            availability: data.availability || 'Weekends & campus event days',
+            supportingDocUrl: data.supportingDocUrl || data.idDocumentUrl || null,
+            status: ApplicationStatus.PENDING,
+          },
+        });
+        (user as any).volunteerApplication = volApp;
+      }
 
       await logAudit({
         actorId: user.id,
@@ -529,6 +670,8 @@ export class AuthService {
             subscriptions: {
               where: { status: 'ACTIVE', endDate: { gte: new Date() } },
             },
+            studentApplication: true,
+            volunteerApplication: true,
           },
         });
 
@@ -543,22 +686,10 @@ export class AuthService {
     }
 
     const token = generateToken(user.id);
-    const roles = Array.from(new Set([user.primaryRole, ...user.roleAssignments.map((r) => r.role)]));
 
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.primaryRole,
-        primaryRole: user.primaryRole,
-        roles,
-        avatarUrl: user.avatarUrl,
-        isEmailVerified: user.isEmailVerified,
-        status: user.status,
-        hasActiveMembership: user.subscriptions.length > 0,
-      },
+      user: formatAuthUserResponse(user),
     };
   }
 
@@ -580,25 +711,7 @@ export class AuthService {
       throw new NotFoundError('User not found');
     }
 
-    const roles = Array.from(new Set([user.primaryRole, ...user.roleAssignments.map((r) => r.role)]));
-
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.primaryRole,
-      primaryRole: user.primaryRole,
-      roles,
-      avatarUrl: user.avatarUrl,
-      phone: user.phone,
-      isEmailVerified: user.isEmailVerified,
-      status: user.status,
-      hasActiveMembership: user.subscriptions.length > 0,
-      activeSubscription: user.subscriptions[0] || null,
-      studentApplication: user.studentApplication || null,
-      volunteerApplication: user.volunteerApplication || null,
-      createdAt: user.createdAt,
-    };
+    return formatAuthUserResponse(user);
   }
 
   async forgotPassword(email: string) {

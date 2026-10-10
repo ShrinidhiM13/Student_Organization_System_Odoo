@@ -24,23 +24,27 @@ export class VerificationService {
       throw new BadRequestError('Student verification is already approved.');
     }
 
+    const inst = (data as any).institution || (data as any).collegeName || 'Skyline Collegiate Campus';
+    const prog = (data as any).academicProgram || (data as any).department || 'General Degree Program';
+    const doc = (data as any).idDocumentUrl || (data as any).idCardDocumentUrl || '';
+
     const application = await prisma.studentVerificationApplication.upsert({
       where: { userId },
       create: {
         userId,
         studentIdNumber: data.studentIdNumber,
-        institution: data.institution,
-        academicProgram: data.academicProgram,
-        graduationYear: data.graduationYear,
-        idDocumentUrl: data.idDocumentUrl,
+        institution: inst,
+        academicProgram: prog,
+        graduationYear: Number(data.graduationYear),
+        idDocumentUrl: doc,
         status: ApplicationStatus.PENDING,
       },
       update: {
         studentIdNumber: data.studentIdNumber,
-        institution: data.institution,
-        academicProgram: data.academicProgram,
-        graduationYear: data.graduationYear,
-        idDocumentUrl: data.idDocumentUrl,
+        institution: inst,
+        academicProgram: prog,
+        graduationYear: Number(data.graduationYear),
+        idDocumentUrl: doc,
         status: ApplicationStatus.PENDING,
         rejectionReason: null,
       },
@@ -153,15 +157,39 @@ export class VerificationService {
       throw new NotFoundError('Application not found');
     }
 
-    const updated = await prisma.studentVerificationApplication.update({
-      where: { id: applicationId },
-      data: {
-        status: decision as ApplicationStatus,
-        reviewedById: adminId,
-        reviewedAt: new Date(),
-        rejectionReason: decision === 'REJECTED' ? rejectionReason : null,
-      },
-      include: { user: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedApp = await tx.studentVerificationApplication.update({
+        where: { id: applicationId },
+        data: {
+          status: decision as ApplicationStatus,
+          reviewedById: adminId,
+          reviewedAt: new Date(),
+          rejectionReason: decision === 'REJECTED' ? rejectionReason : null,
+        },
+        include: { user: true },
+      });
+
+      if (decision === 'APPROVED') {
+        // Ensure active member role assignment upon verification approval
+        await tx.roleAssignment.upsert({
+          where: { id: `mem-${app.userId}` },
+          create: {
+            id: `mem-${app.userId}`,
+            userId: app.userId,
+            role: Role.MEMBER,
+            scope: 'GLOBAL',
+            assignedById: adminId,
+            reason: 'Student verification approved by President',
+            isActive: true,
+          },
+          update: {
+            isActive: true,
+            expiresAt: null,
+          },
+        });
+      }
+
+      return updatedApp;
     });
 
     await logAudit({
@@ -275,4 +303,35 @@ export class VerificationService {
 
     return updated;
   }
+
+  // Get current user's verification & membership status
+  async getMyStatus(userId: string) {
+    const studentApp = await prisma.studentVerificationApplication.findUnique({
+      where: { userId },
+    });
+    const volunteerApp = await prisma.volunteerApplication.findUnique({
+      where: { userId },
+    });
+    const subscriptions = await prisma.membershipSubscription.findMany({
+      where: { userId, status: 'ACTIVE', endDate: { gte: new Date() } },
+      include: { plan: true },
+      take: 1,
+    });
+
+    let membershipStatus: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'NONE' = 'NONE';
+    if (subscriptions.length > 0) {
+      membershipStatus = 'ACTIVE';
+    } else if (studentApp) {
+      membershipStatus = studentApp.status as 'PENDING' | 'APPROVED' | 'REJECTED';
+    }
+
+    return {
+      membershipStatus,
+      studentApplication: studentApp,
+      volunteerApplication: volunteerApp,
+      activeSubscription: subscriptions[0] || null,
+      hasActiveMembership: subscriptions.length > 0,
+    };
+  }
 }
+

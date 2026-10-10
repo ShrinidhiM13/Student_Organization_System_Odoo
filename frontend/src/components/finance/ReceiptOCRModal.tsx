@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
+import { ImageUpload } from '../common/ImageUpload';
 import {
   X,
   Receipt,
@@ -12,16 +13,15 @@ import {
   Building2,
   DollarSign,
   Calendar,
-  Sparkles
+  Sparkles,
+  Lock
 } from 'lucide-react';
 
 export const ReceiptOCRModal: React.FC = () => {
   const { receiptUploadOpen, setReceiptUploadOpen, addToast } = useUIStore();
   const { user } = useAuthStore();
 
-  const [receiptUrl, setReceiptUrl] = useState(
-    'https://images.unsplash.com/photo-1554415707-9e49fe832807?auto=format&fit=crop&q=80&w=800'
-  );
+  const [receiptUrl, setReceiptUrl] = useState('');
   const [description, setDescription] = useState('Event Stage Audio Console Rental & Microphones');
   const [category, setCategory] = useState('LOGISTICS');
   const [amount, setAmount] = useState('4500');
@@ -35,14 +35,29 @@ export const ReceiptOCRModal: React.FC = () => {
 
   if (!receiptUploadOpen) return null;
 
+  const isMemberPending =
+    (user?.role === 'MEMBER' || user?.primaryRole === 'MEMBER') &&
+    user?.membershipStatus !== 'ACTIVE' &&
+    user?.membershipStatus !== 'APPROVED';
+
   // Handle OCR Extraction
-  const handleRunOCR = async () => {
+  const handleRunOCR = async (urlToScan?: string) => {
+    const targetUrl = urlToScan || receiptUrl;
+    if (!targetUrl) {
+      addToast({
+        type: 'warning',
+        title: 'Receipt Required',
+        message: 'Please upload a receipt document first before running OCR.',
+      });
+      return;
+    }
+
     setOcrLoading(true);
     setDuplicateWarning(null);
 
     try {
       const res = await api.post('/finance/upload-receipt', {
-        receiptUrl,
+        receiptUrl: targetUrl,
       });
 
       const extracted = res.data.data;
@@ -77,9 +92,35 @@ export const ReceiptOCRModal: React.FC = () => {
     }
   };
 
+  const handleReceiptUploaded = (url: string) => {
+    setReceiptUrl(url);
+    if (url) {
+      handleRunOCR(url);
+    }
+  };
+
   // Submit Expense Claim
   const handleSubmitClaim = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isMemberPending) {
+      addToast({
+        type: 'error',
+        title: 'Membership Not Approved',
+        message: 'Your membership is pending approval. You cannot submit expense claims until verified.',
+      });
+      return;
+    }
+
+    if (!receiptUrl) {
+      addToast({
+        type: 'error',
+        title: 'Receipt Required',
+        message: 'Please upload a receipt image or document before submitting.',
+      });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -111,12 +152,12 @@ export const ReceiptOCRModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="relative w-full max-w-xl bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="relative w-full max-w-xl bg-white rounded-2xl border border-black/10 shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="px-6 py-4 border-b border-black/10 bg-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#74ad00] border border-black text-black flex items-center justify-center font-bold">
-              <Receipt className="w-4 h-4 text-black" />
+            <div className="w-9 h-9 rounded-xl bg-[#74ad00]/20 border border-black/10 text-black flex items-center justify-center font-bold">
+              <Receipt className="w-5 h-5 text-black" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-black">Receipt-to-Books Expense Claim</h3>
@@ -125,42 +166,52 @@ export const ReceiptOCRModal: React.FC = () => {
           </div>
           <button
             onClick={() => setReceiptUploadOpen(false)}
-            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white transition-all border border-black"
+            className="p-1.5 rounded-full text-black hover:bg-black/5 transition-all border border-black/10"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmitClaim} className="p-6 overflow-y-auto space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-black mb-1">
-              Receipt / Tax Invoice Image URL
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                required
-                value={receiptUrl}
-                onChange={(e) => setReceiptUrl(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleRunOCR}
-                disabled={ocrLoading || !receiptUrl}
-                className="py-2 px-4 rounded-full bg-black hover:bg-[#6ca2fc] hover:text-black text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-50 border border-black"
-              >
-                {ocrLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-white" />}
-                Scan with OCR
-              </button>
+        {isMemberPending && (
+          <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-900 leading-relaxed">
+              <strong>Expense Claims Locked:</strong> Your student membership is currently in <strong>Pending Approval</strong> status. Only approved and active members may submit financial reimbursement claims.
             </div>
           </div>
+        )}
+
+        <form onSubmit={handleSubmitClaim} className="p-6 overflow-y-auto space-y-4">
+          {/* File Upload Component for Receipts */}
+          <div>
+            <ImageUpload
+              endpoint="/upload/receipt"
+              value={receiptUrl}
+              onChange={handleReceiptUploaded}
+              label="Receipt or Tax Invoice Document (Required) *"
+              helperText="Upload invoice photo or PDF receipt. Automatic OCR scan will execute upon upload. Max 10MB."
+              required
+            />
+          </div>
+
+          {receiptUrl && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => handleRunOCR()}
+                disabled={ocrLoading}
+                className="py-1.5 px-3 rounded-full bg-black hover:bg-black/80 text-white text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {ocrLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-white" />}
+                <span>Re-run OCR Vision Scan</span>
+              </button>
+            </div>
+          )}
 
           {/* Duplicate Warning */}
           {duplicateWarning && (
-            <div className="p-3 rounded-lg bg-[#ffc60a]/20 border border-black text-xs text-black flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-black shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">Cryptographic Duplicate Warning</p>
                 <p className="text-[11px] mt-0.5">{duplicateWarning}</p>
@@ -170,17 +221,17 @@ export const ReceiptOCRModal: React.FC = () => {
 
           {/* OCR Extracted Data Cards */}
           {ocrData && (
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-black space-y-2 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#fafafa] border border-black/10 space-y-2 text-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555]">
                 AI Vision Parsed Data:
               </span>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="p-2 rounded bg-white border border-black">
+                <div className="p-2 rounded-lg bg-white border border-black/10">
                   <span className="text-[#555555] block text-[10px] font-medium">Merchant</span>
-                  <span className="font-bold text-black">{ocrData.merchantName || 'Unspecified'}</span>
+                  <span className="font-bold text-black">{ocrData.merchantName || 'Detected'}</span>
                 </div>
-                <div className="p-2 rounded bg-white border border-black">
-                  <span className="text-[#555555] block text-[10px] font-medium">OCR Amount</span>
+                <div className="p-2 rounded-lg bg-white border border-black/10">
+                  <span className="text-[#555555] block text-[10px] font-medium">Parsed Amount</span>
                   <span className="font-mono font-bold text-black">₹{ocrData.amount || amount}</span>
                 </div>
               </div>
@@ -193,7 +244,7 @@ export const ReceiptOCRModal: React.FC = () => {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-black/15 text-xs text-black focus:outline-none bg-white"
               >
                 <option value="LOGISTICS">Logistics & Venue</option>
                 <option value="REFRESHMENTS">Refreshments & Food</option>
@@ -210,7 +261,7 @@ export const ReceiptOCRModal: React.FC = () => {
                 min="1"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono font-bold text-black focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl border border-black/15 text-xs font-mono font-bold text-black focus:outline-none"
               />
             </div>
           </div>
@@ -222,19 +273,18 @@ export const ReceiptOCRModal: React.FC = () => {
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-black/15 text-xs text-black focus:outline-none"
             />
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 border border-black text-[11px] text-[#555555]">
-            <strong>Self-Approval Prevention Policy:</strong> If you are the Treasurer, you cannot approve
-            your own expense claims. Self-submitted claims require independent sign-off from the Club President.
+          <div className="p-3 rounded-xl bg-[#fafafa] border border-black/10 text-[11px] text-[#555555]">
+            <strong>Treasury Policy:</strong> All reimbursement claims must have an official receipt document attached. The President is strictly barred from approving financial claims.
           </div>
 
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full py-2.5 rounded-full bg-[#74ad00] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            disabled={submitting || isMemberPending}
+            className="w-full py-2.5 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {submitting ? <RotateCw className="w-4 h-4 animate-spin" /> : <FileCheck className="w-4 h-4" />}
             Submit Claim for Treasury Audit

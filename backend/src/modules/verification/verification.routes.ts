@@ -9,6 +9,7 @@ const controller = new VerificationController();
 router.use(requireAuth);
 
 // Applicant endpoints
+router.get('/my-status', controller.getMyStatus);
 router.post('/student/submit', controller.submitStudent);
 router.post('/volunteer/submit', controller.submitVolunteer);
 
