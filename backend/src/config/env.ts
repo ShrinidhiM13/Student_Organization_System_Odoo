@@ -97,8 +97,29 @@ export const envSchema = z.object({
     .string()
     .default("Skyline Student Org <noreply@campushub.edu>"),
 
-  // Optional External Integrations
+  // Redis & Infrastructure
   REDIS_URL: z.string().optional(),
+  REDIS_HOST: z
+    .string()
+    .optional()
+    .default(() => process.env.REDIS_HOST || "127.0.0.1"),
+  REDIS_PORT: z
+    .union([z.string(), z.number()])
+    .optional()
+    .transform((val) => {
+      if (!val) return 6379;
+      return typeof val === "number" ? val : parseInt(val, 10);
+    }),
+  REDIS_APP_USER: z
+    .string()
+    .optional()
+    .default(() => process.env.REDIS_APP_USER || ""),
+  REDIS_APP_PASSWORD: z
+    .string()
+    .optional()
+    .default(() => process.env.REDIS_APP_PASSWORD || ""),
+
+  // Optional External Integrations
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   DEEPSEEK_API_KEY: z.string().optional(),

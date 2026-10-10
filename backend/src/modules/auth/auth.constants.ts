@@ -17,6 +17,7 @@ export const AuthConstants = {
   CHALLENGE_TYPE: {
     EMAIL_VERIFICATION: "EMAIL_VERIFICATION",
     PASSWORD_RESET: "PASSWORD_RESET",
+    LOGIN: "LOGIN",
   } as const,
 
   // Account Statuses

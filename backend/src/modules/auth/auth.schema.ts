@@ -104,3 +104,32 @@ export const googleCallbackQuerySchema = z.object({
 });
 
 export type GoogleCallbackQuery = z.infer<typeof googleCallbackQuerySchema>;
+
+export const sendOtpSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email({ message: "A valid email address is required" }),
+  type: z
+    .enum(["LOGIN", "EMAIL_VERIFICATION", "PASSWORD_RESET"])
+    .optional()
+    .default("LOGIN"),
+});
+
+export type SendOtpInput = z.infer<typeof sendOtpSchema>;
+
+export const loginWithOtpSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email({ message: "A valid email address is required" }),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, { message: "Login code must be a 6-digit numeric code" }),
+});
+
+export type LoginWithOtpInput = z.infer<typeof loginWithOtpSchema>;
+

@@ -48,8 +48,28 @@ export class AuthController {
     sendSuccess(res, result, HttpStatus.OK);
   };
 
+  public sendOtp = async (req: Request, res: Response): Promise<void> => {
+    const { email, type } = req.body;
+    let result: { message: string };
+    if (type === "LOGIN") {
+      result = await this.service.sendLoginOtp(email);
+    } else if (type === "PASSWORD_RESET") {
+      result = await this.service.forgotPassword(email);
+    } else {
+      result = await this.service.resendVerificationOtp(email);
+    }
+    sendSuccess(res, result, HttpStatus.OK);
+  };
+
   public login = async (req: Request, res: Response): Promise<void> => {
     const result = await this.service.login(req.body);
+    this.setRefreshTokenCookie(res, result.tokens.refreshToken);
+    sendSuccess(res, result, HttpStatus.OK);
+  };
+
+  public loginWithOtp = async (req: Request, res: Response): Promise<void> => {
+    const { email, otp } = req.body;
+    const result = await this.service.loginWithOtp(email, otp);
     this.setRefreshTokenCookie(res, result.tokens.refreshToken);
     sendSuccess(res, result, HttpStatus.OK);
   };
@@ -73,8 +93,13 @@ export class AuthController {
       req.cookies?.[AuthConstants.REFRESH_TOKEN_COOKIE_NAME] ||
       req.body?.refreshToken;
     const userId = req.user?.id;
+    const authHeader = req.headers.authorization;
+    const rawAccessToken =
+      authHeader && authHeader.startsWith("Bearer ")
+        ? authHeader.split(" ")[1]
+        : undefined;
 
-    await this.service.logout(token, userId);
+    await this.service.logout(token, userId, rawAccessToken);
     this.clearRefreshTokenCookie(res);
 
     sendSuccess(res, { message: "Successfully logged out" }, HttpStatus.OK);

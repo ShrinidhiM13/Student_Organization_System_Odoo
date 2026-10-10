@@ -6,6 +6,8 @@ import {
   disconnectDatabase,
 } from "./infrastructure/database";
 import { emailService } from "./infrastructure/email";
+import { disconnectRedis } from "./infrastructure/cache";
+import { emailQueue } from "./infrastructure/queue";
 
 const server = http.createServer(app);
 
@@ -35,6 +37,10 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
       });
     });
     logger.info("HTTP server closed successfully.");
+
+    // Stop background queue workers & disconnect Redis
+    await emailQueue.closeAll();
+    await disconnectRedis();
 
     // Disconnect database client
     await disconnectDatabase();

@@ -170,4 +170,77 @@ describe("Auth Endpoints Integration Tests", () => {
       expect(res.body.data.message).toBe("Successfully logged out");
     });
   });
+
+  describe("POST /api/v1/auth/send-otp", () => {
+    it("should reject invalid email (422)", async () => {
+      const res = await request(app).post("/api/v1/auth/send-otp").send({
+        email: "invalid-email",
+        type: "LOGIN",
+      });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("should accept valid email and return 200", async () => {
+      vi.spyOn(authService, "sendLoginOtp").mockResolvedValueOnce({
+        message: "If an active account exists with this email, a login verification code has been sent.",
+      });
+
+      const res = await request(app).post("/api/v1/auth/send-otp").send({
+        email: "student@campus.edu",
+        type: "LOGIN",
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.message).toContain("login verification code has been sent");
+    });
+  });
+
+  describe("POST /api/v1/auth/login-otp", () => {
+    it("should reject non-6-digit OTP (422)", async () => {
+      const res = await request(app).post("/api/v1/auth/login-otp").send({
+        email: "student@campus.edu",
+        otp: "123", // invalid length
+      });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("should successfully log in with valid OTP and set cookie (200)", async () => {
+      vi.spyOn(authService, "loginWithOtp").mockResolvedValueOnce({
+        user: {
+          id: "u-456",
+          name: "OTP Student",
+          email: "student@campus.edu",
+          status: "ACTIVE",
+          emailVerifiedAt: new Date(),
+          createdAt: new Date(),
+          roles: ["MEMBER"],
+          permissions: [],
+        },
+        tokens: {
+          accessToken: "sample_access_token",
+          refreshToken: "sample_refresh_token",
+          expiresIn: "15m",
+        },
+      });
+
+      const res = await request(app).post("/api/v1/auth/login-otp").send({
+        email: "student@campus.edu",
+        otp: "123456",
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe("student@campus.edu");
+      expect(res.body.data.tokens.accessToken).toBe("sample_access_token");
+      expect(res.headers["set-cookie"]).toBeDefined();
+    });
+  });
 });
+

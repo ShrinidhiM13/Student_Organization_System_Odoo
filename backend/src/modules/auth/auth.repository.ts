@@ -228,6 +228,13 @@ export class AuthRepository {
     });
   }
 
+  public async revokeRefreshToken(id: string) {
+    return prisma.refreshToken.update({
+      where: { id },
+      data: { isRevoked: true },
+    });
+  }
+
   public async revokeRefreshTokenFamily(familyId: string) {
     return prisma.refreshToken.updateMany({
       where: { familyId },

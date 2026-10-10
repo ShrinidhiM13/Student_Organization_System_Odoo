@@ -4,7 +4,9 @@ import {
   registerSchema,
   verifyEmailSchema,
   resendOtpSchema,
+  sendOtpSchema,
   loginSchema,
+  loginWithOtpSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   googleCallbackQuerySchema,
@@ -41,12 +43,28 @@ router.post(
   asyncHandler(authController.resendVerification)
 );
 
+// Generic OTP Dispatch (Login, Verification, Password Reset)
+router.post(
+  "/send-otp",
+  otpRateLimiter,
+  validateRequest({ body: sendOtpSchema }),
+  asyncHandler(authController.sendOtp)
+);
+
 // Login & Session Management
 router.post(
   "/login",
   authRateLimiter,
   validateRequest({ body: loginSchema }),
   asyncHandler(authController.login)
+);
+
+// Passwordless / OTP-based Login without Google OAuth
+router.post(
+  "/login-otp",
+  authRateLimiter,
+  validateRequest({ body: loginWithOtpSchema }),
+  asyncHandler(authController.loginWithOtp)
 );
 
 router.post("/refresh", asyncHandler(authController.refreshToken));

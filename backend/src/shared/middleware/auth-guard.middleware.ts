@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { UnauthorizedError } from "../errors/unauthorized-error";
 import { ForbiddenError } from "../errors/forbidden-error";
 import { env } from "../../config/env";
+import { tokenBlocklist } from "../../infrastructure/security/token-blocklist";
 
 export interface TokenPayload {
   userId: string;
@@ -16,11 +17,11 @@ export interface TokenPayload {
  * Authentication middleware that verifies JWT access token from Authorization header.
  * Attaches authenticated user context to `req.user`.
  */
-export const authenticate: RequestHandler = (
+export const authenticate: RequestHandler = async (
   req: Request,
   _res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -39,6 +40,12 @@ export const authenticate: RequestHandler = (
   }
 
   try {
+    const isRevoked = await tokenBlocklist.isTokenRevoked(token);
+    if (isRevoked) {
+      next(new UnauthorizedError("Authentication token has been revoked"));
+      return;
+    }
+
     const secret = env.JWT_SECRET;
     const decoded = jwt.verify(token, secret) as TokenPayload;
 
