@@ -1,5 +1,5 @@
 // ==============================================================================
-// STUDENT ORGANIZATION SYSTEM - PRISMA SCHEMA
+// STUDENT ORGANIZATION SYSTEM - PRISMA SCHEMA (SINGLE-ORGANIZATION ARCHITECTURE)
 // ==============================================================================
 
 datasource db {
@@ -35,11 +35,10 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
   // Relationships
-  oauthIdentities         OAuthIdentity[]
-  verificationChallenges  VerificationChallenge[]
-  refreshTokens           RefreshToken[]
-  userRoles               UserRole[]
-  organizationMemberships OrganizationMembership[]
+  oauthIdentities        OAuthIdentity[]
+  verificationChallenges VerificationChallenge[]
+  refreshTokens          RefreshToken[]
+  userRoles              UserRole[]
 
   @@map("users")
 }
@@ -100,40 +99,30 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-/// Organization entity
-model Organization {
-  id        String   @id @default(uuid())
-  name      String
-  status    String   @default("ACTIVE")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+/// Single-organization profile details (name, code, description, contact, university, etc.)
+model OrganizationProfile {
+  id          String   @id @default("default")
+  name        String   @default("Student Organization")
+  code        String?  // e.g. "SOS-2026"
+  description String?  @db.Text
+  email       String?
+  phone       String?
+  website     String?
+  logoUrl     String?  @map("logo_url")
+  university  String?
+  address     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  memberships OrganizationMembership[]
-  userRoles   UserRole[]
-
-  @@map("organizations")
+  @@map("organization_profile")
 }
 
-/// User membership inside an Organization
-model OrganizationMembership {
-  id             String    @id @default(uuid())
-  organizationId String    @map("organization_id")
-  userId         String    @map("user_id")
-  status         String    @default("ACTIVE") // ACTIVE, PENDING, INACTIVE
-  joinedAt       DateTime  @default(now()) @map("joined_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, userId])
-  @@map("organization_memberships")
-}
-
-/// System or organizational role
+/// Application roles: ADMIN, PRESIDENT, SECRETARY, TREASURER, EVENT_MANAGER, INVENTORY_MANAGER, VOLUNTEER, MEMBER
 model Role {
-  id    String @id @default(uuid())
-  name  String @unique // e.g. "SUPER_ADMIN", "ORG_ADMIN", "MEMBER"
-  scope String @default("ORGANIZATION") // "PLATFORM", "ORGANIZATION"
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
 
   rolePermissions RolePermission[]
   userRoles       UserRole[]
@@ -141,11 +130,12 @@ model Role {
   @@map("roles")
 }
 
-/// Granular permission key
+/// Granular permission key (e.g. "organization.update", "members.manage", "events.create")
 model Permission {
-  id          String @id @default(uuid())
-  key         String @unique // e.g. "members.read", "events.create"
+  id          String   @id @default(uuid())
+  key         String   @unique
   description String?
+  createdAt   DateTime @default(now()) @map("created_at")
 
   rolePermissions RolePermission[]
 
@@ -165,19 +155,17 @@ model RolePermission {
   @@map("role_permissions")
 }
 
-/// Role assignment for a user, optionally scoped to an organization
+/// Role assignment for a user within the organization
 model UserRole {
-  id             String   @id @default(uuid())
-  userId         String   @map("user_id")
-  roleId         String   @map("role_id")
-  organizationId String?  @map("organization_id")
-  assignedBy     String?  @map("assigned_by")
-  createdAt      DateTime @default(now()) @map("created_at")
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  assignedBy String?  @map("assigned_by")
+  createdAt  DateTime @default(now()) @map("created_at")
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role         Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, roleId, organizationId])
+  @@unique([userId, roleId])
   @@map("user_roles")
 }

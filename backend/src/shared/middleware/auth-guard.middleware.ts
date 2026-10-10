@@ -8,13 +8,13 @@ import { tokenBlocklist } from "../../infrastructure/security/token-blocklist";
 export interface TokenPayload {
   userId: string;
   email: string;
-  organizationId?: string;
   roles: string[];
   permissions: string[];
 }
 
 /**
  * Authentication middleware that verifies JWT access token from Authorization header.
+ * Checks Redis token blocklist for instant revocation.
  * Attaches authenticated user context to `req.user`.
  */
 export const authenticate: RequestHandler = async (
@@ -52,7 +52,6 @@ export const authenticate: RequestHandler = async (
     req.user = {
       id: decoded.userId,
       email: decoded.email,
-      organizationId: decoded.organizationId,
       roles: decoded.roles || [],
       permissions: decoded.permissions || [],
     };
@@ -70,12 +69,18 @@ export const authenticate: RequestHandler = async (
 export const requireAuthentication = authenticate;
 
 /**
- * Authorization guard: verifies user has granular permission.
+ * Authorization guard: verifies user has granular permission key.
  */
 export const requirePermission = (permission: string): RequestHandler => {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       next(new UnauthorizedError("Authentication required"));
+      return;
+    }
+
+    // Admins implicitly bypass granular permission checks
+    if (req.user.roles?.includes("ADMIN") || req.user.roles?.includes("SUPER_ADMIN")) {
+      next();
       return;
     }
 
@@ -94,10 +99,41 @@ export const requirePermission = (permission: string): RequestHandler => {
 };
 
 /**
- * Authorization guard: verifies organization scope.
+ * Authorization guard: verifies user has at least one of the allowed roles.
  */
-export const requireOrganizationScope = (
-  orgIdParam = "organizationId"
+export const requireRole = (...allowedRoles: string[]): RequestHandler => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new UnauthorizedError("Authentication required"));
+      return;
+    }
+
+    const userRoles = req.user.roles || [];
+    const hasRole =
+      userRoles.includes("ADMIN") ||
+      userRoles.includes("SUPER_ADMIN") ||
+      allowedRoles.some((role) => userRoles.includes(role));
+
+    if (!hasRole) {
+      next(
+        new ForbiddenError(
+          `Forbidden: Requires one of roles: [${allowedRoles.join(", ")}]`
+        )
+      );
+      return;
+    }
+
+    next();
+  };
+};
+
+/**
+ * Resource-level authorization: verifies that the authenticated user owns the resource,
+ * or possesses an elevated administrative role.
+ */
+export const requireOwnershipOrRole = (
+  paramUserIdField = "userId",
+  ...allowedRoles: string[]
 ): RequestHandler => {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
@@ -105,15 +141,19 @@ export const requireOrganizationScope = (
       return;
     }
 
-    const targetOrgId = req.params[orgIdParam];
-    if (
-      req.user.organizationId &&
-      targetOrgId &&
-      req.user.organizationId !== targetOrgId
-    ) {
+    const targetUserId = req.params[paramUserIdField] || req.body[paramUserIdField];
+    const isOwner = targetUserId && req.user.id === targetUserId;
+
+    const userRoles = req.user.roles || [];
+    const hasElevatedRole =
+      userRoles.includes("ADMIN") ||
+      userRoles.includes("SUPER_ADMIN") ||
+      allowedRoles.some((role) => userRoles.includes(role));
+
+    if (!isOwner && !hasElevatedRole) {
       next(
         new ForbiddenError(
-          "Forbidden: You do not have authorization for this organization scope"
+          "Forbidden: You do not have permission to access or modify this resource"
         )
       );
       return;

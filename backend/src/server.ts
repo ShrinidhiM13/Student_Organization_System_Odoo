@@ -8,6 +8,7 @@ import {
 import { emailService } from "./infrastructure/email";
 import { disconnectRedis } from "./infrastructure/cache";
 import { emailQueue } from "./infrastructure/queue";
+import { seedInitialRbacAndProfile } from "./infrastructure/database/seed";
 
 const server = http.createServer(app);
 
@@ -61,6 +62,8 @@ const startServer = async (): Promise<void> => {
       logger.info(
         `Database connection verified successfully (${dbHealth.latencyMs}ms)`
       );
+      // Ensure single-organization baseline RBAC and profile are initialized
+      await seedInitialRbacAndProfile();
     } else {
       logger.warn(
         `Database is not immediately available at startup: ${dbHealth.error}. Readiness probe will report 503 until connection is established.`

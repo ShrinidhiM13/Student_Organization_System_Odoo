@@ -50,7 +50,7 @@ export class AuthRepository {
         memberRole = await tx.role.create({
           data: {
             name: AuthConstants.DEFAULT_ROLE,
-            scope: "ORGANIZATION",
+            description: "Standard member role",
           },
         });
       }

@@ -9,7 +9,6 @@ declare global {
       user?: {
         id: string;
         email: string;
-        organizationId?: string;
         roles?: string[];
         permissions?: string[];
       };

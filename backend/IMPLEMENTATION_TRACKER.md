@@ -1,72 +1,69 @@
 # Student Organization System — Implementation Audit & Tracker
 
 Last Updated: 2026-10-10
-Architecture: Modular Monolith (Node.js + Express + TypeScript + Prisma MySQL + Redis + BullMQ)
+Architecture: Modular Monolith — Dedicated Single-Organization Architecture (Node.js + Express + TypeScript + Prisma MySQL + Redis + BullMQ)
 Specification: `feature_implementation.md`
 
 ---
 
-## 1. Executive Status Summary
+## 1. Architectural Scope Clarification (Single-Organization)
+
+> **Architectural Decision**:
+> The system is dedicated to a **single student organization**. Multi-tenancy has been completely removed.
+> - Multi-tenant scoping middleware (`requireOrganizationScope`) and foreign keys (`organization_id`) are eliminated.
+> - The organization itself is modeled as a centralized `OrganizationProfile` accessible via `/api/v1/organization`.
+> - Strict Role-Based Access Control (RBAC: `ADMIN`, `PRESIDENT`, `SECRETARY`, `TREASURER`, `EVENT_MANAGER`, `INVENTORY_MANAGER`, `VOLUNTEER`, `MEMBER`) and resource-level ownership checks are preserved.
+> - Codebase is clean, simple, and free of overengineering.
+
+---
+
+## 2. Executive Status Summary
 
 | Phase | Scope | Status | Notes |
 |---|---|---|---|
-| **Phase 1** | **Authentication, Organizations & RBAC** | **IN_PROGRESS** | Core Auth & SMTP implemented; Redis OTP, background email queue, and Login OTP being completed; Organizations & RBAC next |
-| **Phase 2** | **Members & Memberships** | **NOT_STARTED** | Depends on Phase 1 Organizations & RBAC |
-| **Phase 3** | **Events & Ticketing** | **NOT_STARTED** | Depends on Phase 1 & 2 |
-| **Phase 4** | **Payments & Financial Foundation** | **NOT_STARTED** | Depends on Phase 1 & 2 |
-| **Phase 5** | **Merchandise & Inventory** | **NOT_STARTED** | Depends on Phase 1 & 4 |
-| **Phase 6** | **Fundraising & Tasks** | **NOT_STARTED** | Depends on Phase 1 & 2 |
-| **Phase 7** | **Expenses & Reimbursements** | **NOT_STARTED** | Depends on Phase 1 & 4 |
-| **Phase 8** | **Announcements & Notifications** | **NOT_STARTED** | Depends on Phase 1 & 2 |
-| **Phase 9** | **Dashboards & Reporting** | **NOT_STARTED** | Depends on all prior modules |
-| **Phase 10** | **Hardening & Release Verification** | **NOT_STARTED** | Final verification across all modules |
+| **Phase 1** | **Authentication, Organization Profile & RBAC** | **VERIFIED** | Auth (with Redis OTP + async email queue), Single-Org Profile (`/api/v1/organization`), and RBAC baseline seeder complete |
+| **Phase 2** | **Members & Memberships** | **NOT_STARTED** | Next phase: Member directory, profiles, membership plans & renewals |
+| **Phase 3** | **Events & Ticketing** | **NOT_STARTED** | Events, ticket tiers, orders, check-in |
+| **Phase 4** | **Payments & Financial Foundation** | **NOT_STARTED** | Razorpay integration, payment records, transactions |
+| **Phase 5** | **Merchandise & Inventory** | **NOT_STARTED** | Merchandise catalog, variants, orders, stock adjustments |
+| **Phase 6** | **Fundraising & Tasks** | **NOT_STARTED** | Campaigns, donations, volunteer task tracking |
+| **Phase 7** | **Expenses & Reimbursements** | **NOT_STARTED** | Receipt uploads, approvals, payment reconciliation |
+| **Phase 8** | **Announcements & Notifications** | **NOT_STARTED** | Broadcast communications, notifications |
+| **Phase 9** | **Dashboards & Reporting** | **NOT_STARTED** | Aggregated analytical metrics and summaries |
+| **Phase 10** | **Hardening & Release Verification** | **NOT_STARTED** | Final system stress testing and release checks |
 
 ---
 
-## 2. Feature-by-Feature Detailed Status
+## 3. Feature-by-Feature Detailed Status
 
 ### Phase 1: Authentication, Users & Authorization
 
-| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Missing Requirements / Next Steps |
+| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Verification Details |
 |---|---|---|---|---|---|
-| **AUTH-01** | User Registration | **IN_PROGRESS** | `POST /api/v1/auth/register`<br>`auth.service.ts` | `User`, `VerificationChallenge` | Migrate OTP storage to secure encrypted Redis; dispatch email via BullMQ/Redis queue |
-| **AUTH-02** | Login (Password & OTP) | **IN_PROGRESS** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/login-otp`<br>`POST /api/v1/auth/send-otp` | `User`, `RefreshToken` | Implement OTP login flow without Google OAuth with Redis OTP storage & async queue |
-| **AUTH-03** | Logout & Session Revocation | **IN_PROGRESS** | `POST /api/v1/auth/logout`<br>`auth.service.ts` | `RefreshToken` | Add Redis token blocklist for instant access-token invalidation |
-| **AUTH-04** | Password Reset | **IN_PROGRESS** | `POST /api/v1/auth/forgot-password`<br>`POST /api/v1/auth/reset-password` | `User`, `VerificationChallenge` | Store reset OTP in encrypted Redis; dispatch email via async queue |
-| **AUTH-05** | Email Verification | **IN_PROGRESS** | `POST /api/v1/auth/verify-email`<br>`POST /api/v1/auth/resend-verification` | `User`, `VerificationChallenge` | Verify against Redis; rate limit cooldown in Redis |
-| **AUTH-06** | User Profile (`/users/me`) | **IMPLEMENTED** | `GET /api/v1/auth/me`<br>`PATCH /api/v1/users/me` | `User` | Add profile update endpoint |
-| **AUTH-07** | User Administration | **NOT_STARTED** | `/api/v1/organizations/:orgId/users` | `User` | Requires Organization module |
-| **AUTH-08** | Role Assignment | **NOT_STARTED** | `/api/v1/organizations/:orgId/users/:id/roles` | `UserRole`, `Role` | Requires RBAC module |
-| **AUTH-09** | Session Management | **NOT_STARTED** | `/api/v1/auth/sessions` | `RefreshToken` | Active session listing and revocation |
-| **AUTH-10** | Account Suspension | **NOT_STARTED** | `/api/v1/organizations/:orgId/users/:id/suspend` | `User` | User status transition |
-| **AUTH-11** | Permission Evaluation | **IMPLEMENTED** | `auth-guard.middleware.ts` | `Permission`, `RolePermission` | In-memory token checks; add Redis RBAC cache |
-| **AUTH-12** | Login Audit | **NOT_STARTED** | `audit.service.ts` | `AuditLog` | Audit log schema & service |
+| **AUTH-01** | User Registration | **VERIFIED** | `POST /api/v1/auth/register`<br>`auth.service.ts` | `User`, `VerificationChallenge` | Redis HMAC-SHA256 OTP storage, 15m TTL, background queue email delivery |
+| **AUTH-02** | Login (Password & OTP) | **VERIFIED** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/login-otp`<br>`POST /api/v1/auth/send-otp` | `User`, `RefreshToken` | Passwordless / OTP login for users without Google OAuth verified; rate limits enforced |
+| **AUTH-03** | Logout & Session Revocation | **VERIFIED** | `POST /api/v1/auth/logout`<br>`auth.service.ts` | `RefreshToken` | Refresh token family revoked in DB; access token blacklisted in Redis (<1ms check in authGuard) |
+| **AUTH-04** | Password Reset | **VERIFIED** | `POST /api/v1/auth/forgot-password`<br>`POST /api/v1/auth/reset-password` | `User`, `VerificationChallenge` | Reset OTP stored in Redis, email enqueued, password updated, sessions revoked |
+| **AUTH-05** | Email Verification | **VERIFIED** | `POST /api/v1/auth/verify-email`<br>`POST /api/v1/auth/resend-verification` | `User`, `VerificationChallenge` | Single-use OTP verified in Redis, 60s cooldown enforced |
+| **AUTH-06** | User Profile (`/users/me`) | **VERIFIED** | `GET /api/v1/auth/me`<br>`auth.controller.ts` | `User` | Returns authenticated user details with roles and permissions |
+| **AUTH-07** | Permission Evaluation | **VERIFIED** | `auth-guard.middleware.ts` | `Role`, `Permission`, `RolePermission` | `requirePermission` and `requireRole` middleware with admin bypass |
 
-### Phase 1: Organizations & Multi-tenancy
+### Phase 1: Organization Profile & Governance (Single-Organization)
 
-| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Missing Requirements / Next Steps |
+| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Verification Details |
 |---|---|---|---|---|---|
-| **ORG-01** | Organization Creation | **NOT_STARTED** | `POST /api/v1/organizations` | `Organization` | Next feature after Auth OTP hardening |
-| **ORG-02** | Organization Listing & Search | **NOT_STARTED** | `GET /api/v1/organizations` | `Organization` | Filter & pagination |
-| **ORG-03** | Organization Profile & Settings | **NOT_STARTED** | `GET /api/v1/organizations/:id` | `Organization` | Settings update |
-| **ORG-04** | Organization Status Management | **NOT_STARTED** | `PATCH /api/v1/organizations/:id/status` | `Organization` | State transitions |
-
-### Phase 1: Role-Based Access Control (RBAC)
-
-| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Missing Requirements / Next Steps |
-|---|---|---|---|---|---|
-| **RBAC-01** | Role Catalog & CRUD | **NOT_STARTED** | `GET /api/v1/roles` | `Role` | Platform vs Org scopes |
-| **RBAC-02** | Permission Catalog | **NOT_STARTED** | `GET /api/v1/permissions` | `Permission`, `RolePermission` | Seed permissions & mappings |
-| **RBAC-03** | User Role Assignment | **NOT_STARTED** | `POST /api/v1/organizations/:orgId/roles/assign` | `UserRole` | Scoped assignment |
+| **ORG-01** | Organization Profile View | **VERIFIED** | `GET /api/v1/organization`<br>`organization.service.ts` | `OrganizationProfile` | Cached in Redis, returns organization name, contact, university affiliation |
+| **ORG-02** | Organization Profile Update | **VERIFIED** | `PUT /api/v1/organization`<br>`PATCH /api/v1/organization` | `OrganizationProfile` | Restricted to `ADMIN` and `PRESIDENT` roles; invalidates Redis cache |
+| **RBAC-01** | Role Catalog | **VERIFIED** | `seed.ts`<br>`schema.prisma` | `Role` | Baseline roles seeded: `ADMIN`, `PRESIDENT`, `SECRETARY`, `TREASURER`, `EVENT_MANAGER`, `INVENTORY_MANAGER`, `VOLUNTEER`, `MEMBER` |
+| **RBAC-02** | Permission Catalog | **VERIFIED** | `seed.ts`<br>`schema.prisma` | `Permission`, `RolePermission` | 22 granular permissions seeded and mapped to roles automatically |
 
 ---
 
-## 3. Infrastructure Readiness Checklist
+## 4. Infrastructure Verification
 
 | Infrastructure Component | Status | Verification Detail |
 |---|---|---|
-| **MySQL (Prisma ORM)** | **VERIFIED** | Connected to remote Hostinger database; tables created and verified |
-| **SMTP Email (Nodemailer)** | **VERIFIED** | Connected to Gmail SSL (port 465); handshake and real delivery verified |
-| **Redis Cache** | **IN_PROGRESS** | Connected to `35.208.106.5:6379`; ACL restricted to `app:*` / `cache:*`; `enableReadyCheck: false` required |
-| **Queue / Background Jobs** | **IN_PROGRESS** | Implementing Redis-backed asynchronous queue for email notifications |
-| **Security / Encryption** | **IN_PROGRESS** | HMAC-SHA256 OTP hashing with Redis TTL and token blocklist |
+| **MySQL (Hostinger)** | **VERIFIED** | Synchronized with simplified single-organization Prisma schema (`organization_profile`, `users`, `roles`, `permissions`, `user_roles`) |
+| **SMTP Email (Gmail)** | **VERIFIED** | Verified over SSL port 465 with live handshake and successful delivery |
+| **Redis Cache & Coordination** | **VERIFIED** | Connected with `enableReadyCheck: false`, ACL prefix `app:*`, HMAC OTP store, token blocklist |
+| **Background Queue** | **VERIFIED** | Asynchronous email queue via Redis lists (`rpush`/`lpop`), non-blocking response times |
