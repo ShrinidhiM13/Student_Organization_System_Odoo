@@ -67,7 +67,13 @@ model User {
   merchandiseOrders      MerchandiseOrder[]
   donations              Donation[]
   volunteerTasks         VolunteerTask[]
-  expenses               Expense[]
+  taskAssignments        TaskAssignment[]
+  submittedExpenses      Expense[]               @relation("ExpenseSubmittedBy")
+  approvedExpenses       Expense[]               @relation("ExpenseApprovedBy")
+  paidExpenses           Expense[]               @relation("ExpensePaidBy")
+  checkedInTickets       Ticket[]                @relation("TicketCheckedInBy")
+  recordedTransactions   FinancialTransaction[]  @relation("TransactionRecordedBy")
+  stockMovements         StockMovement[]         @relation("StockMovementCreatedBy")
   announcements          Announcement[]
   notifications          Notification[]
   auditLogs              AuditLog[]
@@ -240,11 +246,13 @@ model Membership {
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")
 
-  member Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  plan   MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  member  Member         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  plan    MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payment Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@index([memberId, status])
   @@index([endDate])
+  @@index([paymentId])
   @@map("memberships")
 }
 
@@ -284,6 +292,7 @@ model TicketTier {
   name           String
   description    String?
   price          Decimal   @default(0.00) @db.Decimal(10, 2)
+  memberPrice    Decimal?  @db.Decimal(10, 2) @map("member_price")
   capacity       Int       @default(50)
   availableCount Int       @default(50) @map("available_count")
   maxPerUser     Int       @default(5) @map("max_per_user")
@@ -293,7 +302,7 @@ model TicketTier {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
   tickets Ticket[]
 
   @@index([eventId, isActive])
@@ -315,31 +324,36 @@ model TicketOrder {
   event   Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   member  Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   tickets Ticket[]
 
   @@index([userId, status])
   @@index([eventId])
+  @@index([paymentId])
   @@map("ticket_orders")
 }
 
 model Ticket {
-  id            String    @id @default(uuid())
-  orderId       String    @map("order_id")
-  tierId        String    @map("tier_id")
-  ticketCode    String    @unique @map("ticket_code")
-  attendeeName  String    @map("attendee_name")
-  attendeeEmail String    @map("attendee_email")
-  status        String    @default("ISSUED") // ISSUED, CHECKED_IN, CANCELLED
-  checkedInAt   DateTime? @map("checked_in_at")
-  checkedInBy   String?   @map("checked_in_by")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id                String    @id @default(uuid())
+  orderId           String    @map("order_id")
+  tierId            String    @map("tier_id")
+  ticketCode        String    @unique @map("ticket_code")
+  attendeeName      String    @map("attendee_name")
+  attendeeEmail     String    @map("attendee_email")
+  unitPrice         Decimal   @default(0.00) @db.Decimal(10, 2) @map("unit_price")
+  status            String    @default("ISSUED") // ISSUED, CHECKED_IN, CANCELLED
+  checkedInAt       DateTime? @map("checked_in_at")
+  checkedInByUserId String?   @map("checked_in_by")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  order TicketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  tier  TicketTier  @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  order           TicketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tier            TicketTier  @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  checkedInByUser User?       @relation("TicketCheckedInBy", fields: [checkedInByUserId], references: [id], onDelete: SetNull)
 
   @@index([ticketCode])
   @@index([orderId, status])
+  @@index([checkedInByUserId])
   @@map("tickets")
 }
 
@@ -353,16 +367,20 @@ model FinancialTransaction {
   type              String   // INCOME, EXPENSE
   category          String   // MEMBERSHIP, TICKET, MERCHANDISE, DONATION, EVENT_EXPENSE, OPERATIONAL
   amount            Decimal  @db.Decimal(10, 2)
+  currency          String   @default("INR")
   description       String
-  referenceType     String?  @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION, EXPENSE
+  referenceType     String?  @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION, EXPENSE, MANUAL
   referenceId       String?  @map("reference_id")
   date              DateTime @default(now())
-  recordedBy        String?  @map("recorded_by")
+  recordedByUserId  String?  @map("recorded_by")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
+  recordedByUser User? @relation("TransactionRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
   @@index([type, category])
   @@index([date])
+  @@index([recordedByUserId])
   @@map("financial_transactions")
 }
 
@@ -373,11 +391,17 @@ model Payment {
   currency       String   @default("INR")
   provider       String   @default("MANUAL") // RAZORPAY, CASH, BANK_TRANSFER, MANUAL
   status         String   @default("SUCCESS") // PENDING, SUCCESS, FAILED, REFUNDED
-  referenceType  String   @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION
+  referenceType  String   @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION, EXPENSE
   referenceId    String   @map("reference_id")
-  transactionRef String?  @map("transaction_ref")
+  transactionRef String?  @unique @map("transaction_ref")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
+
+  memberships       Membership[]
+  ticketOrders      TicketOrder[]
+  merchandiseOrders MerchandiseOrder[]
+  donations         Donation[]
+  expenses          Expense[]
 
   @@index([referenceType, referenceId])
   @@index([status])
@@ -411,16 +435,39 @@ model ProductVariant {
   name             String   // e.g. "Size M / Black"
   sku              String   @unique
   price            Decimal  @db.Decimal(10, 2)
+  memberPrice      Decimal? @db.Decimal(10, 2) @map("member_price")
   stockQuantity    Int      @default(0) @map("stock_quantity")
   reservedQuantity Int      @default(0) @map("reserved_quantity")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  orderItems OrderItem[]
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
 
   @@index([productId])
   @@map("product_variants")
+}
+
+model StockMovement {
+  id              String   @id @default(uuid())
+  variantId       String   @map("variant_id")
+  quantityChange  Int      @map("quantity_change") // Positive (restock) or negative (deduction)
+  type            String   // RESTOCK, ORDER_DEDUCTION, ORDER_CANCELLATION, INVENTORY_AUDIT, DAMAGED
+  previousStock   Int      @map("previous_stock")
+  newStock        Int      @map("new_stock")
+  reason          String?
+  referenceType   String?  @map("reference_type") // MERCHANDISE_ORDER, MANUAL
+  referenceId     String?  @map("reference_id")
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  createdByUser User?          @relation("StockMovementCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([variantId, createdAt])
+  @@index([createdByUserId])
+  @@map("stock_movements")
 }
 
 model MerchandiseOrder {
@@ -434,10 +481,12 @@ model MerchandiseOrder {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items OrderItem[]
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  items   OrderItem[]
 
   @@index([userId, status])
+  @@index([paymentId])
   @@map("merchandise_orders")
 }
 
@@ -472,6 +521,7 @@ model Fundraiser {
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   donations Donation[]
+  tasks     VolunteerTask[]
 
   @@index([status, endDate])
   @@map("fundraisers")
@@ -491,8 +541,10 @@ model Donation {
 
   fundraiser Fundraiser @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
   user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payment    Payment?   @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@index([fundraiserId])
+  @@index([paymentId])
   @@map("donations")
 }
 
@@ -501,6 +553,7 @@ model VolunteerTask {
   title            String
   description      String?   @db.Text
   eventId          String?   @map("event_id")
+  fundraiserId     String?   @map("fundraiser_id")
   assignedToUserId String?   @map("assigned_to_user_id")
   status           String    @default("TODO") // TODO, IN_PROGRESS, COMPLETED, CANCELLED
   priority         String    @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
@@ -508,12 +561,30 @@ model VolunteerTask {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  event      Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  assignedTo User?  @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  event       Event?           @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  fundraiser  Fundraiser?      @relation(fields: [fundraiserId], references: [id], onDelete: SetNull)
+  assignedTo  User?            @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  assignments TaskAssignment[]
 
   @@index([status, priority])
   @@index([assignedToUserId])
+  @@index([fundraiserId])
   @@map("volunteer_tasks")
+}
+
+model TaskAssignment {
+  id         String   @id @default(uuid())
+  taskId     String   @map("task_id")
+  userId     String   @map("user_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  notes      String?
+
+  task VolunteerTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([userId])
+  @@map("task_assignments")
 }
 
 // ------------------------------------------------------------------------------
@@ -532,15 +603,39 @@ model Expense {
   approvedByUserId  String?   @map("approved_by_user_id")
   approvedAt        DateTime? @map("approved_at")
   rejectionReason   String?   @map("rejection_reason")
+  paidByUserId      String?   @map("paid_by_user_id")
   paidAt            DateTime? @map("paid_at")
+  paymentId         String?   @map("payment_id")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  requestedBy User @relation(fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  requestedBy    User             @relation("ExpenseSubmittedBy", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedByUser User?            @relation("ExpenseApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  paidByUser     User?            @relation("ExpensePaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
+  payment        Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  receipts       ExpenseReceipt[]
 
   @@index([status])
   @@index([requestedByUserId])
+  @@index([approvedByUserId])
+  @@index([paidByUserId])
+  @@index([paymentId])
   @@map("expenses")
+}
+
+model ExpenseReceipt {
+  id         String   @id @default(uuid())
+  expenseId  String   @map("expense_id")
+  fileUrl    String   @map("file_url")
+  fileName   String?  @map("file_name")
+  fileSize   Int?     @map("file_size")
+  mimeType   String?  @map("mime_type")
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+  @@map("expense_receipts")
 }
 
 // ------------------------------------------------------------------------------
@@ -553,15 +648,17 @@ model Announcement {
   content     String    @db.Text
   targetRole  String?   @map("target_role")
   isPinned    Boolean   @default(false) @map("is_pinned")
+  status      String    @default("PUBLISHED") // DRAFT, PUBLISHED, ARCHIVED
   authorId    String    @map("author_id")
   publishedAt DateTime  @default(now()) @map("published_at")
   expiresAt   DateTime? @map("expires_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([isPinned, publishedAt])
+  @@index([status])
   @@map("announcements")
 }
 

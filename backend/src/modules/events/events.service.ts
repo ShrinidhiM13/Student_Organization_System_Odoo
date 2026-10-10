@@ -161,6 +161,10 @@ export class EventsService {
         name: data.name,
         description: data.description,
         price: new Prisma.Decimal(data.price),
+        memberPrice:
+          data.memberPrice !== undefined
+            ? new Prisma.Decimal(data.memberPrice)
+            : null,
         capacity: data.capacity,
         availableCount: data.capacity,
         maxPerUser: data.maxPerUser,
@@ -187,6 +191,10 @@ export class EventsService {
       data: {
         ...data,
         price: data.price !== undefined ? new Prisma.Decimal(data.price) : undefined,
+        memberPrice:
+          data.memberPrice !== undefined
+            ? new Prisma.Decimal(data.memberPrice)
+            : undefined,
         salesStart: data.salesStart ? new Date(data.salesStart) : undefined,
         salesEnd: data.salesEnd ? new Date(data.salesEnd) : undefined,
       },

@@ -58,6 +58,7 @@ export const createTicketTierSchema = z.object({
   name: z.string().trim().min(1, "Tier name is required").max(100),
   description: z.string().trim().max(500).optional(),
   price: z.number().min(0, "Price must be non-negative").default(0),
+  memberPrice: z.number().min(0, "Member price must be non-negative").optional(),
   capacity: z.number().int().min(1, "Capacity must be at least 1").default(50),
   maxPerUser: z.number().int().min(1).max(20).default(5),
   salesStart: z.string().datetime().optional(),

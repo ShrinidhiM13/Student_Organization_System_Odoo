@@ -20,6 +20,19 @@ export class ExpensesService {
         receiptUrl: data.receiptUrl,
         requestedByUserId: userId,
         status: "PENDING",
+        receipts: data.receiptUrl
+          ? {
+              create: [
+                {
+                  fileUrl: data.receiptUrl,
+                  fileName: "Receipt",
+                },
+              ],
+            }
+          : undefined,
+      },
+      include: {
+        receipts: true,
       },
     });
   }
@@ -158,6 +171,7 @@ export class ExpensesService {
         data: {
           status: "PAID",
           paidAt: new Date(),
+          paidByUserId: payerUserId,
         },
       });
 
@@ -174,7 +188,7 @@ export class ExpensesService {
           description: `Reimbursement paid for: ${expense.title}`,
           referenceType: "EXPENSE",
           referenceId: expense.id,
-          recordedBy: payerUserId,
+          recordedByUserId: payerUserId,
         },
       });
 

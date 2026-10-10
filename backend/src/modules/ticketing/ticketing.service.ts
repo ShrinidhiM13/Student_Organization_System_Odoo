@@ -35,6 +35,7 @@ export class TicketingService {
         ticketCode: string;
         attendeeName: string;
         attendeeEmail: string;
+        unitPrice: Prisma.Decimal;
       }> = [];
 
       for (const item of data.items) {
@@ -64,7 +65,13 @@ export class TicketingService {
           },
         });
 
-        const itemTotal = tier.price.mul(item.quantity);
+        const isMemberActive = member && member.status === "ACTIVE";
+        const applicablePrice =
+          isMemberActive && tier.memberPrice !== null
+            ? tier.memberPrice
+            : tier.price;
+
+        const itemTotal = applicablePrice.mul(item.quantity);
         totalAmount = totalAmount.add(itemTotal);
 
         for (let i = 0; i < item.quantity; i++) {
@@ -74,6 +81,7 @@ export class TicketingService {
             ticketCode: code,
             attendeeName: item.attendeeName,
             attendeeEmail: item.attendeeEmail,
+            unitPrice: applicablePrice,
           });
         }
       }
@@ -113,7 +121,7 @@ export class TicketingService {
             description: `Ticket order ${orderNumber} for event: ${event.title}`,
             referenceType: "TICKET_ORDER",
             referenceId: orderNumber,
-            recordedBy: userId,
+            recordedByUserId: userId,
           },
         });
       }
@@ -211,7 +219,7 @@ export class TicketingService {
       data: {
         status: "CHECKED_IN",
         checkedInAt: new Date(),
-        checkedInBy: staffUserId,
+        checkedInByUserId: staffUserId,
       },
       include: {
         order: { include: { event: true } },

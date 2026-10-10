@@ -129,9 +129,24 @@ export class MerchandiseService {
       );
     }
 
-    return prisma.productVariant.update({
-      where: { id: variantId },
-      data: { stockQuantity: newStock },
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.productVariant.update({
+        where: { id: variantId },
+        data: { stockQuantity: newStock },
+      });
+
+      await tx.stockMovement.create({
+        data: {
+          variantId,
+          quantityChange: data.adjustment,
+          type: data.adjustment > 0 ? "RESTOCK" : "INVENTORY_AUDIT",
+          previousStock: variant.stockQuantity,
+          newStock,
+          reason: "Manual stock adjustment",
+        },
+      });
+
+      return updated;
     });
   }
 
@@ -145,6 +160,9 @@ export class MerchandiseService {
         quantity: number;
         unitPrice: Prisma.Decimal;
       }> = [];
+
+      const member = await tx.member.findUnique({ where: { userId } });
+      const isMemberActive = member && member.status === "ACTIVE";
 
       for (const item of data.items) {
         const variant = await tx.productVariant.findUnique({
@@ -166,6 +184,8 @@ export class MerchandiseService {
           );
         }
 
+        const newStock = variant.stockQuantity - item.quantity;
+
         // Decrement stock atomically
         await tx.productVariant.update({
           where: { id: variant.id },
@@ -174,13 +194,31 @@ export class MerchandiseService {
           },
         });
 
-        const itemTotal = variant.price.mul(item.quantity);
+        await tx.stockMovement.create({
+          data: {
+            variantId: variant.id,
+            quantityChange: -item.quantity,
+            type: "ORDER_DEDUCTION",
+            previousStock: variant.stockQuantity,
+            newStock,
+            reason: "Merchandise order purchase",
+            referenceType: "MERCHANDISE_ORDER",
+            createdByUserId: userId,
+          },
+        });
+
+        const applicablePrice =
+          isMemberActive && variant.memberPrice !== null
+            ? variant.memberPrice
+            : variant.price;
+
+        const itemTotal = applicablePrice.mul(item.quantity);
         totalAmount = totalAmount.add(itemTotal);
 
         orderItemsData.push({
           variantId: variant.id,
           quantity: item.quantity,
-          unitPrice: variant.price,
+          unitPrice: applicablePrice,
         });
       }
 
@@ -219,7 +257,7 @@ export class MerchandiseService {
             description: `Merchandise order ${orderNumber}`,
             referenceType: "MERCHANDISE_ORDER",
             referenceId: orderNumber,
-            recordedBy: userId,
+            recordedByUserId: userId,
           },
         });
       }

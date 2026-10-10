@@ -143,7 +143,7 @@ export class MembershipsService {
             description: `Membership subscription: ${plan.name} for ${member.fullName}`,
             referenceType: "MEMBERSHIP",
             referenceId: member.id,
-            recordedBy: recordedByUserId,
+            recordedByUserId: recordedByUserId,
           },
         });
       }

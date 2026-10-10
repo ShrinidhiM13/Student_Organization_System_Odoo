@@ -147,7 +147,7 @@ export class FundraisingService {
           }`,
           referenceType: "DONATION",
           referenceId: campaign.id,
-          recordedBy: userId,
+          recordedByUserId: userId,
         },
       });
 

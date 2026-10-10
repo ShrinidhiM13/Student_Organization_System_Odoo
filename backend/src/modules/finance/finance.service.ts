@@ -21,7 +21,7 @@ export class FinanceService {
         referenceType: data.referenceType,
         referenceId: data.referenceId,
         date: data.date ? new Date(data.date) : new Date(),
-        recordedBy: recordedByUserId,
+        recordedByUserId,
       },
     });
   }

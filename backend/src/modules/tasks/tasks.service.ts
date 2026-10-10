@@ -12,6 +12,15 @@ export class TasksService {
       }
     }
 
+    if (data.fundraiserId) {
+      const fundraiser = await prisma.fundraiser.findUnique({
+        where: { id: data.fundraiserId },
+      });
+      if (!fundraiser) {
+        throw new NotFoundError("Fundraiser not found");
+      }
+    }
+
     if (data.assignedToUserId) {
       const user = await prisma.user.findUnique({ where: { id: data.assignedToUserId } });
       if (!user) {
@@ -24,6 +33,7 @@ export class TasksService {
         title: data.title,
         description: data.description,
         eventId: data.eventId,
+        fundraiserId: data.fundraiserId,
         assignedToUserId: data.assignedToUserId,
         priority: data.priority,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
@@ -31,6 +41,7 @@ export class TasksService {
       },
       include: {
         event: { select: { id: true, title: true } },
+        fundraiser: { select: { id: true, title: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
       },
     });
@@ -45,6 +56,10 @@ export class TasksService {
 
     if (query.eventId) {
       where.eventId = query.eventId;
+    }
+
+    if (query.fundraiserId) {
+      where.fundraiserId = query.fundraiserId;
     }
 
     if (query.assignedToUserId) {
