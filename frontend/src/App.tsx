@@ -4,7 +4,7 @@ import { useUIStore } from './stores/uiStore';
 import { useAuthStore } from './stores/authStore';
 
 // Layout
-import { Navbar } from './components/layout/Navbar';
+import { Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
 import { ToastContainer } from './components/layout/ToastContainer';
 
@@ -106,20 +106,22 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-black">
-      <Navbar />
+    <div className="min-h-screen flex flex-col md:flex-row bg-white text-black">
+      <Sidebar />
 
-      <main className="flex-1">
-        <ErrorBoundary>
-          {activeTab === 'events' && <LandingPage />}
-          {activeTab === 'merch' && <LandingPage />}
-          {activeTab === 'fundraising' && <FundraisingSection />}
-          {activeTab === 'memory' && <ClubMemorySection />}
-          {activeTab === 'dashboard' && renderDashboard()}
-        </ErrorBoundary>
-      </main>
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <main className="flex-1">
+          <ErrorBoundary>
+            {activeTab === 'events' && <LandingPage />}
+            {activeTab === 'merch' && <LandingPage />}
+            {activeTab === 'fundraising' && <FundraisingSection />}
+            {activeTab === 'memory' && <ClubMemorySection />}
+            {activeTab === 'dashboard' && renderDashboard()}
+          </ErrorBoundary>
+        </main>
 
-      <Footer />
+        <Footer />
+      </div>
 
       {/* Global Modals */}
       <AuthModal />

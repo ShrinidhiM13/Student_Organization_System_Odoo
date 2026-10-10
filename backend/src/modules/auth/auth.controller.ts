@@ -144,4 +144,32 @@ export class AuthController {
       return next(err);
     }
   }
+
+  async forgotPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.forgotPassword(req.body.email);
+      return sendSuccess({
+        res,
+        statusCode: 200,
+        message: result.message,
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async resetPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.resetPassword(req.body);
+      return sendSuccess({
+        res,
+        statusCode: 200,
+        message: result.message,
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

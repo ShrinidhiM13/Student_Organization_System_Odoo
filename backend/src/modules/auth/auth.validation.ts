@@ -5,11 +5,10 @@ export const signupSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters'),
     email: z.string().email('Invalid email address'),
     password: z.string().min(6, 'Password must be at least 6 characters'),
-    confirmPassword: z.string().min(6),
-    userType: z.enum(['MEMBER', 'BUYER_VISITOR', 'VOLUNTEER'], {
-      errorMap: () => ({ message: 'User type must be MEMBER, BUYER_VISITOR, or VOLUNTEER' }),
-    }),
-  }).refine((data) => data.password === data.confirmPassword, {
+    confirmPassword: z.string().optional(),
+    userType: z.enum(['MEMBER', 'BUYER_VISITOR', 'VOLUNTEER', 'VISITOR']).optional(),
+    role: z.enum(['MEMBER', 'BUYER_VISITOR', 'VOLUNTEER', 'VISITOR']).optional(),
+  }).refine((data) => !data.confirmPassword || data.password === data.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
   }),
@@ -48,5 +47,23 @@ export const googleAuthSchema = z.object({
     avatarUrl: z.string().optional(),
     userType: z.enum(['MEMBER', 'BUYER_VISITOR', 'VOLUNTEER']).optional(),
     redirectUri: z.string().optional(),
+  }),
+});
+
+export const forgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email('Invalid email address'),
+  }),
+});
+
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email('Invalid email address'),
+    code: z.string().length(6, 'OTP must be exactly 6 digits'),
+    password: z.string().min(6, 'Password must be at least 6 characters'),
+    confirmPassword: z.string().min(6, 'Confirm password must be at least 6 characters'),
+  }).refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
   }),
 });

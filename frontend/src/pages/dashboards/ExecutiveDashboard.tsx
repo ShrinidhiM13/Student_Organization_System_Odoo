@@ -188,12 +188,12 @@ export const ExecutiveDashboard: React.FC = () => {
   return (
     <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black/10 gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#74ad00]" />
-            <h1 className="text-xl font-bold text-black">Executive Governance Portal</h1>
-            <span className="text-[10px] font-mono uppercase bg-white text-black px-2.5 py-0.5 rounded-full border border-black font-semibold">
+            <span className="w-2.5 h-2.5 rounded-full bg-green-mid" />
+            <h1 className="text-xl font-bold text-black tracking-tight">Executive Governance Portal</h1>
+            <span className="text-[10px] font-mono uppercase bg-[#fafafa] text-black px-2.5 py-0.5 rounded-full border border-black/10 font-semibold">
               {(user?.role || (user as any)?.primaryRole || 'EXECUTIVE').replace('_', ' ')} Term 2025-26
             </span>
           </div>
@@ -204,17 +204,17 @@ export const ExecutiveDashboard: React.FC = () => {
 
         <button
           onClick={fetchData}
-          className="self-start sm:self-auto py-1.5 px-3.5 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-semibold text-black flex items-center gap-1.5 transition-all"
+          className="self-start sm:self-auto py-1.5 px-3.5 rounded-full border border-black/15 bg-white hover:bg-black/5 text-xs font-semibold text-black flex items-center gap-1.5 transition-all shadow-sm"
         >
           <RotateCw className="w-3.5 h-3.5" />
           Refresh Registry
         </button>
       </div>
 
-      {/* KPI Stat Cards Grid (Uniqorn Crisp Borders & Flat Palette) */}
+      {/* KPI Stat Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Treasury Balance */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-black/10 shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
               <span>Total Treasury Balance</span>
@@ -225,15 +225,15 @@ export const ExecutiveDashboard: React.FC = () => {
             </div>
           </div>
           {stats.deficitWarning && (
-            <div className="mt-3 p-2 rounded-lg bg-[#ffc60a]/15 border border-black text-[11px] text-black font-medium flex items-center gap-1.5">
+            <div className="mt-3 p-2 rounded-xl bg-yellow-light/20 border border-black/10 text-[11px] text-black font-medium flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-black shrink-0" />
-              <span>Deficit Alert: Spring Fest Cap at 82% threshold</span>
+              <span>Deficit Alert: Spring Fest Cap at 82%</span>
             </div>
           )}
         </div>
 
         {/* Active Members */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-black/10 shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
               <span>Active Members</span>
@@ -243,11 +243,11 @@ export const ExecutiveDashboard: React.FC = () => {
               {stats.activeMembers} Members
             </div>
           </div>
-          <p className="text-[11px] text-[#555555] mt-3 font-medium">+18% YoY growth across 4 campus chapters</p>
+          <p className="text-[11px] text-[#555555] mt-3 font-medium">+18% YoY growth across 4 chapters</p>
         </div>
 
         {/* Pending Verifications */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-black/10 shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
               <span>Pending Verifications</span>
@@ -257,13 +257,13 @@ export const ExecutiveDashboard: React.FC = () => {
               {verifications.length} Requests
             </div>
           </div>
-          <span className="text-[11px] text-black bg-[#ffc60a]/20 border border-black px-2.5 py-0.5 rounded-full inline-block mt-3 w-fit font-medium">
+          <span className="text-[11px] text-black bg-yellow-light/25 border border-black/10 px-2.5 py-0.5 rounded-full inline-block mt-3 w-fit font-medium">
             SLA: &lt; 24h turnaround remaining
           </span>
         </div>
 
         {/* Budget Utilization */}
-        <div className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-black/10 shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
               <span>Budget Utilization</span>
@@ -273,14 +273,14 @@ export const ExecutiveDashboard: React.FC = () => {
               {stats.budgetUtilization}%
             </div>
           </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-3 border border-black">
-            <div className="h-full bg-[#6ca2fc]" style={{ width: `${stats.budgetUtilization}%` }} />
+          <div className="w-full h-2 bg-black/5 rounded-full overflow-hidden mt-3">
+            <div className="h-full bg-accent" style={{ width: `${stats.budgetUtilization}%` }} />
           </div>
         </div>
       </div>
 
       {/* Segmented Tab Controls */}
-      <div className="border-b border-black flex gap-2 overflow-x-auto">
+      <div className="border-b border-black/10 flex gap-2 overflow-x-auto">
         {isPresident && (
           <button
             onClick={() => setActiveTab('verifications')}
@@ -304,7 +304,7 @@ export const ExecutiveDashboard: React.FC = () => {
           }`}
         >
           <Receipt className="w-4 h-4" />
-          Receipt-to-Books Expense Claims ({expenseClaims.length})
+          Expense Claims ({expenseClaims.length})
         </button>
 
         {isPresident && (
@@ -317,7 +317,7 @@ export const ExecutiveDashboard: React.FC = () => {
             }`}
           >
             <KeyRound className="w-4 h-4" />
-            Executive Role Governance & Delegation
+            Executive Governance & Delegation
           </button>
         )}
       </div>
@@ -326,8 +326,8 @@ export const ExecutiveDashboard: React.FC = () => {
       {activeTab === 'verifications' && (
         <div className="space-y-4">
           {verifications.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-xl border border-black">
-              <CheckCircle2 className="w-10 h-10 text-[#74ad00] mx-auto mb-2" />
+            <div className="text-center py-16 bg-white rounded-2xl border border-black/10">
+              <CheckCircle2 className="w-10 h-10 text-green-mid mx-auto mb-2" />
               <h3 className="text-sm font-bold text-black">Verification Queue Clear</h3>
               <p className="text-xs text-[#555555] mt-1">No pending student ID applications.</p>
             </div>
@@ -336,7 +336,7 @@ export const ExecutiveDashboard: React.FC = () => {
               {verifications.map((v) => (
                 <div
                   key={v.id}
-                  className="p-5 rounded-xl bg-white border border-black flex flex-col justify-between"
+                  className="p-5 rounded-2xl bg-white border border-black/10 shadow-card flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -344,23 +344,23 @@ export const ExecutiveDashboard: React.FC = () => {
                         <h4 className="text-sm font-bold text-black">{v.user?.name || 'Applicant'}</h4>
                         <p className="text-xs text-[#555555]">{v.user?.email}</p>
                       </div>
-                      <span className="text-[10px] font-mono bg-white text-black px-2.5 py-0.5 rounded-full border border-black font-semibold">
+                      <span className="text-[10px] font-mono bg-[#fafafa] text-black px-2.5 py-0.5 rounded-full border border-black/10 font-semibold">
                         SRN: {v.studentIdNumber || 'N/A'}
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs space-y-1">
+                    <div className="p-3 rounded-xl bg-[#fafafa] border border-black/10 text-xs space-y-1">
                       <p className="text-black">
-                        <strong>Institution:</strong> {v.collegeName}
+                        <strong className="text-[#555555]">Institution:</strong> {v.collegeName}
                       </p>
                       <p className="text-black">
-                        <strong>Department:</strong> {v.department} ({v.graduationYear})
+                        <strong className="text-[#555555]">Department:</strong> {v.department} ({v.graduationYear})
                       </p>
                     </div>
 
                     {/* ID Card preview */}
                     {v.idCardDocumentUrl && (
-                      <div className="relative h-36 rounded-lg overflow-hidden border border-black bg-slate-100 group">
+                      <div className="relative h-40 rounded-xl overflow-hidden border border-black/10 bg-[#fafafa] group">
                         <img
                           src={v.idCardDocumentUrl}
                           alt="Student ID"
@@ -371,7 +371,7 @@ export const ExecutiveDashboard: React.FC = () => {
                             href={v.idCardDocumentUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs text-white bg-black px-3.5 py-1.5 rounded-full border border-white flex items-center gap-1 font-semibold"
+                            className="text-xs text-white bg-black/90 px-3.5 py-1.5 rounded-full border border-white/20 flex items-center gap-1 font-semibold"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             View Full Resolution
@@ -381,16 +381,16 @@ export const ExecutiveDashboard: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-black flex items-center justify-end gap-2">
+                  <div className="mt-4 pt-3 border-t border-black/10 flex items-center justify-end gap-2">
                     <button
                       onClick={() => setRejectingId(v.id)}
-                      className="py-1.5 px-3.5 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-xs font-semibold transition-all"
+                      className="py-1.5 px-3.5 rounded-full border border-red-mid/20 text-red-mid hover:bg-red-mid/5 text-xs font-semibold transition-all"
                     >
                       Reject with Reason
                     </button>
                     <button
                       onClick={() => handleApproveVerification(v.id)}
-                      className="py-1.5 px-4 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black border border-black text-xs font-bold transition-all"
+                      className="py-1.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black border border-black/15 text-xs font-bold transition-all shadow-sm"
                     >
                       Approve & Grant Pass
                     </button>

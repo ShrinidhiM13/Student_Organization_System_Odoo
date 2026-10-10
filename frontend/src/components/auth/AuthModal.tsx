@@ -16,14 +16,18 @@ import {
   Award,
   ShoppingBag,
   HandHeart,
-  KeyRound
+  KeyRound,
+  DollarSign,
+  Calendar,
+  UserCheck,
+  ArrowLeft
 } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
   const { authModalOpen, authModalMode, authInitialRole, closeAuthModal, openAuthModal, addToast, setActiveTab } = useUIStore();
   const { setAuth } = useAuthStore();
 
-  const [mode, setMode] = useState<'login' | 'signup' | 'otp'>(authModalMode || 'login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'otp' | 'forgot' | 'reset'>(authModalMode || 'login');
   const [selectedRole, setSelectedRole] = useState<'MEMBER' | 'VISITOR' | 'VOLUNTEER'>(authInitialRole || 'MEMBER');
 
   // Form Fields
@@ -32,6 +36,11 @@ export const AuthModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [otp, setOtp] = useState('');
+
+  // Password Reset Fields
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
   // Loading & Error States
   const [loading, setLoading] = useState(false);
@@ -65,7 +74,7 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // Quick Seeded Account One-Click Login
+  // Quick Seeded Account One-Click Login (Clean UI without emojis)
   const handleQuickSeedLogin = async (seedEmail: string) => {
     setError(null);
     setLoading(true);
@@ -91,7 +100,7 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // Handle Signup (Submit & Request OTP)
+  // Handle Signup
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -100,8 +109,8 @@ export const AuthModal: React.FC = () => {
       setError('Passwords do not match');
       return;
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
       return;
     }
 
@@ -111,7 +120,9 @@ export const AuthModal: React.FC = () => {
         name,
         email,
         password,
+        confirmPassword,
         role: selectedRole,
+        userType: selectedRole === 'VISITOR' ? 'BUYER_VISITOR' : selectedRole,
       });
 
       addToast({
@@ -143,8 +154,8 @@ export const AuthModal: React.FC = () => {
       setAuth(user, token);
       addToast({
         type: 'success',
-        title: 'Account Activated!',
-        message: `Welcome to Skyline, ${user.name}.`,
+        title: 'Account Verified!',
+        message: 'Welcome to Skyline Student Organization.',
       });
       closeAuthModal();
       setActiveTab('dashboard');
@@ -155,7 +166,7 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // Resend OTP
+  // Resend Signup OTP
   const handleResendOtp = async () => {
     setResendingOtp(true);
     setError(null);
@@ -163,8 +174,8 @@ export const AuthModal: React.FC = () => {
       await api.post('/auth/resend-otp', { email });
       addToast({
         type: 'info',
-        title: 'OTP Resent',
-        message: 'A fresh verification code has been dispatched.',
+        title: 'New Code Dispatched',
+        message: 'A fresh 6-digit code has been sent to your email.',
       });
     } catch (err: any) {
       setError(err.response?.data?.message || 'Could not resend OTP');
@@ -173,49 +184,107 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // Real Google OAuth Flow
-  const handleGoogleOAuth = async () => {
-    setLoading(true);
+  // Handle Request Forgot Password OTP
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
+    setLoading(true);
+
     try {
-      const res = await api.get(`/auth/google/url?userType=${selectedRole}`);
-      const googleAuthUrl = res.data.data?.url;
-      if (googleAuthUrl) {
-        window.location.href = googleAuthUrl;
-      } else {
-        throw new Error('Could not retrieve Google authorization URL');
-      }
+      await api.post('/auth/forgot-password', { email });
+      addToast({
+        type: 'info',
+        title: 'Reset Code Sent',
+        message: `A 6-digit password reset OTP has been emailed to ${email}.`,
+      });
+      setMode('reset');
     } catch (err: any) {
-      setError(err.response?.data?.message || err.message || 'Google OAuth initialization failed');
+      setError(err.response?.data?.message || 'Failed to dispatch password reset code');
+    } finally {
       setLoading(false);
     }
   };
 
+  // Handle Reset Password with OTP
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (newPassword !== confirmNewPassword) {
+      setError('New passwords do not match');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await api.post('/auth/reset-password', {
+        email,
+        code: resetCode,
+        password: newPassword,
+        confirmPassword: confirmNewPassword,
+      });
+
+      addToast({
+        type: 'success',
+        title: 'Password Updated',
+        message: 'Your password has been successfully reset. Please sign in.',
+      });
+      setPassword('');
+      setMode('login');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Could not reset password. Check your OTP code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Google OAuth
+  const handleGoogleOAuth = () => {
+    api
+      .get('/auth/google/url')
+      .then((res: any) => {
+        if (res.data?.data?.url) {
+          window.location.href = res.data.data.url;
+        }
+      })
+      .catch(() => {
+        setError('Google sign-in is currently undergoing campus authorization.');
+      });
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="relative w-full max-w-lg bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header Banner */}
-        <div className="px-6 py-5 border-b border-black bg-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#6ca2fc] text-black border border-black flex items-center justify-center font-bold">
-              <ShieldCheck className="w-4 h-4" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="relative w-full max-w-md bg-white rounded-2xl border border-black/10 shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Modal Header */}
+        <div className="px-6 py-4 border-b border-black/10 bg-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-accent/20 text-black border border-black/10 flex items-center justify-center font-bold">
+              <ShieldCheck className="w-5 h-5 text-black" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-black">
+              <h3 className="text-sm font-bold text-black">
                 {mode === 'login' && 'Sign in to Skyline'}
-                {mode === 'signup' && 'Join Skyline Collegiate Community'}
+                {mode === 'signup' && 'Join Skyline Community'}
                 {mode === 'otp' && 'Verify Your Email'}
+                {mode === 'forgot' && 'Reset Your Password'}
+                {mode === 'reset' && 'Create New Password'}
               </h3>
               <p className="text-xs text-[#555555]">
-                {mode === 'login' && 'Access events, tickets, and executive management'}
+                {mode === 'login' && 'Access events, tickets, and governance'}
                 {mode === 'signup' && 'Select your participation role to get started'}
                 {mode === 'otp' && `Enter the 6-digit code sent to ${email}`}
+                {mode === 'forgot' && 'We will send a 6-digit OTP code to your email'}
+                {mode === 'reset' && 'Enter verification code and choose new password'}
               </p>
             </div>
           </div>
           <button
             onClick={closeAuthModal}
-            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white border border-black transition-all"
+            className="p-1.5 rounded-full text-black hover:bg-black/5 border border-black/10 transition-all"
           >
             <X className="w-4 h-4" />
           </button>
@@ -223,8 +292,8 @@ export const AuthModal: React.FC = () => {
 
         {/* Error Alert */}
         {error && (
-          <div className="mx-6 mt-4 p-3 rounded-lg bg-rose-50 border border-[#ee5782] text-[#ee5782] text-xs font-medium flex items-center gap-2">
-            <X className="w-4 h-4 text-[#ee5782] shrink-0" />
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 border border-red-mid/20 text-red-mid text-xs font-medium flex items-center gap-2">
+            <X className="w-4 h-4 text-red-mid shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -243,13 +312,25 @@ export const AuthModal: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="student@skylineorg.edu"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-black mb-1.5">Password</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-black">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setMode('forgot');
+                    }}
+                    className="text-[11px] font-semibold text-accent hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#555555] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -258,7 +339,7 @@ export const AuthModal: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
@@ -266,7 +347,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                 Sign In
@@ -274,7 +355,7 @@ export const AuthModal: React.FC = () => {
 
               <div className="relative my-4">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-black" />
+                  <div className="w-full border-t border-black/10" />
                 </div>
                 <div className="relative flex justify-center text-[10px] uppercase tracking-wider text-[#555555] font-bold bg-white px-3">
                   Or continue with
@@ -285,7 +366,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleGoogleOAuth}
-                className="w-full py-2.5 px-4 rounded-full border border-black bg-white hover:bg-black hover:text-white text-black text-xs font-semibold flex items-center justify-center gap-2 transition-all group"
+                className="w-full py-2.5 px-4 rounded-full border border-black/15 bg-white hover:bg-black/5 text-black text-xs font-semibold flex items-center justify-center gap-2 transition-all"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -293,50 +374,55 @@ export const AuthModal: React.FC = () => {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                 </svg>
-                Continue with Google (Bypasses OTP)
+                Continue with Google
               </button>
 
-              {/* Seed Role Quick Login Drawer */}
-              <div className="mt-5 pt-4 border-t border-black">
-                <p className="text-[11px] font-bold text-black uppercase tracking-wider mb-2 flex items-center gap-1">
+              {/* Seed Role Quick Login (Zero Emojis, Clean Lucide Icons) */}
+              <div className="mt-5 pt-4 border-t border-black/10">
+                <p className="text-[11px] font-bold text-black uppercase tracking-wider mb-2 flex items-center gap-1.5">
                   <KeyRound className="w-3.5 h-3.5 text-black" />
-                  Seed Accounts Fast Switch:
+                  Fast Switch Seed Accounts:
                 </p>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => handleQuickSeedLogin('shrinidhimfreefire@gmail.com')}
-                    className="p-2 text-left rounded-lg bg-white hover:bg-black hover:text-white border border-black text-black font-semibold transition-all"
+                    className="p-2 text-left rounded-lg bg-[#fafafa] hover:bg-black hover:text-white border border-black/10 text-black font-semibold transition-all flex items-center gap-1.5"
                   >
-                    👑 President (Shrinidhi)
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>President (Shrinidhi)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSeedLogin('anishbarke9741@gmail.com')}
-                    className="p-2 text-left rounded-lg bg-white hover:bg-black hover:text-white border border-black text-black font-semibold transition-all"
+                    className="p-2 text-left rounded-lg bg-[#fafafa] hover:bg-black hover:text-white border border-black/10 text-black font-semibold transition-all flex items-center gap-1.5"
                   >
-                    💰 Treasurer (Anish B.)
+                    <DollarSign className="w-3.5 h-3.5 shrink-0" />
+                    <span>Treasurer (Anish B.)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSeedLogin('shrinidhim9168@gmail.com')}
-                    className="p-2 text-left rounded-lg bg-white hover:bg-black hover:text-white border border-black text-black font-semibold transition-all"
+                    className="p-2 text-left rounded-lg bg-[#fafafa] hover:bg-black hover:text-white border border-black/10 text-black font-semibold transition-all flex items-center gap-1.5"
                   >
-                    🎯 Event Head (Shrinidhi 2)
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span>Event Head (Shrinidhi 2)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSeedLogin('anishsdmcbm@gmail.com')}
-                    className="p-2 text-left rounded-lg bg-white hover:bg-black hover:text-white border border-black text-black font-semibold transition-all"
+                    className="p-2 text-left rounded-lg bg-[#fafafa] hover:bg-black hover:text-white border border-black/10 text-black font-semibold transition-all flex items-center gap-1.5"
                   >
-                    🎓 Member (Anish SDM)
+                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Member (Anish SDM)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSeedLogin('arkatva.in@gmail.com')}
-                    className="col-span-2 p-2 text-left rounded-lg bg-white hover:bg-black hover:text-white border border-black text-black font-semibold transition-all"
+                    className="col-span-2 p-2 text-left rounded-lg bg-[#fafafa] hover:bg-black hover:text-white border border-black/10 text-black font-semibold transition-all flex items-center gap-1.5"
                   >
-                    🤝 Volunteer (Arkatva)
+                    <HandHeart className="w-3.5 h-3.5 shrink-0" />
+                    <span>Volunteer (Arkatva)</span>
                   </button>
                 </div>
               </div>
@@ -354,21 +440,144 @@ export const AuthModal: React.FC = () => {
             </form>
           )}
 
+          {/* ===================== FORGOT PASSWORD: REQUEST OTP ===================== */}
+          {mode === 'forgot' && (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#fafafa] border border-black/10 text-center">
+                <Mail className="w-8 h-8 text-black mx-auto mb-2" />
+                <h4 className="text-sm font-bold text-black">Reset Account Password</h4>
+                <p className="text-xs text-[#555555] mt-1">
+                  Enter your registered email address. We will dispatch a 6-digit OTP code to verify your identity.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1.5">Registered Email</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#555555] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="student@skylineorg.edu"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+                Send Reset OTP Code
+              </button>
+
+              <div className="text-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMode('login')}
+                  className="text-xs font-semibold text-black hover:underline flex items-center justify-center gap-1 mx-auto"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to Sign In
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* ===================== RESET PASSWORD: SUBMIT OTP & NEW PASSWORD ===================== */}
+          {mode === 'reset' && (
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#fafafa] border border-black/10 text-center">
+                <Clock className="w-8 h-8 text-black mx-auto mb-2" />
+                <h4 className="text-sm font-bold text-black">Enter Reset OTP</h4>
+                <p className="text-xs text-[#555555] mt-1">
+                  Enter the 6-digit code sent to <span className="font-semibold text-black">{email}</span> and specify your new password.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">6-Digit Code</label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  required
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value.trim())}
+                  placeholder="1 2 3 4 5 6"
+                  className="w-full py-2.5 text-center text-xl font-mono tracking-widest font-bold rounded-xl border border-black/20 focus:outline-none focus:border-black text-black"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">Confirm New Password</label>
+                <input
+                  type="password"
+                  required
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Re-type new password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || resetCode.length !== 6}
+                className="w-full py-2.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                Confirm & Reset Password
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMode('forgot')}
+                  className="text-[#555555] hover:text-black font-medium"
+                >
+                  ← Edit Email
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="font-bold text-black hover:underline"
+                >
+                  Resend OTP Code
+                </button>
+              </div>
+            </form>
+          )}
+
           {/* ===================== SIGNUP FORM ===================== */}
           {mode === 'signup' && (
             <form onSubmit={handleSignup} className="space-y-4">
-              {/* 3 Radio-Button Choices Required by Specification */}
+              {/* Role Selection */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-black mb-2">
-                  Select Your Participation Category:
-                </label>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {/* Choice 1: Organization Member */}
+                <label className="block text-xs font-bold text-black mb-2">Select Account Type</label>
+                <div className="space-y-2">
                   <label
-                    className={`flex items-start gap-3 p-3 rounded-xl border border-black cursor-pointer transition-all ${
+                    className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
                       selectedRole === 'MEMBER'
-                        ? 'bg-slate-50 ring-2 ring-black'
-                        : 'bg-white hover:bg-slate-50'
+                        ? 'border-black bg-[#fafafa]'
+                        : 'border-black/10 bg-white hover:bg-[#fafafa]'
                     }`}
                   >
                     <input
@@ -382,23 +591,22 @@ export const AuthModal: React.FC = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-black" />
-                        <span className="text-xs font-bold text-black">Organization Member</span>
-                        <span className="text-[10px] bg-[#6ca2fc] text-black border border-black px-2 py-0.2 rounded-full font-bold">
-                          Paid Pass & Perks
+                        <span className="text-xs font-bold text-black">Collegiate Member</span>
+                        <span className="text-[10px] bg-yellow-light/30 text-black border border-black/10 px-2 py-0.2 rounded-full font-bold">
+                          Official
                         </span>
                       </div>
                       <p className="text-[11px] text-[#555555] mt-0.5">
-                        A student applying for organizational membership with 20% ticket discounts, voting rights, and exclusive member-only summits.
+                        Access to student verification, 20% discount on conferences, voting, and leadership tracks.
                       </p>
                     </div>
                   </label>
 
-                  {/* Choice 2: Ticket / Merchandise Buyer */}
                   <label
-                    className={`flex items-start gap-3 p-3 rounded-xl border border-black cursor-pointer transition-all ${
+                    className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
                       selectedRole === 'VISITOR'
-                        ? 'bg-slate-50 ring-2 ring-black'
-                        : 'bg-white hover:bg-slate-50'
+                        ? 'border-black bg-[#fafafa]'
+                        : 'border-black/10 bg-white hover:bg-[#fafafa]'
                     }`}
                   >
                     <input
@@ -412,23 +620,22 @@ export const AuthModal: React.FC = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-1.5">
                         <ShoppingBag className="w-4 h-4 text-black" />
-                        <span className="text-xs font-bold text-black">Ticket / Merchandise Buyer</span>
-                        <span className="text-[10px] bg-[#74ad00] text-black border border-black px-2 py-0.2 rounded-full font-bold">
-                          General Public
+                        <span className="text-xs font-bold text-black">Guest / Ticket Buyer</span>
+                        <span className="text-[10px] bg-green-mid/15 text-green-mid border border-green-mid/20 px-2 py-0.2 rounded-full font-bold">
+                          General
                         </span>
                       </div>
                       <p className="text-[11px] text-[#555555] mt-0.5">
-                        General-user category for purchasing tickets to public campus conferences, gala events, and collegiate apparel without membership fees.
+                        Purchase tickets for public conferences, galas, and official campus apparel.
                       </p>
                     </div>
                   </label>
 
-                  {/* Choice 3: Volunteer */}
                   <label
-                    className={`flex items-start gap-3 p-3 rounded-xl border border-black cursor-pointer transition-all ${
+                    className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
                       selectedRole === 'VOLUNTEER'
-                        ? 'bg-slate-50 ring-2 ring-black'
-                        : 'bg-white hover:bg-slate-50'
+                        ? 'border-black bg-[#fafafa]'
+                        : 'border-black/10 bg-white hover:bg-[#fafafa]'
                     }`}
                   >
                     <input
@@ -442,13 +649,13 @@ export const AuthModal: React.FC = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-1.5">
                         <HandHeart className="w-4 h-4 text-black" />
-                        <span className="text-xs font-bold text-black">Volunteer</span>
-                        <span className="text-[10px] bg-[#ffc60a] text-black border border-black px-2 py-0.2 rounded-full font-bold">
-                          Event Crew
+                        <span className="text-xs font-bold text-black">Volunteer Crew</span>
+                        <span className="text-[10px] bg-accent/20 text-black border border-black/10 px-2 py-0.2 rounded-full font-bold">
+                          Crew
                         </span>
                       </div>
                       <p className="text-[11px] text-[#555555] mt-0.5">
-                        Apply to join event organizing crews, logistics, stage coordination, and check-in desks with verified certificate recognition.
+                        Join event organizing crews, logistics, stage management, and earn verified volunteer certificates.
                       </p>
                     </div>
                   </label>
@@ -466,7 +673,7 @@ export const AuthModal: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Aarav Sharma"
-                    className="w-full pl-10 pr-3.5 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
@@ -481,7 +688,7 @@ export const AuthModal: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="student@skylineorg.edu"
-                    className="w-full pl-10 pr-3.5 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
@@ -494,8 +701,8 @@ export const AuthModal: React.FC = () => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 8 characters"
-                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    placeholder="Min 6 characters"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
                 <div>
@@ -506,7 +713,7 @@ export const AuthModal: React.FC = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-type password"
-                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
@@ -514,7 +721,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
               >
                 {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 Create Account & Send Verification OTP
@@ -536,7 +743,7 @@ export const AuthModal: React.FC = () => {
           {/* ===================== OTP VERIFICATION FORM ===================== */}
           {mode === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-50 border border-black text-center">
+              <div className="p-4 rounded-xl bg-[#fafafa] border border-black/10 text-center">
                 <Clock className="w-8 h-8 text-black mx-auto mb-2" />
                 <h4 className="text-sm font-bold text-black">Enter 6-Digit Email Code</h4>
                 <p className="text-xs text-[#555555] mt-1">
@@ -553,14 +760,14 @@ export const AuthModal: React.FC = () => {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.trim())}
                   placeholder="1 2 3 4 5 6"
-                  className="w-full py-3 text-center text-2xl font-mono tracking-widest font-bold rounded-lg border-2 border-black focus:outline-none text-black"
+                  className="w-full py-3 text-center text-2xl font-mono tracking-widest font-bold rounded-xl border-2 border-black focus:outline-none text-black"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading || otp.length !== 6}
-                className="w-full py-2.5 px-4 rounded-full bg-[#74ad00] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
               >
                 {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 Verify Email & Complete Registration

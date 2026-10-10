@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, MapPin, Users, Ticket, HeartHandshake, ShieldAlert, Sparkles, Lock } from 'lucide-react';
+import { Calendar, MapPin, Ticket, HeartHandshake, ShieldAlert, Sparkles, Lock } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -74,24 +74,24 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   };
 
   return (
-    <div className="group rounded-xl bg-white border border-black/10 hover:border-black/25 shadow-sm transition-all duration-200 overflow-hidden flex flex-col">
+    <div className="group rounded-2xl bg-white border border-black/10 hover:border-black/25 shadow-card hover:shadow-card-hover transition-all duration-300 ease-out overflow-hidden flex flex-col">
       {/* Event Image / Header */}
-      <div className="relative h-48 w-full bg-[#fafafa] overflow-hidden border-b border-black/10">
+      <div className="relative h-52 w-full bg-[#f8fafc] overflow-hidden border-b border-black/10">
         {displayImage ? (
           <img
             src={displayImage}
             alt={event.title}
-            className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full bg-[#f5f5f5] flex items-center justify-center">
+          <div className="w-full h-full bg-[#f8fafc] flex items-center justify-center">
             <Sparkles className="w-10 h-10 text-black/20" />
           </div>
         )}
 
         {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 text-black border border-black/15 shadow-sm">
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 backdrop-blur-xs text-black border border-black/15 shadow-sm">
             {displayCategory}
           </span>
 
@@ -106,19 +106,19 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
         {/* Live Seat Status Banner */}
         <div className="absolute bottom-3 left-3 right-3">
           {isSoldOut ? (
-            <div className="px-3 py-1.5 rounded-full bg-black text-white text-xs font-bold flex items-center justify-between border border-black shadow-sm">
+            <div className="px-3 py-1.5 rounded-xl bg-black/90 backdrop-blur-xs text-white text-xs font-bold flex items-center justify-between border border-black/20 shadow-sm">
               <span className="flex items-center gap-1.5 text-yellow-light">
                 <ShieldAlert className="w-3.5 h-3.5" />
                 Sold Out
               </span>
-              <span className="text-[10px] uppercase tracking-wide text-white font-mono">
-                Seat Rescue Waitlist Available
+              <span className="text-[10px] uppercase tracking-wide text-white/80 font-mono">
+                Seat Rescue Active
               </span>
             </div>
           ) : isNearlyFull ? (
-            <div className="px-3 py-1.5 rounded-full bg-yellow-light text-black text-xs font-bold flex items-center justify-between border border-black/15 shadow-sm">
+            <div className="px-3 py-1.5 rounded-xl bg-yellow-light text-black text-xs font-bold flex items-center justify-between border border-black/15 shadow-sm">
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-red-mid" />
+                <span className="w-2 h-2 rounded-full bg-red-mid animate-pulse" />
                 Filling Fast
               </span>
               <span className="text-[10px] font-mono font-bold">
@@ -126,7 +126,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
               </span>
             </div>
           ) : (
-            <div className="px-3 py-1 rounded-full bg-white/90 text-black text-[11px] font-medium backdrop-blur-sm flex items-center justify-between border border-black/10">
+            <div className="px-3 py-1 rounded-xl bg-white/95 backdrop-blur-xs text-black text-[11px] font-medium flex items-center justify-between border border-black/10 shadow-sm">
               <span>Capacity: {event.totalCapacity}</span>
               <span className="font-mono font-bold text-green-mid">{event.availableSeats} available</span>
             </div>
@@ -135,9 +135,9 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
       </div>
 
       {/* Card Content Body */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
+      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div>
-          <h3 className="text-base font-bold text-black group-hover:text-black transition-colors line-clamp-1">
+          <h3 className="text-base font-bold text-black transition-colors line-clamp-1">
             {event.title}
           </h3>
 
@@ -146,7 +146,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
           </p>
 
           {/* Date & Location */}
-          <div className="mt-3 space-y-1.5 text-xs text-[#555555]">
+          <div className="mt-3.5 space-y-1.5 text-xs text-[#555555]">
             <div className="flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5 text-black shrink-0" />
               <span>
@@ -162,7 +162,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
         </div>
 
         {/* Occupancy Progress */}
-        <div className="space-y-1.5 pt-2 border-t border-black/5">
+        <div className="space-y-1.5 pt-3 border-t border-black/10">
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-[#555555]">Occupancy</span>
             <span className="font-mono font-bold text-black">{occupancyPercentage}%</span>
@@ -198,7 +198,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
             </div>
           </div>
 
-          {/* Buttons: Participate / Volunteer */}
+          {/* Buttons */}
           <div className="flex items-center gap-1.5">
             <button
               onClick={handleVolunteerClick}
@@ -210,10 +210,10 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
 
             <button
               onClick={handleBookClick}
-              className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border border-black/15 ${
+              className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border border-black/15 shadow-sm ${
                 isSoldOut
-                  ? 'bg-yellow-light hover:bg-yellow-mid text-black shadow-sm'
-                  : 'bg-accent hover:bg-accent/90 text-black shadow-sm'
+                  ? 'bg-yellow-light hover:bg-yellow-mid text-black'
+                  : 'bg-accent hover:bg-accent/90 text-black'
               }`}
             >
               <Ticket className="w-3.5 h-3.5 text-black" />
