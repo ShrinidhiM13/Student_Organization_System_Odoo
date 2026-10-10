@@ -1,8 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
-import { X, UserCheck, CheckCircle2, RotateCw, FileText, Building, Award } from 'lucide-react';
+import {
+  X,
+  UserCheck,
+  CheckCircle2,
+  RotateCw,
+  FileText,
+  Award,
+  Upload,
+  Image as ImageIcon,
+  Trash2,
+  Link as LinkIcon
+} from 'lucide-react';
 
 export const StudentVerificationModal: React.FC = () => {
   const { studentVerificationOpen, setStudentVerificationOpen, addToast, setMembershipPlanModalOpen } = useUIStore();
@@ -12,18 +23,82 @@ export const StudentVerificationModal: React.FC = () => {
   const [collegeName, setCollegeName] = useState(user?.collegeName || 'Skyline Institute of Technology');
   const [department, setDepartment] = useState(user?.department || 'Computer Science & Engineering');
   const [graduationYear, setGraduationYear] = useState(user?.graduationYear || 2026);
-  const [idCardDocumentUrl, setIdCardDocumentUrl] = useState('https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&q=80&w=800');
+  const [idCardDocumentUrl, setIdCardDocumentUrl] = useState(
+    'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&q=80&w=800'
+  );
+
+  // File upload state
+  const [uploading, setUploading] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [showUrlFallback, setShowUrlFallback] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   if (!studentVerificationOpen) return null;
+
+  const handleFileUpload = async (file: File) => {
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      addToast({
+        type: 'error',
+        title: 'File Too Large',
+        message: 'ID Card image must be under 10MB in size.',
+      });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    setUploading(true);
+    try {
+      const res = await api.post('/upload/id-card', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      const url = res.data.data?.url;
+      if (url) {
+        setIdCardDocumentUrl(url);
+        setUploadedFileName(file.name);
+        addToast({
+          type: 'success',
+          title: 'ID Card Uploaded',
+          message: 'Document uploaded and attached successfully.',
+        });
+      }
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Upload Failed',
+        message: err.response?.data?.message || 'Could not upload file. Try entering a URL instead.',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handleFileUpload(e.target.files[0]);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileUpload(e.dataTransfer.files[0]);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      await api.post('/verification/student/apply', {
+      await api.post('/verification/student/submit', {
         studentIdNumber,
         collegeName,
         department,
@@ -61,12 +136,13 @@ export const StudentVerificationModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="relative w-full max-w-lg bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#6ca2fc] text-black border border-black flex items-center justify-center font-bold">
-              <UserCheck className="w-4 h-4 text-black" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="relative w-full max-w-lg bg-white rounded-2xl border border-black/10 shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-black/10 bg-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-accent/20 text-black border border-black/10 flex items-center justify-center font-bold">
+              <UserCheck className="w-5 h-5 text-black" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-black">Student Verification Application</h3>
@@ -75,27 +151,27 @@ export const StudentVerificationModal: React.FC = () => {
           </div>
           <button
             onClick={handleClose}
-            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white border border-black transition-all"
+            className="p-1.5 rounded-full text-black hover:bg-black/5 border border-black/10 transition-all"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto">
+        <div className="p-6 overflow-y-auto space-y-5">
           {submitted ? (
             <div className="text-center space-y-4 py-4">
-              <div className="w-12 h-12 rounded-full bg-[#74ad00]/20 border border-black text-black mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-7 h-7 text-[#74ad00]" />
+              <div className="w-12 h-12 rounded-full bg-green-mid/20 border border-green-mid/30 text-green-mid mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7" />
               </div>
               <h4 className="text-base font-bold text-black">Application Under Review</h4>
-              <p className="text-xs text-[#555555] leading-relaxed">
-                Your student ID is queued in the <strong>President's Verification Review Queue</strong>.
-                Once approved, you will be invited to pick a membership plan and activate your Member Pass.
+              <p className="text-xs text-[#555555] leading-relaxed max-w-md mx-auto">
+                Your student ID has been queued in the <strong>President's Verification Review Queue</strong>.
+                Once approved, you will be notified to activate your official Skyline Member Pass.
               </p>
-              <div className="pt-2 flex gap-2">
+              <div className="pt-2 flex gap-3">
                 <button
                   onClick={handleClose}
-                  className="flex-1 py-2.5 rounded-full bg-white hover:bg-black hover:text-white text-black text-xs font-semibold border border-black transition-all"
+                  className="flex-1 py-2.5 rounded-full bg-white hover:bg-black/5 text-black text-xs font-semibold border border-black/15 transition-all"
                 >
                   Close
                 </button>
@@ -104,7 +180,7 @@ export const StudentVerificationModal: React.FC = () => {
                     handleClose();
                     setMembershipPlanModalOpen(true);
                   }}
-                  className="flex-1 py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black text-xs font-bold border border-black transition-all"
+                  className="flex-1 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-black text-xs font-bold border border-black/15 transition-all"
                 >
                   Preview Membership Plans
                 </button>
@@ -112,9 +188,11 @@ export const StudentVerificationModal: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs text-black flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-accent/10 border border-black/10 text-xs text-black flex items-center gap-2.5">
                 <Award className="w-4 h-4 text-black shrink-0" />
-                <span>Verified members receive 20% discounts on all flagship conferences and hackathons.</span>
+                <span className="font-medium">
+                  Verified students unlock 20% discounts on all flagship conferences and hackathons.
+                </span>
               </div>
 
               <div>
@@ -127,7 +205,7 @@ export const StudentVerificationModal: React.FC = () => {
                   value={studentIdNumber}
                   onChange={(e) => setStudentIdNumber(e.target.value)}
                   placeholder="2022BCSE1049"
-                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black font-mono uppercase focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black font-mono uppercase focus:outline-none focus:border-black transition-colors"
                 />
               </div>
 
@@ -138,8 +216,8 @@ export const StudentVerificationModal: React.FC = () => {
                   required
                   value={collegeName}
                   onChange={(e) => setCollegeName(e.target.value)}
-                  placeholder="Apex Institute of Technology"
-                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                  placeholder="Skyline Institute of Technology"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                 />
               </div>
 
@@ -151,8 +229,8 @@ export const StudentVerificationModal: React.FC = () => {
                     required
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="Computer Science"
-                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    placeholder="Computer Science & Engineering"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
                 <div>
@@ -164,35 +242,138 @@ export const StudentVerificationModal: React.FC = () => {
                     onChange={(e) => setGraduationYear(Number(e.target.value))}
                     min="2024"
                     max="2030"
-                    className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1">
-                  Student Photo ID Card (Image URL or Document)
-                </label>
-                <input
-                  type="url"
-                  required
-                  value={idCardDocumentUrl}
-                  onChange={(e) => setIdCardDocumentUrl(e.target.value)}
-                  placeholder="https://cloud.skylineorg.edu/id-cards/photo.jpg"
-                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
-                />
-                <p className="text-[10px] text-[#555555] mt-1">
-                  Upload an image showing your photo, college seal, and active academic year.
-                </p>
+              {/* ID Card File Upload Section */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-black">
+                    Student Photo ID Card
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowUrlFallback(!showUrlFallback)}
+                    className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium"
+                  >
+                    <LinkIcon className="w-3 h-3" />
+                    {showUrlFallback ? 'Upload File Instead' : 'Enter URL Instead'}
+                  </button>
+                </div>
+
+                {!showUrlFallback ? (
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+
+                    {idCardDocumentUrl ? (
+                      <div className="p-3 rounded-xl border border-black/15 bg-[#fafafa] flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="w-12 h-12 rounded-lg bg-black/5 overflow-hidden shrink-0 border border-black/10">
+                            <img
+                              src={idCardDocumentUrl}
+                              alt="ID Preview"
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-black truncate">
+                              {uploadedFileName || 'Photo ID Card Attached'}
+                            </p>
+                            <p className="text-[10px] text-green-mid font-medium flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Ready for submission
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                            className="px-2.5 py-1 text-xs font-medium text-black bg-white border border-black/15 rounded-lg hover:bg-black/5 transition-colors"
+                          >
+                            Replace
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIdCardDocumentUrl('');
+                              setUploadedFileName(null);
+                            }}
+                            className="p-1 text-red-mid hover:bg-red-mid/10 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={handleDrop}
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors ${
+                          uploading
+                            ? 'border-accent bg-accent/5'
+                            : 'border-black/20 hover:border-black/40 bg-[#fafafa]'
+                        }`}
+                      >
+                        {uploading ? (
+                          <div className="flex flex-col items-center gap-2 py-2">
+                            <RotateCw className="w-6 h-6 animate-spin text-black" />
+                            <p className="text-xs font-semibold text-black">Uploading ID Card document...</p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1.5 py-1">
+                            <div className="w-9 h-9 rounded-full bg-black/5 flex items-center justify-center">
+                              <Upload className="w-4 h-4 text-black" />
+                            </div>
+                            <p className="text-xs font-semibold text-black">
+                              Click to upload or drag & drop student ID
+                            </p>
+                            <p className="text-[10px] text-[#555555]">
+                              PNG, JPG, WebP, or PDF up to 10MB
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="url"
+                      required
+                      value={idCardDocumentUrl}
+                      onChange={(e) => setIdCardDocumentUrl(e.target.value)}
+                      placeholder="https://cloud.skylineorg.edu/id-cards/photo.jpg"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-black/15 text-xs text-black focus:outline-none focus:border-black transition-colors"
+                    />
+                    <p className="text-[10px] text-[#555555] mt-1">
+                      Direct HTTPS link to your photo ID document
+                    </p>
+                  </div>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                disabled={loading || uploading || !idCardDocumentUrl}
+                className="w-full py-3 rounded-full bg-accent hover:bg-accent/90 text-black font-bold text-xs border border-black/15 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
               >
                 {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                Submit for Executive Review
+                Submit ID for Executive Verification
               </button>
             </form>
           )}

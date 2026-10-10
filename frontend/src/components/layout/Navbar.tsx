@@ -37,15 +37,10 @@ export const Navbar: React.FC = () => {
             <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-white border border-black/10 shadow-sm transition-transform">
               <ShieldCheck className="w-5 h-5 text-black" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
+              <div>
                 <span className="font-bold text-lg text-black tracking-tight">SKYLINE</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-light/20 text-black border border-black/10">
-                  SAC 2026
-                </span>
+                <p className="text-[11px] text-[#555555] font-medium">Student Organization System</p>
               </div>
-              <p className="text-[11px] text-[#555555] font-medium">Student Organization System</p>
-            </div>
           </button>
 
           {/* Desktop Navigation Links */}

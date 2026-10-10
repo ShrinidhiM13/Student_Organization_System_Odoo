@@ -26,11 +26,18 @@ export class AuthService {
     email: string;
     password: string;
     confirmPassword?: string;
-    userType?: string;
-    role?: string;
+    userType?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER' | 'VISITOR';
+    role?: 'MEMBER' | 'BUYER_VISITOR' | 'VOLUNTEER' | 'VISITOR';
   }) {
-    const rawType = data.userType || data.role || 'MEMBER';
-    const effectiveRole: Role = rawType === 'VISITOR' ? Role.BUYER_VISITOR : (rawType as Role);
+    let effectiveRole: Role = Role.MEMBER;
+    const rawRole = data.userType || data.role;
+    if (rawRole === 'VISITOR' || rawRole === 'BUYER_VISITOR') {
+      effectiveRole = Role.BUYER_VISITOR;
+    } else if (rawRole === 'VOLUNTEER') {
+      effectiveRole = Role.VOLUNTEER;
+    } else {
+      effectiveRole = Role.MEMBER;
+    }
 
     const existingUser = await prisma.user.findUnique({
       where: { email: data.email.toLowerCase() },
@@ -89,6 +96,10 @@ export class AuthService {
         expiresAt,
       },
     });
+
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE SIGNUP OTP CODE]: ${otp} for ${data.email}`);
+    console.log(`======================================================\n`);
 
     // Send OTP via SMTP
     await sendEmail({
@@ -227,6 +238,10 @@ export class AuthService {
         expiresAt,
       },
     });
+
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE RESENT OTP CODE]: ${otp} for ${email}`);
+    console.log(`======================================================\n`);
 
     await sendEmail({
       to: email.toLowerCase(),
@@ -538,6 +553,126 @@ export class AuthService {
       studentApplication: user.studentApplication || null,
       volunteerApplication: user.volunteerApplication || null,
       createdAt: user.createdAt,
+    };
+  }
+
+  async forgotPassword(email: string) {
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      throw new NotFoundError('No user account registered with this email address.');
+    }
+
+    const otp = generateSixDigitOtp();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // Invalidate existing reset OTPs
+    await prisma.otpCode.updateMany({
+      where: { email: normalizedEmail, type: OtpType.PASSWORD_RESET, consumed: false },
+      data: { consumed: true },
+    });
+
+    // Create new OTP
+    await prisma.otpCode.create({
+      data: {
+        email: normalizedEmail,
+        code: otp,
+        type: OtpType.PASSWORD_RESET,
+        expiresAt,
+      },
+    });
+
+    console.log(`\n======================================================`);
+    console.log(`🔑 [SKYLINE PASSWORD RESET OTP CODE]: ${otp} for ${normalizedEmail}`);
+    console.log(`======================================================\n`);
+
+    // Send email with OTP
+    await sendEmail({
+      to: normalizedEmail,
+      subject: 'Skyline - Password Reset Verification Code',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Skyline Student Organization</h2>
+          <p style="color: #475569; font-size: 15px;">You requested a password reset for your Skyline account. Use the verification code below:</p>
+          <div style="background-color: #f1f5f9; padding: 16px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1e40af; border-radius: 6px; margin: 24px 0;">
+            ${otp}
+          </div>
+          <p style="color: #64748b; font-size: 13px;">This code will expire in 10 minutes. If you did not request this reset, your account is secure and you can ignore this email.</p>
+        </div>
+      `,
+    });
+
+    return {
+      email: normalizedEmail,
+      message: 'Password reset code has been sent to your email.',
+    };
+  }
+
+  async resetPassword(data: { email: string; code: string; password: string }) {
+    const normalizedEmail = data.email.toLowerCase().trim();
+    const otpRecord = await prisma.otpCode.findFirst({
+      where: {
+        email: normalizedEmail,
+        type: OtpType.PASSWORD_RESET,
+        consumed: false,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otpRecord) {
+      throw new BadRequestError('No active password reset code found for this email.');
+    }
+
+    if (otpRecord.expiresAt < new Date()) {
+      await prisma.otpCode.update({
+        where: { id: otpRecord.id },
+        data: { consumed: true },
+      });
+      throw new BadRequestError('Password reset code has expired. Please request a new one.');
+    }
+
+    if (otpRecord.attempts >= 3) {
+      await prisma.otpCode.update({
+        where: { id: otpRecord.id },
+        data: { consumed: true },
+      });
+      throw new BadRequestError('Maximum attempts exceeded. Please request a new password reset code.');
+    }
+
+    if (otpRecord.code !== data.code) {
+      await prisma.otpCode.update({
+        where: { id: otpRecord.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new BadRequestError(`Invalid verification code. ${2 - otpRecord.attempts} attempts remaining.`);
+    }
+
+    // Mark OTP consumed
+    await prisma.otpCode.update({
+      where: { id: otpRecord.id },
+      data: { consumed: true },
+    });
+
+    // Update password
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const updatedUser = await prisma.user.update({
+      where: { email: normalizedEmail },
+      data: { passwordHash },
+    });
+
+    await logAudit({
+      actorId: updatedUser.id,
+      action: 'PASSWORD_RESET',
+      entityType: 'USER',
+      entityId: updatedUser.id,
+      newState: { passwordResetAt: new Date().toISOString() },
+    });
+
+    return {
+      message: 'Password has been reset successfully. You can now sign in with your new password.',
     };
   }
 }

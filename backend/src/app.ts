@@ -16,6 +16,7 @@ import merchandiseRoutes from './modules/merchandise/merchandise.routes';
 import financeRoutes from './modules/finance/finance.routes';
 import contentRoutes from './modules/content/content.routes';
 import handoverRoutes from './modules/handover/handover.routes';
+import uploadRoutes from './modules/upload/upload.routes';
 
 const app = express();
 
@@ -57,6 +58,7 @@ app.use('/api/merchandise', merchandiseRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api/handover', handoverRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // 404 handler
 app.use((req, res) => {
