@@ -13,25 +13,25 @@ Every student association eventually encounters the bottleneck of popularity: yo
 ### Transparent Allocation & Zero Waste
 
 This year, the Skyline Executive Board committed to complete algorithmic transparency:
-1. **Tiered Pricing:** $20 for active dues-paying members, $40 for general campus admission.
+1. **Tiered Pricing:** ₹199 for active dues-paying members, ₹399 for general campus admission.
 2. **First-Come, First-Served Waitlisting:** Strictly capped at 20% of total capacity (40 slots) to avoid false hope.
 3. **Automated Seat Rescue:** The moment an attendee cancels, their refund processes directly through the payment gateway, and the seat is immediately offered to position #1 in the queue.
 
 ### Budget Breakdown
 
 Running a gala requires strict financial discipline:
-- Venue & Audio/Visual: $1,250
-- Catering & Refreshments: $2,800
-- Photography & Program Print: $450
-- Projected Gross Ticket Revenue: $5,200
+- Venue & Audio/Visual: ₹12,500
+- Catering & Refreshments: ₹28,000
+- Photography & Program Print: ₹4,500
+- Projected Gross Ticket Revenue: ₹52,000
 
 By keeping our books transparent and linking receipts directly to our digital ledger, every club member can see exactly how student dues are reinvested into our community.`,
     coverImage: "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=1200&q=80",
     author: {
       id: "usr-01",
-      name: "Marcus Thorne",
+      name: "Aarav Sharma",
       avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
-      role: "Gala Committee Chair",
+      role: "President & Organizing Chair",
     },
     category: "Event Recap",
     tags: ["Events", "Budgeting", "Gala", "Seat Rescue"],

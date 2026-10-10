@@ -117,7 +117,7 @@ export default function FundraisingTasksPage() {
                   ></div>
                 </div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <span>$0</span>
+                  <span>₹0</span>
                   <span>Target: {formatCurrency(camp.targetAmount)}</span>
                 </div>
               </div>

@@ -50,26 +50,26 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
   // Sample OCR presets for realistic testing
   const samplePresets = [
     {
-      title: "Sample 1: Costco Catering Receipt ($320.50 - Potential Duplicate)",
+      title: "Sample 1: Campus Food Court Catering (₹4,500.00 - Potential Duplicate)",
       url: "https://images.unsplash.com/photo-1554415707-9e4299b9cf91?auto=format&fit=crop&w=800&q=80",
-      merchant: "Costco Wholesale #482",
-      amt: "320.50",
-      tax: "26.44",
+      merchant: "Campus Food Court Catering",
+      amt: "4500.00",
+      tax: "225.00",
       date: "2026-10-08",
       cat: "Catering" as const,
       budget: "Event Refreshments",
-      ocr: "COSTCO WHOLESALE #482\nDATE: 10/08/2026 14:22\n12X BAKERY PLATTER $189.90\n6X SPARKLING WATER $45.00\nSUBTOTAL $294.06\nTAX: $26.44\nTOTAL: $320.50",
+      ocr: "CAMPUS FOOD COURT\nDATE: 08/10/2026 14:22\n350X MIDNIGHT SNACK KITS: Rs. 3850.00\nTEA & COFFEE: Rs. 425.00\nGST (5%): Rs. 225.00\nTOTAL: Rs. 4500.00\nUPI REF: 9028471928",
     },
     {
-      title: "Sample 2: Office Depot Flyers & Banners ($145.20)",
+      title: "Sample 2: PrintHub Digital Press Banners (₹2,400.00)",
       url: "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?auto=format&fit=crop&w=800&q=80",
-      merchant: "Office Depot #110",
-      amt: "145.20",
-      tax: "11.98",
+      merchant: "PrintHub Digital Press",
+      amt: "2400.00",
+      tax: "288.00",
       date: "2026-10-07",
       cat: "Marketing" as const,
       budget: "Promotional Signage",
-      ocr: "OFFICE DEPOT #110\nDATE: 10/07/2026\n2X RETRACTABLE VINYL BANNER $110.00\n50X FULL COLOR FLYERS $23.22\nTAX: $11.98\nTOTAL: $145.20",
+      ocr: "PRINTHUB DIGITAL PRESS\nDATE: 07/10/2026\n2X RETRACTABLE VINYL BANNERS: Rs. 1600.00\n50X STANDING FLYERS: Rs. 512.00\nGST (12%): Rs. 288.00\nTOTAL: Rs. 2400.00",
     },
   ];
 
@@ -125,14 +125,14 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
 
     // Check duplicate heuristic
     let duplicateWarning = undefined;
-    if (merchantName.toLowerCase().includes("costco") && parseFloat(amount) === 320.5) {
+    if (merchantName.toLowerCase().includes("food court") && parseFloat(amount) === 4500) {
       duplicateWarning = {
         matchedExpenseId: "EXP-889",
         merchantMatch: true,
         amountMatch: true,
         dateMatch: false,
-        confidenceScore: 92,
-        warningReason: "High Similarity Alert: An expense at 'Costco Wholesale' for identical amount $320.50 was submitted on Oct 4 by Marcus Thorne (EXP-889). Please verify this is not a duplicate submission.",
+        confidenceScore: 94,
+        warningReason: "High Similarity Alert: An expense at 'Campus Food Court' for identical amount ₹4,500.00 was submitted on Oct 4 by Rohan Verma (EXP-889). Please verify this is not a duplicate submission.",
       };
     }
 
@@ -228,7 +228,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
                       className="text-left p-3 rounded-xl border border-slate-200 hover:border-[#0879E8] hover:bg-blue-50/50 transition-all text-xs space-y-1"
                     >
                       <p className="font-bold text-slate-900">{preset.merchant}</p>
-                      <p className="text-[11px] text-slate-500 font-semibold">${preset.amt} • {preset.cat}</p>
+                      <p className="text-[11px] text-slate-500 font-semibold">₹{preset.amt} • {preset.cat}</p>
                     </button>
                   ))}
                 </div>

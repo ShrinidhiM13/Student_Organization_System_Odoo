@@ -17,6 +17,7 @@ import { asyncHandler } from "../../shared/utils/async-handler.util";
 const router = Router();
 
 // Public: List active campaigns
+router.get("/", asyncHandler(fundraisingController.list));
 router.get("/campaigns", asyncHandler(fundraisingController.list));
 
 // Public: Get campaign details

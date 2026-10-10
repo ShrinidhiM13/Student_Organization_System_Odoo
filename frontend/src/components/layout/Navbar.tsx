@@ -4,23 +4,19 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/context/AuthContext";
-import { RoleType } from "@/types";
-import { 
-  Menu, 
-  X, 
-  Layers, 
-  Sparkles, 
-  ShieldCheck, 
+import {
+  Menu,
+  X,
   ArrowRight,
+  ShieldCheck,
   User as UserIcon,
-  ChevronDown
+  LogIn,
 } from "lucide-react";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
-  const { user, currentRole, switchRole, isAuthenticated } = useAuth();
+  const { user, currentRole, isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
   const navLinks = [
     { label: "Overview", href: "/" },
@@ -30,8 +26,6 @@ export const Navbar: React.FC = () => {
     { label: "About", href: "/about" },
     { label: "Contact", href: "/contact" },
   ];
-
-  const roles: RoleType[] = ["PRESIDENT", "TREASURER", "EVENT_MANAGER", "VOLUNTEER", "MEMBER", "GUEST"];
 
   return (
     <header className="sticky top-0 z-50 bg-[#F4F9FF]/90 backdrop-blur-md border-b border-[#E2E8F0] transition-all">
@@ -74,55 +68,40 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Right Action & Role Switcher */}
+          {/* Right Action & Auth Navigation */}
           <div className="hidden md:flex items-center gap-3">
-            {/* Interactive Demo Role Switcher */}
-            <div className="relative">
-              <button
-                onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] shadow-sm text-xs font-semibold text-[#102B4C] hover:border-[#0879E8] transition-colors"
-                title="Switch demo role to test different permissions"
-              >
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
-                <span>Role: <strong className="text-[#0879E8]">{currentRole}</strong></span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              </button>
-
-              {roleDropdownOpen && (
-                <div 
-                  className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50"
-                  onMouseLeave={() => setRoleDropdownOpen(false)}
-                >
-                  <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                    Switch Test Persona
-                  </div>
-                  {roles.map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => {
-                        switchRole(r);
-                        setRoleDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-blue-50 transition-colors ${
-                        currentRole === r ? "text-[#0879E8] bg-blue-50/50" : "text-slate-700"
-                      }`}
-                    >
-                      <span>{r}</span>
-                      {currentRole === r && <ShieldCheck className="w-3.5 h-3.5 text-[#0879E8]" />}
-                    </button>
-                  ))}
+            {isAuthenticated ? (
+              <>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] shadow-sm text-xs font-semibold text-[#102B4C]">
+                  <span className="w-2 h-2 rounded-full bg-[#16A34A]"></span>
+                  <span>Portal: <strong className="text-[#0879E8]">{currentRole}</strong></span>
                 </div>
-              )}
-            </div>
-
-            {/* Dashboard / Auth Links */}
-            <Link
-              href="/app"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#102B4C] hover:bg-[#0b1e35] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all"
-            >
-              <span>Management Console</span>
-              <ArrowRight className="w-4 h-4 text-[#D8F36A]" />
-            </Link>
+                <Link
+                  href="/app"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#102B4C] hover:bg-[#0b1e35] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all"
+                >
+                  <span>Student Org Console</span>
+                  <ArrowRight className="w-4 h-4 text-[#D8F36A]" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-[#0879E8] hover:bg-white/80 transition-all flex items-center gap-1.5"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Log In</span>
+                </Link>
+                <Link
+                  href="/login"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0879E8] hover:bg-blue-600 text-white text-xs sm:text-sm font-bold shadow-md transition-all"
+                >
+                  <span>Join CampusHub</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -144,44 +123,33 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-6 space-y-2">
+        <div className="md:hidden border-b border-[#E2E8F0] bg-white px-4 pt-2 pb-6 space-y-2 animate-in slide-in-from-top-2">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-base font-semibold text-slate-800 hover:bg-blue-50"
+              className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#0879E8]"
             >
               {link.label}
             </Link>
           ))}
-          <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
-              Switch Test Role:
-            </div>
-            <div className="grid grid-cols-3 gap-1 px-1">
-              {roles.map((r) => (
-                <button
-                  key={r}
-                  onClick={() => switchRole(r)}
-                  className={`text-[11px] font-bold px-2 py-1.5 rounded-lg border text-center transition-all ${
-                    currentRole === r
-                      ? "bg-[#102B4C] text-[#D8F36A] border-[#102B4C]"
-                      : "bg-slate-50 text-slate-600 border-slate-200"
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
+          <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+            <Link
+              href="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full py-2.5 rounded-xl bg-[#0879E8] text-white text-center text-xs font-bold"
+            >
+              Log In to CampusHub
+            </Link>
             <Link
               href="/app"
               onClick={() => setMobileMenuOpen(false)}
-              className="w-full text-center mt-3 py-3 rounded-xl bg-[#0879E8] text-white font-bold text-sm shadow-md"
+              className="w-full py-2.5 rounded-xl bg-[#102B4C] text-[#D8F36A] text-center text-xs font-bold"
             >
-              Enter Management Console
+              Open Management Console
             </Link>
           </div>
         </div>

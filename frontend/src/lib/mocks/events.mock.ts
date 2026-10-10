@@ -44,7 +44,7 @@ export const MOCK_EVENTS: EventItem[] = [
     id: "evt-hackathon-2026",
     title: "Collegiate AI & Product Hackathon",
     slug: "collegiate-ai-product-hackathon",
-    description: "36 hours of building software solutions for university life and community impact. Mentorship from alumni tech leaders, $5,000 prize pool.",
+    description: "36 hours of building software solutions for university life and community impact. Mentorship from alumni tech leaders, ₹50,000 cash prizes.",
     category: "Competition",
     coverImage: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=80",
     startDate: "2026-11-06T09:00:00Z",
@@ -113,7 +113,7 @@ export const MOCK_EVENTS: EventItem[] = [
     organizer: "Executive Board",
     isPublished: true,
     isArchived: true,
-    recapSummary: "Over 110 attendees joined in person. Recorded session archived in Club Memory vault. Raised $1,400 for leadership scholarships.",
+    recapSummary: "Over 110 attendees joined in person. Recorded session archived in Club Memory vault. Raised ₹14,000 for leadership scholarships.",
     galleryImages: [
       "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=800&q=80",
@@ -140,7 +140,7 @@ export const MOCK_EVENTS: EventItem[] = [
     organizer: "Skyline Arts & Culture",
     isPublished: true,
     isArchived: true,
-    recapSummary: "385 verified attendees checked in at the door. Signed up 142 new paying members on site. Gross revenue: $6,820.",
+    recapSummary: "385 verified attendees checked in at the door. Signed up 142 new paying members on site. Gross revenue: ₹68,200.",
     galleryImages: [
       "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=800&q=80",

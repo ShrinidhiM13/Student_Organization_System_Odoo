@@ -82,7 +82,7 @@ export const SeatRescueQueueView: React.FC<SeatRescueQueueViewProps> = ({ event 
         {
           timestamp: new Date().toLocaleTimeString(),
           title: `Seat Rescued: Allocated to ${newlyAllocated.userName}`,
-          detail: `Confirmed attendee cancelled. Refund of $45.00 initiated via payment provider. Seat allocated to ${newlyAllocated.userEmail} (Queue #${nextInLine.position} -> CLAIMED).`,
+          detail: `Confirmed attendee cancelled. Refund of ₹499.00 initiated via payment provider. Seat allocated to ${newlyAllocated.userEmail} (Queue #${nextInLine.position} -> CLAIMED).`,
           badge: "RESCUED",
         },
         ...prev,

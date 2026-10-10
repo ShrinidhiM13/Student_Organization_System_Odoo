@@ -3,52 +3,86 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/context/AuthContext";
+import { useAuth, ROLE_DEMO_CREDENTIALS } from "@/lib/context/AuthContext";
 import { RoleType } from "@/types";
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, quickLoginAsRole } = useAuth();
   const [roleType, setRoleType] = useState<"STUDENT" | "ADMIN">("STUDENT");
-  const [email, setEmail] = useState("student@university.edu");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState("member@skyline.org");
+  const [password, setPassword] = useState("Skyline@2026");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [activeQuickRole, setActiveQuickRole] = useState<RoleType | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleRoleChange = (role: "STUDENT" | "ADMIN") => {
     setRoleType(role);
+    setErrorMessage(null);
     if (role === "STUDENT") {
-      setEmail("student@university.edu");
+      setEmail("member@skyline.org");
+      setPassword("Skyline@2026");
     } else {
-      setEmail("m.thorne@campus.edu");
+      setEmail("president@skyline.org");
+      setPassword("Skyline@2026");
     }
   };
 
-  const handleGoogleOneTap = () => {
+  const handleQuickRoleSelect = async (role: RoleType) => {
+    const cred = ROLE_DEMO_CREDENTIALS.find((c) => c.role === role);
+    if (!cred) return;
+    setEmail(cred.email);
+    setPassword(cred.password);
+    setActiveQuickRole(role);
+    setErrorMessage(null);
     setLoading(true);
-    setTimeout(() => {
-      login("alex.morgan@campus.edu", "MEMBER");
-      router.push("/app");
-    }, 400);
+
+    try {
+      const success = await quickLoginAsRole(role);
+      if (success) {
+        router.push("/app");
+      } else {
+        setErrorMessage("Login failed. Please verify backend connection.");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Login failed unexpectedly.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleGoogleOneTap = async () => {
+    // Quick demo 1-tap using standard Student Member persona
+    await handleQuickRoleSelect("MEMBER");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     setLoading(true);
-    const assignedRole: RoleType = roleType === "ADMIN" ? "PRESIDENT" : "MEMBER";
-    setTimeout(() => {
-      login(email, assignedRole);
-      router.push("/app");
-    }, 400);
+
+    try {
+      const success = await login(email, password);
+      if (success) {
+        router.push("/app");
+      } else {
+        setErrorMessage("Invalid email or password. Use demo password 'Skyline@2026'.");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 md:p-6 lg:p-8 bg-[#EAF4FF] text-slate-900 antialiased font-sans">
       {/* Main Authentication Card */}
       <main
-        className="w-full max-w-[1080px] min-h-[720px] bg-white rounded-[24px] border border-white shadow-card-elevated overflow-hidden flex flex-col lg:flex-row relative z-10"
+        className="w-full max-w-[1120px] min-h-[740px] bg-white rounded-[24px] border border-white shadow-card-elevated overflow-hidden flex flex-col lg:flex-row relative z-10"
         data-purpose="auth-container"
       >
         {/* Left Showcase Panel */}
@@ -138,9 +172,9 @@ export default function LoginPage() {
             {/* Student Community Counter Pill */}
             <div className="mt-4 bg-white/90 backdrop-blur-md px-4 py-2 rounded-full border border-white/80 shadow-md flex items-center space-x-2.5">
               <div className="flex -space-x-1.5 overflow-hidden">
-                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-blue-500 text-white font-bold text-[10px] ring-2 ring-white">AM</span>
-                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500 text-white font-bold text-[10px] ring-2 ring-white">SL</span>
-                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-purple-500 text-white font-bold text-[10px] ring-2 ring-white">RK</span>
+                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-blue-500 text-white font-bold text-[10px] ring-2 ring-white">AS</span>
+                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500 text-white font-bold text-[10px] ring-2 ring-white">PP</span>
+                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-purple-500 text-white font-bold text-[10px] ring-2 ring-white">RD</span>
               </div>
               <span className="text-xs font-bold text-[#102B4C]">Join 4.8k+ Students</span>
             </div>
@@ -162,16 +196,24 @@ export default function LoginPage() {
         </section>
 
         {/* Right Auth Panel */}
-        <section className="lg:w-[56%] w-full bg-white p-8 lg:p-11 flex flex-col justify-between" data-purpose="auth-form-container">
+        <section className="lg:w-[56%] w-full bg-white p-7 lg:p-10 flex flex-col justify-between" data-purpose="auth-form-container">
           <div>
             {/* Heading Block */}
-            <header className="mb-5">
+            <header className="mb-4">
               <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Welcome Back!</h1>
               <p className="text-sm text-gray-500 mt-1">Log in to continue your campus journey and manage your club activities.</p>
             </header>
 
+            {/* Error Notification Banner */}
+            {errorMessage && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
             {/* User Role Switcher Tabs */}
-            <div className="bg-gray-100/90 p-1 rounded-xl flex items-center mb-6" data-purpose="role-segmented-tab" role="tablist">
+            <div className="bg-gray-100/90 p-1 rounded-xl flex items-center mb-4" data-purpose="role-segmented-tab" role="tablist">
               <button
                 type="button"
                 role="tab"
@@ -207,20 +249,54 @@ export default function LoginPage() {
               </button>
             </div>
 
+            {/* Quick Login Demo Role Selector Strip */}
+            <div className="mb-4 p-3 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-slate-50 border border-blue-100 rounded-2xl" data-purpose="quick-role-picker">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                  Quick Login Demo Accounts (Indian DB)
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium">1-Click Instant Session</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {ROLE_DEMO_CREDENTIALS.map((cred) => (
+                  <button
+                    key={cred.role}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleQuickRoleSelect(cred.role)}
+                    className={`text-left p-2 rounded-xl border text-xs transition-all cursor-pointer ${
+                      activeQuickRole === cred.role
+                        ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                        : "bg-white text-slate-800 border-slate-200/90 hover:border-blue-300 hover:bg-blue-50/50"
+                    }`}
+                  >
+                    <div className="font-bold truncate text-[11px] flex items-center justify-between">
+                      <span>{cred.badge}</span>
+                    </div>
+                    <div className={`text-[10px] truncate mt-0.5 ${activeQuickRole === cred.role ? "text-blue-100" : "text-slate-500"}`}>
+                      {cred.name}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Google Login Option with preview user chip */}
-            <div className="mb-5" data-purpose="social-login">
+            <div className="mb-4" data-purpose="social-login">
               <button
                 type="button"
                 onClick={handleGoogleOneTap}
+                disabled={loading}
                 className="w-full flex items-center justify-between px-4 py-2.5 border border-gray-300 hover:border-gray-400 rounded-xl bg-white hover:bg-gray-50/80 shadow-sm smooth-transition group cursor-pointer"
               >
                 <div className="flex items-center space-x-3 text-left overflow-hidden">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-600 to-amber-800 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
-                    AM
+                    RD
                   </div>
                   <div className="truncate">
-                    <p className="text-xs font-semibold text-slate-900 leading-tight group-hover:text-[#0879E8]">Continue as Alex Morgan</p>
-                    <p className="text-[11px] text-gray-500 truncate">alex.morgan@campus.edu</p>
+                    <p className="text-xs font-semibold text-slate-900 leading-tight group-hover:text-[#0879E8]">Continue as Rahul Deshmukh</p>
+                    <p className="text-[11px] text-gray-500 truncate">member@skyline.org</p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-1.5 pl-2 flex-shrink-0">
@@ -238,15 +314,15 @@ export default function LoginPage() {
             </div>
 
             {/* Divider Line */}
-            <div className="relative my-5 flex items-center justify-center">
+            <div className="relative my-4 flex items-center justify-center">
               <div className="border-t border-gray-200 w-full"></div>
               <span className="bg-white px-3 text-xs font-medium text-gray-400 uppercase tracking-wider absolute">OR</span>
             </div>
 
             {/* Credentials Form */}
-            <form onSubmit={handleSubmit} className="space-y-4" data-purpose="credentials-form">
+            <form onSubmit={handleSubmit} className="space-y-3.5" data-purpose="credentials-form">
               <div>
-                <label className="block text-xs font-semibold text-slate-800 mb-1.5" htmlFor="campus-email">
+                <label className="block text-xs font-semibold text-slate-800 mb-1" htmlFor="campus-email">
                   College or Student Email <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -254,14 +330,14 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@university.edu or club@campus.edu"
+                  placeholder="student@skyline.org or president@skyline.org"
                   required
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0879E8]/20 focus:border-[#0879E8] transition outline-none placeholder:text-gray-400 text-slate-900"
                 />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-slate-800" htmlFor="campus-password">
                     Password <span className="text-rose-500">*</span>
                   </label>
@@ -275,7 +351,7 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
+                    placeholder="Enter your password (e.g. Skyline@2026)"
                     required
                     className="w-full pl-3.5 pr-10 py-2.5 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0879E8]/20 focus:border-[#0879E8] transition outline-none placeholder:text-gray-400 text-slate-900"
                   />
@@ -290,17 +366,20 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-[#0879E8] focus:ring-[#0879E8] cursor-pointer"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-xs text-gray-600 cursor-pointer">
-                  Keep me logged in on this device
-                </label>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center">
+                  <input
+                    id="remember-me"
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-[#0879E8] focus:ring-[#0879E8] cursor-pointer"
+                  />
+                  <label htmlFor="remember-me" className="ml-2 block text-xs text-gray-600 cursor-pointer">
+                    Keep me logged in on this device
+                  </label>
+                </div>
+                <span className="text-[11px] text-slate-400 font-mono">Demo: Skyline@2026</span>
               </div>
 
               <button
@@ -308,14 +387,14 @@ export default function LoginPage() {
                 disabled={loading}
                 className="w-full py-3 px-4 bg-[#0879E8] hover:bg-[#0665c4] text-white font-semibold text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
               >
-                <span>{loading ? "Logging in..." : "Log In to CampusHub"}</span>
+                <span>{loading ? "Authenticating with Server..." : "Log In to CampusHub"}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
           </div>
 
           {/* Footer Block */}
-          <div className="mt-6 pt-5 border-t border-gray-100 text-center space-y-2">
+          <div className="mt-5 pt-4 border-t border-gray-100 text-center space-y-1.5">
             <p className="text-xs text-gray-500">
               Don&apos;t have an account?{" "}
               <Link href="/register" className="font-semibold text-[#0879E8] hover:underline">

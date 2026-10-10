@@ -159,12 +159,12 @@ export default function FinancesPage() {
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Treasury Reserve
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#0879E8]/10 text-[#0879E8] flex items-center justify-center">
-              <DollarSign className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-[#0879E8]/10 text-[#0879E8] flex items-center justify-center font-bold text-sm">
+              ₹
             </div>
           </div>
           <div className="text-2xl font-black text-[#102B4C]">
-            ${dynamicNetBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            ₹{dynamicNetBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] font-medium text-emerald-600 mt-1 flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -183,7 +183,7 @@ export default function FinancesPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-emerald-600">
-            +${dynamicTotalIncome.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            +₹{dynamicTotalIncome.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
             Dues, ticket sales, merch & donations
@@ -201,7 +201,7 @@ export default function FinancesPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-[#FF786B]">
-            -${dynamicTotalExpense.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            -₹{dynamicTotalExpense.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
             Reimbursements & venue operations
@@ -245,7 +245,7 @@ export default function FinancesPage() {
           <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100">
             <div className="text-[11px] font-bold text-blue-900">Ticket Sales</div>
             <div className="text-base font-extrabold text-[#0879E8] mt-0.5">
-              ${MOCK_FINANCIAL_SUMMARY.ticketSalesTotal.toLocaleString()}
+              ₹{MOCK_FINANCIAL_SUMMARY.ticketSalesTotal.toLocaleString("en-IN")}
             </div>
             <div className="text-[10px] text-blue-700 font-semibold mt-1">50.6% of income</div>
           </div>
@@ -253,7 +253,7 @@ export default function FinancesPage() {
           <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
             <div className="text-[11px] font-bold text-emerald-900">Membership Dues</div>
             <div className="text-base font-extrabold text-emerald-700 mt-0.5">
-              ${MOCK_FINANCIAL_SUMMARY.duesCollected.toLocaleString()}
+              ₹{MOCK_FINANCIAL_SUMMARY.duesCollected.toLocaleString("en-IN")}
             </div>
             <div className="text-[10px] text-emerald-700 font-semibold mt-1">26.1% of income</div>
           </div>
@@ -261,7 +261,7 @@ export default function FinancesPage() {
           <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
             <div className="text-[11px] font-bold text-amber-900">Merchandise Store</div>
             <div className="text-base font-extrabold text-amber-800 mt-0.5">
-              ${MOCK_FINANCIAL_SUMMARY.merchSalesTotal.toLocaleString()}
+              ₹{MOCK_FINANCIAL_SUMMARY.merchSalesTotal.toLocaleString("en-IN")}
             </div>
             <div className="text-[10px] text-amber-800 font-semibold mt-1">15.3% of income</div>
           </div>
@@ -269,7 +269,7 @@ export default function FinancesPage() {
           <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-100">
             <div className="text-[11px] font-bold text-rose-900">OCR Reimbursements</div>
             <div className="text-base font-extrabold text-[#FF786B] mt-0.5">
-              ${MOCK_FINANCIAL_SUMMARY.reimbursementsProcessed.toLocaleString()}
+              ₹{MOCK_FINANCIAL_SUMMARY.reimbursementsProcessed.toLocaleString("en-IN")}
             </div>
             <div className="text-[10px] text-rose-800 font-semibold mt-1">52.8% of expenses</div>
           </div>
@@ -414,8 +414,8 @@ export default function FinancesPage() {
                         isIncome ? "text-emerald-600" : "text-[#FF786B]"
                       }`}
                     >
-                      {isIncome ? "+" : "-"}$
-                      {Math.abs(row.amount).toLocaleString("en-US", {
+                      {isIncome ? "+" : "-"}₹
+                      {Math.abs(row.amount).toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
                       })}
                     </td>
@@ -549,9 +549,9 @@ export default function FinancesPage() {
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1">Amount ($ USD)</label>
+                <label className="block text-slate-700 mb-1">Amount (₹ INR)</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
                   <input
                     type="number"
                     step="0.01"

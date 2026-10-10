@@ -111,7 +111,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                    Ledger Balanced: $12,480.50
+                    Ledger Balanced: ₹75,600.00
                   </span>
                   <Link
                     href="/app"
