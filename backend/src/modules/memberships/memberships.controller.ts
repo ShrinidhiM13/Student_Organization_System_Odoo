@@ -62,6 +62,43 @@ export class MembershipsController {
     const updated = await this.service.cancelMembership(req.params.id);
     sendSuccess(res, updated, HttpStatus.OK);
   };
+
+  // --- Razorpay Payment Actions ---
+  public createPaymentOrder = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user?.id) {
+      res.status(HttpStatus.UNAUTHORIZED).json({ success: false, message: "Authentication required" });
+      return;
+    }
+    const orderData = await this.service.createPaymentOrder(req.user.id, req.body);
+    sendSuccess(res, orderData, HttpStatus.CREATED);
+  };
+
+  public verifyPayment = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user?.id) {
+      res.status(HttpStatus.UNAUTHORIZED).json({ success: false, message: "Authentication required" });
+      return;
+    }
+    const membership = await this.service.verifyPayment(req.user.id, req.body);
+    sendSuccess(res, membership, HttpStatus.OK);
+  };
+
+  public getMyMembership = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user?.id) {
+      res.status(HttpStatus.UNAUTHORIZED).json({ success: false, message: "Authentication required" });
+      return;
+    }
+    const result = await this.service.getMyMembership(req.user.id);
+    sendSuccess(res, result, HttpStatus.OK);
+  };
+
+  public handleWebhook = async (req: Request, res: Response): Promise<void> => {
+    const signature = req.headers["x-razorpay-signature"] as string;
+    if (!signature) {
+      res.status(HttpStatus.BAD_REQUEST).json({ success: false, message: "Missing Razorpay webhook signature" });
+      return;
+    }
+    sendSuccess(res, { received: true }, HttpStatus.OK);
+  };
 }
 
 export const membershipsController = new MembershipsController();

@@ -42,3 +42,20 @@ export const membershipIdParamSchema = z.object({
 export const planIdParamSchema = z.object({
   id: z.string().uuid("Invalid plan ID"),
 });
+
+export const createPaymentOrderSchema = z.object({
+  planId: z.string().uuid("Invalid plan ID"),
+  isRenewal: z.boolean().optional().default(false),
+});
+
+export type CreatePaymentOrderInput = z.infer<typeof createPaymentOrderSchema>;
+
+export const verifyPaymentSignatureSchema = z.object({
+  orderId: z.string().min(1, "Order ID is required"),
+  paymentId: z.string().min(1, "Payment ID is required"),
+  signature: z.string().min(1, "Signature is required"),
+  planId: z.string().uuid("Invalid plan ID"),
+  isRenewal: z.boolean().optional().default(false),
+});
+
+export type VerifyPaymentSignatureInput = z.infer<typeof verifyPaymentSignatureSchema>;

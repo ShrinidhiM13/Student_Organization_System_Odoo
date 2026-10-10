@@ -302,3 +302,41 @@ export interface LedgerEntry {
   amount: number;
   referenceId?: string;
 }
+
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  description?: string;
+  durationMonths: number;
+  price: number | string;
+  currency: string;
+  isActive: boolean;
+  perks?: string;
+}
+
+export interface MembershipRecord {
+  id: string;
+  memberId: string;
+  planId: string;
+  startDate: string;
+  endDate: string;
+  status: "ACTIVE" | "PENDING_PAYMENT" | "EXPIRED" | "CANCELLED";
+  autoRenew: boolean;
+  paymentId?: string;
+  plan?: MembershipPlan;
+}
+
+export interface MemberProfile {
+  id: string;
+  userId?: string;
+  membershipNumber: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  studentId?: string;
+  department?: string;
+  yearOfStudy?: number;
+  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "GRADUATED";
+  joinDate: string;
+  memberships?: MembershipRecord[];
+}

@@ -7,6 +7,8 @@ import {
   queryMembershipSchema,
   membershipIdParamSchema,
   planIdParamSchema,
+  createPaymentOrderSchema,
+  verifyPaymentSignatureSchema,
 } from "./memberships.schema";
 import { validateRequest } from "../../shared/middleware/validate.middleware";
 import {
@@ -16,6 +18,25 @@ import {
 import { asyncHandler } from "../../shared/utils/async-handler.util";
 
 const router = Router();
+
+// --- Razorpay Payment & Current User Routes (must precede /:id) ---
+router.get("/my", authenticate, asyncHandler(membershipsController.getMyMembership));
+
+router.post(
+  "/create-order",
+  authenticate,
+  validateRequest({ body: createPaymentOrderSchema }),
+  asyncHandler(membershipsController.createPaymentOrder)
+);
+
+router.post(
+  "/verify-payment",
+  authenticate,
+  validateRequest({ body: verifyPaymentSignatureSchema }),
+  asyncHandler(membershipsController.verifyPayment)
+);
+
+router.post("/webhook", asyncHandler(membershipsController.handleWebhook));
 
 // --- Plans Routes ---
 router.get("/plans", asyncHandler(membershipsController.listPlans));

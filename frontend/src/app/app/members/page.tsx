@@ -1,22 +1,60 @@
 "use client";
 
-import React, { useState } from "react";
-import { User } from "@/types";
-import { MOCK_MEMBERS } from "@/lib/mocks/members.mock";
+import React, { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/lib/context/AuthContext";
+import { User, MembershipPlan, MembershipRecord, MemberProfile } from "@/types";
+import { membersApi } from "@/lib/api/members.api";
+import { membershipsApi, CreateOrderResponse, MyMembershipResponse } from "@/lib/api/memberships.api";
 import {
   Users,
   QrCode,
   CheckCircle2,
   XCircle,
   Search,
-  Plus,
-  ShieldCheck,
   Calendar,
-  Sparkles,
+  CreditCard,
+  ShieldCheck,
+  RefreshCw,
+  Clock,
+  ArrowRight,
+  AlertCircle,
+  Check,
 } from "lucide-react";
 
+const loadRazorpayScript = (): Promise<boolean> => {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+    if ((window as any).Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
+
 export default function MembersManagementPage() {
-  const [members, setMembers] = useState<User[]>(MOCK_MEMBERS);
+  const { user } = useAuth();
+
+  // Active tab state
+  const [activeTab, setActiveTab] = useState<"plans" | "directory" | "checkin">("plans");
+
+  // Real Database State
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [myMembershipData, setMyMembershipData] = useState<MyMembershipResponse | null>(null);
+  const [directoryMembers, setDirectoryMembers] = useState<User[]>([]);
+  const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+  const [isLoadingDirectory, setIsLoadingDirectory] = useState(true);
+  const [isLoadingMyMembership, setIsLoadingMyMembership] = useState(true);
+
+  // Search and Door Validator State
   const [search, setSearch] = useState("");
   const [qrInput, setQrInput] = useState("");
   const [qrScanResult, setQrScanResult] = useState<{
@@ -25,23 +63,163 @@ export default function MembersManagementPage() {
     message: string;
   } | null>(null);
 
-  const filteredMembers = members.filter(
-    (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      m.email.toLowerCase().includes(search.toLowerCase()) ||
-      m.studentId?.toLowerCase().includes(search.toLowerCase()) ||
-      m.membershipId?.toLowerCase().includes(search.toLowerCase())
-  );
+  // Payment State
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentSuccessMessage, setPaymentSuccessMessage] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
+  // Fetch real membership plans from MySQL backend
+  const fetchPlans = useCallback(async () => {
+    try {
+      setIsLoadingPlans(true);
+      const data = await membershipsApi.getPlans();
+      setPlans(data);
+    } catch (err) {
+      console.error("Failed to load membership plans:", err);
+    } finally {
+      setIsLoadingPlans(false);
+    }
+  }, []);
+
+  // Fetch current user's real membership from MySQL backend
+  const fetchMyMembership = useCallback(async () => {
+    try {
+      setIsLoadingMyMembership(true);
+      const data = await membershipsApi.getMyMembership();
+      setMyMembershipData(data);
+    } catch (err) {
+      console.error("Failed to load user membership:", err);
+    } finally {
+      setIsLoadingMyMembership(false);
+    }
+  }, []);
+
+  // Fetch real members directory from MySQL backend
+  const fetchDirectory = useCallback(async () => {
+    try {
+      setIsLoadingDirectory(true);
+      const data = await membersApi.getMembers();
+      setDirectoryMembers(data);
+    } catch (err) {
+      console.error("Failed to load members directory:", err);
+    } finally {
+      setIsLoadingDirectory(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPlans();
+    fetchMyMembership();
+    fetchDirectory();
+    loadRazorpayScript();
+  }, [fetchPlans, fetchMyMembership, fetchDirectory]);
+
+  // Initiate Razorpay Checkout
+  const handleInitiatePayment = async (plan: MembershipPlan, isRenewal = false) => {
+    setPaymentError(null);
+    setPaymentSuccessMessage(null);
+    setIsProcessingPayment(true);
+    setSelectedPlanId(plan.id);
+
+    try {
+      const isScriptLoaded = await loadRazorpayScript();
+      if (!isScriptLoaded) {
+        throw new Error("Razorpay Checkout SDK failed to load. Please check your internet connection.");
+      }
+
+      // Step 1: Request backend order creation using trusted DB price
+      const orderData: CreateOrderResponse | null = await membershipsApi.createPaymentOrder(plan.id, isRenewal);
+      if (!orderData) {
+        throw new Error("Unable to create payment order on the server.");
+      }
+
+      // Step 2: Configure Razorpay Checkout options
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency || "INR",
+        name: "Skyline Student Association",
+        description: `${plan.name} (${plan.durationMonths} Months)`,
+        order_id: orderData.orderId,
+        prefill: {
+          name: user?.name || orderData.member?.fullName || "",
+          email: user?.email || orderData.member?.email || "",
+          contact: user?.phone || "",
+        },
+        theme: {
+          color: "#0879E8",
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessingPayment(false);
+            setSelectedPlanId(null);
+          },
+        },
+        handler: async (response: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            setIsProcessingPayment(true);
+            // Step 3: Cryptographic backend payment verification and activation
+            const activatedMembership = await membershipsApi.verifyPayment({
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+              planId: plan.id,
+              isRenewal,
+            });
+
+            setPaymentSuccessMessage(
+              `Payment verified successfully. Membership is ACTIVE until ${new Date(
+                activatedMembership.endDate
+              ).toLocaleDateString()}. (Payment Ref: ${response.razorpay_payment_id})`
+            );
+
+            // Reload user membership and directory from MySQL
+            await fetchMyMembership();
+            await fetchDirectory();
+          } catch (verificationErr: any) {
+            setPaymentError(
+              verificationErr.message || "Payment verification failed on the server. Please contact support."
+            );
+          } finally {
+            setIsProcessingPayment(false);
+            setSelectedPlanId(null);
+          }
+        },
+      };
+
+      const razorpayInstance = new (window as any).Razorpay(options);
+      razorpayInstance.on("payment.failed", (failedResponse: any) => {
+        setPaymentError(
+          failedResponse.error?.description || "Payment failed or was cancelled by the payment gateway."
+        );
+        setIsProcessingPayment(false);
+        setSelectedPlanId(null);
+      });
+
+      razorpayInstance.open();
+    } catch (err: any) {
+      setPaymentError(err.message || "An unexpected error occurred while initiating payment.");
+      setIsProcessingPayment(false);
+      setSelectedPlanId(null);
+    }
+  };
+
+  // Door QR Code / ID Validator
   const handleSimulateQrScan = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!qrInput) return;
+    if (!qrInput.trim()) return;
 
-    const matched = members.find(
+    const query = qrInput.trim().toLowerCase();
+    const matched = directoryMembers.find(
       (m) =>
-        m.studentId?.toLowerCase() === qrInput.toLowerCase() ||
-        m.membershipId?.toLowerCase() === qrInput.toLowerCase() ||
-        m.email.toLowerCase() === qrInput.toLowerCase()
+        m.studentId?.toLowerCase() === query ||
+        m.membershipId?.toLowerCase() === query ||
+        m.email.toLowerCase() === query
     );
 
     if (matched) {
@@ -49,7 +227,7 @@ export default function MembersManagementPage() {
         setQrScanResult({
           success: true,
           user: matched,
-          message: `Active Member Verified! Welcome, ${matched.name}. Benefits and event discounts apply.`,
+          message: `Active Member Verified. Welcome, ${matched.name}. Benefits and event discounts apply.`,
         });
       } else {
         setQrScanResult({
@@ -66,126 +244,286 @@ export default function MembersManagementPage() {
     }
   };
 
+  const filteredMembers = directoryMembers.filter(
+    (m) =>
+      m.name.toLowerCase().includes(search.toLowerCase()) ||
+      m.email.toLowerCase().includes(search.toLowerCase()) ||
+      m.studentId?.toLowerCase().includes(search.toLowerCase()) ||
+      m.membershipId?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const activeMembership = myMembershipData?.activeMembership;
+  const isMemberActive = activeMembership?.status === "ACTIVE" && new Date(activeMembership.endDate) > new Date();
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
+      {/* Top Header */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-100 text-blue-900">
-              Core Module
+              Governance & Dues
             </span>
             <span className="text-xs font-semibold text-slate-500">
-              Community Management
+              Skyline Student Association
             </span>
           </div>
           <h1 className="text-2xl font-black text-[#102B4C] mt-1">
-            Member Directory & QR Check-In
+            Membership Management & Gateway
           </h1>
           <p className="text-xs text-slate-600">
-            Track student registrations, dues status, benefits, and verify memberships in seconds at event doors.
+            Real-time membership plans, online Razorpay dues payment, automated ledger synchronization, and attendance validation.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-            142 Total Members
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5" />
+            <span>{directoryMembers.length} Registered Members</span>
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Side: Interactive QR Door Validator */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-[#0879E8]" />
-              <span>Door Check-in QR Simulator</span>
-            </h3>
-            <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full">
-              Live Validator
-            </span>
-          </div>
+      {/* Navigation Tabs */}
+      <div className="flex border-b border-slate-200 gap-2">
+        <button
+          onClick={() => setActiveTab("plans")}
+          className={`pb-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === "plans"
+              ? "border-[#0879E8] text-[#0879E8]"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <CreditCard className="w-4 h-4" />
+          <span>Plans & Dues Payment</span>
+        </button>
 
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Scan a student's mobile QR code or enter their Student ID / Membership ID to verify their active membership in under a second.
-          </p>
+        <button
+          onClick={() => setActiveTab("directory")}
+          className={`pb-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === "directory"
+              ? "border-[#0879E8] text-[#0879E8]"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Member Directory</span>
+        </button>
 
-          <form onSubmit={handleSimulateQrScan} className="space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Student ID or Membership Card ID
-              </label>
-              <input
-                type="text"
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-                placeholder="e.g. STU-89210 or SKY-2026-001"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:ring-2 focus:ring-[#0879E8]/20 focus:border-[#0879E8] outline-none"
-              />
-            </div>
+        <button
+          onClick={() => setActiveTab("checkin")}
+          className={`pb-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === "checkin"
+              ? "border-[#0879E8] text-[#0879E8]"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <QrCode className="w-4 h-4" />
+          <span>Door Verification</span>
+        </button>
+      </div>
 
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#0879E8] hover:bg-[#025ec4] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>Verify & Check In</span>
-            </button>
-          </form>
-
-          {/* Quick Preset Buttons for Test Demo */}
-          <div className="pt-2 border-t border-slate-100 space-y-1.5">
-            <span className="text-[10px] font-bold uppercase text-slate-400">
-              Try Sample IDs:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setQrInput("STU-89210")}
-                className="text-[11px] font-mono px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700"
-              >
-                STU-89210 (Active)
-              </button>
-              <button
-                type="button"
-                onClick={() => setQrInput("STU-81093")}
-                className="text-[11px] font-mono px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-700"
-              >
-                STU-81093 (Expired)
-              </button>
-            </div>
-          </div>
-
-          {/* Scan Result */}
-          {qrScanResult && (
-            <div
-              className={`p-4 rounded-2xl text-xs space-y-2 animate-in fade-in ${
-                qrScanResult.success
-                  ? "bg-emerald-50 border border-emerald-200 text-emerald-900"
-                  : "bg-red-50 border border-red-200 text-red-900"
-              }`}
-            >
-              <div className="flex items-center gap-2 font-bold">
-                {qrScanResult.success ? (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                ) : (
-                  <XCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-                )}
-                <span>{qrScanResult.success ? "Check-in Approved" : "Check-in Blocked"}</span>
-              </div>
-              <p className="text-[11px] leading-relaxed">{qrScanResult.message}</p>
-              {qrScanResult.user && (
-                <div className="pt-2 border-t border-emerald-200/60 text-[11px]">
-                  <strong>ID:</strong> {qrScanResult.user.membershipId} • <strong>Status:</strong> {qrScanResult.user.membershipStatus}
-                </div>
-              )}
-            </div>
-          )}
+      {/* Notifications */}
+      {paymentSuccessMessage && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <span className="font-semibold">{paymentSuccessMessage}</span>
         </div>
+      )}
 
-        {/* Right Side: Members Directory List */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+      {paymentError && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+          <span className="font-semibold">{paymentError}</span>
+        </div>
+      )}
+
+      {/* TAB 1: MEMBERSHIP PLANS & PAYMENT */}
+      {activeTab === "plans" && (
+        <div className="space-y-6">
+          {/* Current Membership Status Card */}
+          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Account Standing
+                </span>
+                <h3 className="text-base font-bold text-slate-900">
+                  {myMembershipData?.member?.fullName || user?.name || "Student Account"}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {myMembershipData?.member?.email || user?.email}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                    isMemberActive
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {isMemberActive ? "Active" : activeMembership ? activeMembership.status : "No Active Plan"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-xs">
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                  Membership Number
+                </span>
+                <span className="font-mono font-bold text-slate-800 text-sm">
+                  {myMembershipData?.member?.membershipNumber || "Pending Assignment"}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                  Current Plan
+                </span>
+                <span className="font-bold text-slate-800 text-sm">
+                  {activeMembership?.plan?.name || "None Selected"}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                  Valid Until
+                </span>
+                <span className="font-bold text-slate-800 text-sm">
+                  {activeMembership?.endDate
+                    ? new Date(activeMembership.endDate).toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "Not Applicable"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Membership Plans Grid */}
+          <div>
+            <div className="mb-4">
+              <h2 className="text-lg font-bold text-[#102B4C]">Available Membership Plans</h2>
+              <p className="text-xs text-slate-600">
+                Select an official organization membership plan to complete payment via Razorpay. All dues are securely deposited into the association treasury.
+              </p>
+            </div>
+
+            {isLoadingPlans ? (
+              <div className="p-8 text-center bg-white rounded-3xl border border-slate-200">
+                <RefreshCw className="w-6 h-6 animate-spin text-[#0879E8] mx-auto mb-2" />
+                <p className="text-xs font-semibold text-slate-600">Loading verified membership plans from database...</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {plans.map((plan) => {
+                  const isCurrentPlan = activeMembership?.planId === plan.id && isMemberActive;
+                  const priceFormatted = Number(plan.price).toLocaleString("en-IN");
+                  const perksList = plan.perks ? plan.perks.split(",").map((p) => p.trim()) : [];
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`bg-white rounded-3xl border p-6 flex flex-col justify-between transition-all ${
+                        isCurrentPlan
+                          ? "border-[#0879E8] ring-2 ring-[#0879E8]/20 shadow-md"
+                          : "border-slate-200 shadow-sm hover:border-slate-300"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                            {plan.durationMonths} Months Duration
+                          </span>
+                          {isCurrentPlan && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
+                              Current Plan
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="text-base font-bold text-slate-900 mb-1">
+                          {plan.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 leading-relaxed mb-4 min-h-[36px]">
+                          {plan.description || "Official membership plan for Skyline Student Association."}
+                        </p>
+
+                        <div className="border-t border-b border-slate-100 py-4 mb-4">
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-2xl font-black text-[#102B4C]">
+                              INR {priceFormatted}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-400">
+                              / {plan.durationMonths} mos
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 mb-6">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                            Included Benefits:
+                          </span>
+                          {perksList.length > 0 ? (
+                            perksList.map((perk, i) => (
+                              <div key={i} className="flex items-start gap-2 text-xs text-slate-700">
+                                <Check className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0" />
+                                <span>{perk}</span>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="flex items-start gap-2 text-xs text-slate-700">
+                              <Check className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0" />
+                              <span>Full voting and association rights</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isProcessingPayment || !plan.isActive}
+                        onClick={() => handleInitiatePayment(plan, Boolean(isCurrentPlan))}
+                        className={`w-full py-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                          isCurrentPlan
+                            ? "bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+                            : "bg-[#0879E8] hover:bg-[#025ec4] text-white shadow-md"
+                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                      >
+                        {isProcessingPayment && selectedPlanId === plan.id ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>Processing Gateway Order...</span>
+                          </>
+                        ) : isCurrentPlan ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Renew Membership Plan</span>
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Subscribe via Razorpay</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: REAL MEMBER DIRECTORY */}
+      {activeTab === "directory" && (
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/50">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -193,57 +531,176 @@ export default function MembersManagementPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by student name, ID, or email..."
-                className="w-full pl-9 pr-3.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0879E8]"
+                placeholder="Search registered members by name, student ID, email, or card number..."
+                className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0879E8]"
               />
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100 flex-1 overflow-y-auto">
-            {filteredMembers.map((member) => (
-              <div
-                key={member.id}
-                className="p-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#102B4C] text-[#D8F36A] font-bold flex items-center justify-center text-xs flex-shrink-0">
-                    {member.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold text-slate-900 text-xs">{member.name}</p>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
-                        {member.studentId}
+          {isLoadingDirectory ? (
+            <div className="p-8 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin text-[#0879E8] mx-auto mb-2" />
+              <p className="text-xs font-semibold text-slate-600">Loading members from MySQL...</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 flex-1 overflow-y-auto">
+              {filteredMembers.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  No members matched your search criteria.
+                </div>
+              ) : (
+                filteredMembers.map((member) => (
+                  <div
+                    key={member.id}
+                    className="p-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-[#102B4C] text-white font-bold flex items-center justify-center text-xs flex-shrink-0">
+                        {member.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-slate-900 text-xs">{member.name}</p>
+                          {member.studentId && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                              {member.studentId}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500">{member.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <div className="text-right hidden sm:block">
+                        <span className="text-[10px] font-bold text-slate-400 block">
+                          Card #{member.membershipId || "SSA-2026"}
+                        </span>
+                        {member.membershipValidUntil && (
+                          <span className="text-[11px] font-semibold text-slate-600">
+                            Valid until {new Date(member.membershipValidUntil).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${
+                          member.membershipStatus === "ACTIVE"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {member.membershipStatus}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">{member.email}</p>
                   </div>
-                </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
-                <div className="flex items-center gap-3">
-                  <div className="text-right hidden sm:block">
-                    <span className="text-[10px] font-bold text-slate-400 block">
-                      Card #{member.membershipId}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-600">
-                      Valid through {member.membershipValidUntil || "2027-05-31"}
-                    </span>
-                  </div>
-                  <span
-                    className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
-                      member.membershipStatus === "ACTIVE"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {member.membershipStatus}
-                  </span>
-                </div>
+      {/* TAB 3: DOOR QR / ID CHECK-IN VALIDATOR */}
+      {activeTab === "checkin" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#0879E8]" />
+                <span>Door Check-in Validator</span>
+              </h3>
+              <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full">
+                Live Scanner
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Verify student dues standing for event entrance. Enter Student ID, Membership Card Number, or student email.
+            </p>
+
+            <form onSubmit={handleSimulateQrScan} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Student ID or Membership Card Number
+                </label>
+                <input
+                  type="text"
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="e.g. SSA-2026-MEMB-05 or member@skyline.org"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:ring-2 focus:ring-[#0879E8]/20 focus:border-[#0879E8] outline-none"
+                />
               </div>
-            ))}
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#0879E8] hover:bg-[#025ec4] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Verify & Check In</span>
+              </button>
+            </form>
+
+            <div className="pt-2 border-t border-slate-100 space-y-1.5">
+              <span className="text-[10px] font-bold uppercase text-slate-400">
+                Quick Test IDs (From Database):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {directoryMembers.slice(0, 3).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setQrInput(m.membershipId || m.email)}
+                    className="text-[11px] font-mono px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700"
+                  >
+                    {m.membershipId || m.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            {qrScanResult ? (
+              <div
+                className={`p-6 rounded-3xl border text-xs space-y-3 h-full flex flex-col justify-center ${
+                  qrScanResult.success
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-red-50 border-red-200 text-red-900"
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  {qrScanResult.success ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                  ) : (
+                    <XCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+                  )}
+                  <span>{qrScanResult.success ? "Check-in Approved" : "Check-in Blocked"}</span>
+                </div>
+                <p className="text-xs leading-relaxed">{qrScanResult.message}</p>
+                {qrScanResult.user && (
+                  <div className="pt-3 border-t border-emerald-200/60 text-xs space-y-1">
+                    <p>
+                      <strong>Member:</strong> {qrScanResult.user.name}
+                    </p>
+                    <p>
+                      <strong>Card ID:</strong> {qrScanResult.user.membershipId}
+                    </p>
+                    <p>
+                      <strong>Status:</strong> {qrScanResult.user.membershipStatus}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="p-6 rounded-3xl border border-dashed border-slate-200 bg-slate-50/50 text-slate-400 text-xs h-full flex flex-col items-center justify-center text-center">
+                <QrCode className="w-8 h-8 text-slate-300 mb-2" />
+                <p>Scanner standby. Enter an ID on the left to validate member status.</p>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -139,4 +139,161 @@ describe("Memberships API Integration Tests", () => {
       expect(res.body.data.status).toBe("ACTIVE");
     });
   });
+
+  describe("GET /api/v1/memberships/my", () => {
+    it("should reject unauthenticated request (401)", async () => {
+      const res = await request(app).get("/api/v1/memberships/my");
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("should return membership details for authenticated user (200)", async () => {
+      vi.spyOn(membershipsService, "getMyMembership").mockResolvedValueOnce({
+        member: {
+          id: "mem-uuid-1",
+          fullName: "Rahul Deshmukh",
+          email: "member@campus.edu",
+          membershipNumber: "SSA-2026-MEMB-05",
+          status: "ACTIVE",
+          joinDate: new Date(),
+        } as any,
+        activeMembership: {
+          id: "sub-uuid-1",
+          memberId: "mem-uuid-1",
+          planId: "22222222-2222-2222-2222-222222222222",
+          startDate: new Date(),
+          endDate: new Date(Date.now() + 365 * 24 * 3600 * 1000),
+          status: "ACTIVE",
+          autoRenew: false,
+          plan: {
+            id: "22222222-2222-2222-2222-222222222222",
+            name: "Annual Student Membership",
+            price: new Prisma.Decimal(499),
+            durationMonths: 12,
+            currency: "INR",
+            isActive: true,
+          } as any,
+        } as any,
+        memberships: [],
+      });
+
+      const res = await request(app)
+        .get("/api/v1/memberships/my")
+        .set("Authorization", `Bearer ${memberToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.member.membershipNumber).toBe("SSA-2026-MEMB-05");
+      expect(res.body.data.activeMembership.status).toBe("ACTIVE");
+    });
+  });
+
+  describe("POST /api/v1/memberships/create-order", () => {
+    it("should reject unauthenticated request (401)", async () => {
+      const res = await request(app)
+        .post("/api/v1/memberships/create-order")
+        .send({ planId: "22222222-2222-2222-2222-222222222222" });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("should reject invalid planId format (422)", async () => {
+      const res = await request(app)
+        .post("/api/v1/memberships/create-order")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send({ planId: "not-a-uuid" });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("should create a Razorpay order with trusted DB price (201)", async () => {
+      vi.spyOn(membershipsService, "createPaymentOrder").mockResolvedValueOnce({
+        orderId: "order_test_12345",
+        amount: 49900,
+        currency: "INR",
+        keyId: "rzp_test_public_key",
+        plan: {
+          id: "22222222-2222-2222-2222-222222222222",
+          name: "Annual Student Membership",
+          price: 499,
+          currency: "INR",
+          durationMonths: 12,
+        },
+        member: {
+          id: "mem-uuid-1",
+          fullName: "Rahul Deshmukh",
+          email: "member@campus.edu",
+          membershipNumber: "SSA-2026-MEMB-05",
+        },
+      });
+
+      const res = await request(app)
+        .post("/api/v1/memberships/create-order")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send({ planId: "22222222-2222-2222-2222-222222222222" });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.orderId).toBe("order_test_12345");
+      expect(res.body.data.amount).toBe(49900);
+      expect(res.body.data.keyId).toBe("rzp_test_public_key");
+    });
+  });
+
+  describe("POST /api/v1/memberships/verify-payment", () => {
+    it("should reject missing signature fields (422)", async () => {
+      const res = await request(app)
+        .post("/api/v1/memberships/verify-payment")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send({
+          orderId: "order_test_12345",
+          // paymentId missing
+          signature: "some_sig",
+          planId: "22222222-2222-2222-2222-222222222222",
+        });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("should verify payment and activate membership (200)", async () => {
+      vi.spyOn(membershipsService, "verifyPayment").mockResolvedValueOnce({
+        id: "membership-active-1",
+        memberId: "mem-uuid-1",
+        planId: "22222222-2222-2222-2222-222222222222",
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 365 * 24 * 3600 * 1000),
+        status: "ACTIVE",
+        autoRenew: false,
+        paymentId: "pay-db-id-1",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        plan: {
+          id: "22222222-2222-2222-2222-222222222222",
+          name: "Annual Student Membership",
+        } as any,
+        member: {
+          id: "mem-uuid-1",
+          fullName: "Rahul Deshmukh",
+        } as any,
+      });
+
+      const res = await request(app)
+        .post("/api/v1/memberships/verify-payment")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send({
+          orderId: "order_test_12345",
+          paymentId: "pay_test_67890",
+          signature: "valid_hmac_sha256_signature_hex",
+          planId: "22222222-2222-2222-2222-222222222222",
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.status).toBe("ACTIVE");
+      expect(res.body.data.id).toBe("membership-active-1");
+    });
+  });
 });

@@ -4,11 +4,15 @@ import {
   UpdateMembershipPlanInput,
   SubscribeMembershipInput,
   QueryMembershipInput,
+  CreatePaymentOrderInput,
+  VerifyPaymentSignatureInput,
 } from "./memberships.schema";
 import { NotFoundError } from "../../shared/errors/not-found-error";
 import { ConflictError } from "../../shared/errors/conflict-error";
 import { BadRequestError } from "../../shared/errors/bad-request-error";
 import { Prisma } from "@prisma/client";
+import { razorpayGateway } from "../../infrastructure/payments";
+import { logger } from "../../config/logger";
 
 export class MembershipsService {
   // --- Plans Management ---
@@ -266,6 +270,307 @@ export class MembershipsService {
     return prisma.membership.update({
       where: { id },
       data: { status: "CANCELLED" },
+    });
+  }
+
+  // --- Razorpay Payment & Member Auto-Linking ---
+
+  public async ensureMemberForUser(userId: string) {
+    let member = await prisma.member.findUnique({
+      where: { userId },
+      include: {
+        memberships: {
+          include: { plan: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (member) return member;
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundError("User account not found");
+    }
+
+    // Check if member with user email exists
+    member = await prisma.member.findUnique({
+      where: { email: user.email },
+      include: {
+        memberships: {
+          include: { plan: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (member) {
+      return prisma.member.update({
+        where: { id: member.id },
+        data: { userId: user.id },
+        include: {
+          memberships: {
+            include: { plan: true },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+      });
+    }
+
+    const membershipNumber = `SSA-2026-MEMB-${Date.now().toString().slice(-4)}`;
+    return prisma.member.create({
+      data: {
+        membershipNumber,
+        fullName: user.name,
+        email: user.email,
+        status: "ACTIVE",
+        userId: user.id,
+      },
+      include: {
+        memberships: {
+          include: { plan: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+  }
+
+  public async getMyMembership(userId: string) {
+    const member = await prisma.member.findUnique({
+      where: { userId },
+      include: {
+        memberships: {
+          include: { plan: true, payment: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!member) {
+      return { member: null, activeMembership: null, memberships: [] };
+    }
+
+    const activeMembership =
+      member.memberships.find(
+        (m) => m.status === "ACTIVE" && new Date(m.endDate) > new Date()
+      ) || member.memberships[0] || null;
+
+    return {
+      member,
+      activeMembership,
+      memberships: member.memberships,
+    };
+  }
+
+  public async createPaymentOrder(userId: string, input: CreatePaymentOrderInput) {
+    const member = await this.ensureMemberForUser(userId);
+
+    const plan = await prisma.membershipPlan.findUnique({
+      where: { id: input.planId },
+    });
+
+    if (!plan) {
+      throw new NotFoundError("Membership plan not found");
+    }
+
+    if (!plan.isActive) {
+      throw new BadRequestError("This membership plan is currently inactive and cannot be purchased");
+    }
+
+    const priceNum = Number(plan.price);
+    if (priceNum <= 0) {
+      throw new BadRequestError("Plan has zero price; use standard subscription instead");
+    }
+
+    const amountInPaise = Math.round(priceNum * 100);
+    const receipt = `rcpt_${member.membershipNumber.replace(/[^a-zA-Z0-9]/g, "").slice(-8)}_${Date.now().toString().slice(-6)}`;
+
+    const order = await razorpayGateway.createOrder({
+      amountInSmallestUnit: amountInPaise,
+      currency: plan.currency || "INR",
+      receipt,
+      notes: {
+        memberId: member.id,
+        planId: plan.id,
+        userId,
+        planName: plan.name,
+        isRenewal: String(Boolean(input.isRenewal)),
+      },
+    });
+
+    return {
+      orderId: order.orderId,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: razorpayGateway.getKeyId(),
+      plan: {
+        id: plan.id,
+        name: plan.name,
+        price: priceNum,
+        currency: plan.currency,
+        durationMonths: plan.durationMonths,
+      },
+      member: {
+        id: member.id,
+        fullName: member.fullName,
+        email: member.email,
+        membershipNumber: member.membershipNumber,
+      },
+    };
+  }
+
+  public async verifyPayment(userId: string, input: VerifyPaymentSignatureInput) {
+    // 1. Verify Razorpay cryptographic signature
+    const isValid = razorpayGateway.verifyPaymentSignature({
+      orderId: input.orderId,
+      paymentId: input.paymentId,
+      signature: input.signature,
+    });
+
+    if (!isValid) {
+      logger.warn("Invalid Razorpay payment signature attempted", {
+        orderId: input.orderId,
+        paymentId: input.paymentId,
+        userId,
+      });
+      throw new BadRequestError("Invalid payment signature verification failed");
+    }
+
+    // 2. Fetch member and plan
+    const member = await this.ensureMemberForUser(userId);
+    const plan = await prisma.membershipPlan.findUnique({
+      where: { id: input.planId },
+    });
+
+    if (!plan) {
+      throw new NotFoundError("Membership plan not found");
+    }
+
+    // 3. Idempotency Check: if this payment was already processed, return existing record
+    const existingPayment = await prisma.payment.findUnique({
+      where: { transactionRef: input.paymentId },
+      include: {
+        memberships: {
+          include: { plan: true, member: true },
+        },
+      },
+    });
+
+    if (existingPayment) {
+      logger.info("Payment already verified, returning existing record (idempotency)", {
+        paymentId: input.paymentId,
+      });
+      const existingMembership = existingPayment.memberships[0];
+      if (existingMembership) {
+        return existingMembership;
+      }
+    }
+
+    // 4. Atomic Prisma transaction for Payment, FinancialTransaction, and Membership
+    return prisma.$transaction(async (tx) => {
+      const paymentNumber = `PAY-${Date.now().toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`;
+
+      const payment = await tx.payment.create({
+        data: {
+          paymentNumber,
+          amount: plan.price,
+          currency: plan.currency,
+          provider: "RAZORPAY",
+          status: "SUCCESS",
+          referenceType: "MEMBERSHIP",
+          referenceId: member.id,
+          transactionRef: input.paymentId,
+        },
+      });
+
+      const txNumber = `TX-${Date.now().toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`;
+      await tx.financialTransaction.create({
+        data: {
+          transactionNumber: txNumber,
+          type: "INCOME",
+          category: "MEMBERSHIP",
+          amount: plan.price,
+          currency: plan.currency,
+          description: `Membership payment: ${plan.name} for ${member.fullName} (Razorpay ID: ${input.paymentId})`,
+          referenceType: "MEMBERSHIP",
+          referenceId: member.id,
+          recordedByUserId: userId,
+        },
+      });
+
+      let membership;
+
+      if (input.isRenewal) {
+        // Find existing membership to extend
+        const existingMembership = await tx.membership.findFirst({
+          where: { memberId: member.id },
+          orderBy: { endDate: "desc" },
+        });
+
+        if (existingMembership) {
+          const baseDate =
+            new Date(existingMembership.endDate) > new Date()
+              ? new Date(existingMembership.endDate)
+              : new Date();
+          const newEndDate = new Date(baseDate);
+          newEndDate.setMonth(newEndDate.getMonth() + plan.durationMonths);
+
+          membership = await tx.membership.update({
+            where: { id: existingMembership.id },
+            data: {
+              planId: plan.id,
+              endDate: newEndDate,
+              status: "ACTIVE",
+              paymentId: payment.id,
+            },
+            include: {
+              plan: true,
+              member: true,
+              payment: true,
+            },
+          });
+        }
+      }
+
+      if (!membership) {
+        const startDate = new Date();
+        const endDate = new Date(startDate);
+        endDate.setMonth(endDate.getMonth() + plan.durationMonths);
+
+        membership = await tx.membership.create({
+          data: {
+            memberId: member.id,
+            planId: plan.id,
+            startDate,
+            endDate,
+            status: "ACTIVE",
+            autoRenew: false,
+            paymentId: payment.id,
+          },
+          include: {
+            plan: true,
+            member: true,
+            payment: true,
+          },
+        });
+      }
+
+      // Ensure Member profile is marked ACTIVE
+      if (member.status !== "ACTIVE") {
+        await tx.member.update({
+          where: { id: member.id },
+          data: { status: "ACTIVE" },
+        });
+      }
+
+      logger.info("Membership successfully activated via Razorpay", {
+        membershipId: membership.id,
+        memberId: member.id,
+        paymentId: payment.id,
+        endDate: membership.endDate,
+      });
+
+      return membership;
     });
   }
 }
