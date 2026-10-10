@@ -31,13 +31,15 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
 
   try {
     // Stop accepting new HTTP requests
-    await new Promise<void>((resolve, reject) => {
-      server.close((err) => {
-        if (err) return reject(err);
-        resolve();
+    if (server.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => {
+          if (err) return reject(err);
+          resolve();
+        });
       });
-    });
-    logger.info("HTTP server closed successfully.");
+      logger.info("HTTP server closed successfully.");
+    }
 
     // Stop background queue workers & disconnect Redis
     await emailQueue.closeAll();
