@@ -390,62 +390,72 @@ export const Sidebar: React.FC = () => {
             ))}
           </div>
 
-          {/* Student Pass Badge / CTA */}
-          {isAuthenticated && (
-            <div className={`mt-auto pb-3 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
-              {!user?.isStudentVerified ? (
-                isCollapsed ? (
-                  <button
-                    onClick={() => setStudentVerificationOpen(true)}
-                    title="Apply for Student Pass (20% member discount)"
-                    className="w-10 h-10 rounded-xl bg-yellow-light/25 hover:bg-yellow-light/40 text-black border border-black/10 flex items-center justify-center transition-all"
-                  >
-                    <UserCheck className="w-4 h-4 text-black" />
-                  </button>
-                ) : (
-                  <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">
-                    <div className="flex items-center gap-2">
-                      <UserCheck className="w-4 h-4 text-black" />
-                      <span className="text-xs font-bold text-black">Student Pass</span>
-                    </div>
-                    <p className="text-[11px] text-[#555555] leading-relaxed">
-                      Verify college enrollment for 20% member pass discounts.
-                    </p>
+          {/* Student Pass Badge / CTA — only for unverified buyers, visitors and non-executive members */}
+          {isAuthenticated && (() => {
+            const role = currentRole.toUpperCase();
+            const userRoles = (user?.roles || []).map((r: string) => r.toUpperCase());
+            const isOrgOfficial = ['PRESIDENT', 'TREASURER', 'EVENT_HEAD', 'VOLUNTEER', 'FACULTY', 'ADMIN'].some(
+              (r) => role === r || userRoles.includes(r)
+            );
+            if (isOrgOfficial) return null;
+            const showPassCta = (role === 'BUYER_VISITOR' || role === 'MEMBER' || role === 'VISITOR') && !user?.isStudentVerified;
+            if (!showPassCta) return null;
+            return (
+              <div className={`mt-auto pb-3 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
+                {!user?.isStudentVerified ? (
+                  isCollapsed ? (
                     <button
                       onClick={() => setStudentVerificationOpen(true)}
-                      className="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-yellow-light hover:bg-yellow-mid text-black border border-black/15 transition-all text-center block"
+                      title="Apply for Student Pass (20% member discount)"
+                      className="w-10 h-10 rounded-xl bg-yellow-light/25 hover:bg-yellow-light/40 text-black border border-black/10 flex items-center justify-center transition-all"
                     >
-                      Apply for Pass
+                      <UserCheck className="w-4 h-4 text-black" />
                     </button>
-                  </div>
-                )
-              ) : isCollapsed ? (
-                <button
-                  onClick={() => setMembershipPlanModalOpen(true)}
-                  title="Collegiate Pass Active"
-                  className="w-10 h-10 rounded-xl bg-accent/20 hover:bg-accent/30 text-black border border-black/10 flex items-center justify-center transition-all"
-                >
-                  <Award className="w-4 h-4 text-black" />
-                </button>
-              ) : (
-                <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-[#555555]">Pass Status</span>
-                    <p className="text-xs font-bold text-green-mid flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-mid" />
-                      Verified
-                    </p>
-                  </div>
+                  ) : (
+                    <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">
+                      <div className="flex items-center gap-2">
+                        <UserCheck className="w-4 h-4 text-black" />
+                        <span className="text-xs font-bold text-black">Student Pass</span>
+                      </div>
+                      <p className="text-[11px] text-[#555555] leading-relaxed">
+                        Verify college enrollment for 20% member pass discounts.
+                      </p>
+                      <button
+                        onClick={() => setStudentVerificationOpen(true)}
+                        className="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-yellow-light hover:bg-yellow-mid text-black border border-black/15 transition-all text-center block"
+                      >
+                        Apply for Pass
+                      </button>
+                    </div>
+                  )
+                ) : isCollapsed ? (
                   <button
                     onClick={() => setMembershipPlanModalOpen(true)}
-                    className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-accent/20 hover:bg-accent/30 text-black border border-black/10 transition-colors"
+                    title="Collegiate Pass Active"
+                    className="w-10 h-10 rounded-xl bg-accent/20 hover:bg-accent/30 text-black border border-black/10 flex items-center justify-center transition-all"
                   >
-                    Tiers
+                    <Award className="w-4 h-4 text-black" />
                   </button>
-                </div>
-              )}
-            </div>
-          )}
+                ) : (
+                  <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-[#555555]">Pass Status</span>
+                      <p className="text-xs font-bold text-green-mid flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green-mid" />
+                        Verified
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setMembershipPlanModalOpen(true)}
+                      className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-accent/20 hover:bg-accent/30 text-black border border-black/10 transition-colors"
+                    >
+                      Tiers
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Profile Section (Bottom Fixed) */}

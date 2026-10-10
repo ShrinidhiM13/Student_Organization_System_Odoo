@@ -96,24 +96,37 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-3">
           {isAuthenticated ? (
             <>
-              {/* Membership CTA if not a member yet */}
-              {!user?.isStudentVerified ? (
-                <button
-                  onClick={() => setStudentVerificationOpen(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-yellow-light/20 text-black border border-black/15 hover:bg-yellow-light/30 transition-colors"
-                >
-                  <UserCheck className="w-3.5 h-3.5 text-black" />
-                  Apply for Student Pass
-                </button>
-              ) : (
-                <button
-                  onClick={() => setMembershipPlanModalOpen(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-accent/15 text-black border border-black/15 hover:bg-accent/25 transition-colors"
-                >
-                  <Award className="w-3.5 h-3.5 text-black" />
-                  Membership Plans
-                </button>
-              )}
+              {/* Student Pass CTA — shown strictly for unverified students/visitors where needed */}
+              {(() => {
+                const currentRoleUpper = (activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR').toUpperCase();
+                const userRolesUpper = (user?.roles || []).map((r: string) => r.toUpperCase());
+
+                // Completely exclude any executive, staff, or organization leadership roles
+                const isOrgOfficial = [
+                  'PRESIDENT',
+                  'TREASURER',
+                  'EVENT_HEAD',
+                  'VOLUNTEER',
+                  'FACULTY',
+                  'ADMIN'
+                ].some((r) => currentRoleUpper === r || userRolesUpper.includes(r));
+
+                if (isOrgOfficial) return null;
+
+                // Show only where there is need: unverified students or visitors
+                const needsPass = (currentRoleUpper === 'BUYER_VISITOR' || currentRoleUpper === 'VISITOR' || currentRoleUpper === 'MEMBER') && !user?.isStudentVerified;
+                if (!needsPass) return null;
+
+                return (
+                  <button
+                    onClick={() => setStudentVerificationOpen(true)}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-yellow-light/20 text-black border border-black/15 hover:bg-yellow-light/30 transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5 text-black" />
+                    Apply for Student Pass
+                  </button>
+                );
+              })()}
 
               {/* Role Switcher Pill if multiple roles */}
               <div className="relative">

@@ -31,7 +31,12 @@ import {
   ShoppingBag,
   Send,
   Mail,
-  Tag
+  Tag,
+  Edit2,
+  Trash2,
+  Upload,
+  Loader2,
+  Image as ImageIcon
 } from 'lucide-react';
 
 export const ExecutiveDashboard: React.FC = () => {
@@ -127,10 +132,13 @@ export const ExecutiveDashboard: React.FC = () => {
   // Merchandise Catalog
   const [merchProducts, setMerchProducts] = useState<any[]>([]);
   const [createMerchOpen, setCreateMerchOpen] = useState(false);
+  const [editingMerchId, setEditingMerchId] = useState<string | null>(null);
   const [merchName, setMerchName] = useState('');
   const [merchDescription, setMerchDescription] = useState('');
   const [merchBasePrice, setMerchBasePrice] = useState('499');
   const [merchImageUrl, setMerchImageUrl] = useState('');
+  const [merchImagePreview, setMerchImagePreview] = useState('');
+  const [merchImageUploading, setMerchImageUploading] = useState(false);
   const [merchIsMembersOnly, setMerchIsMembersOnly] = useState(false);
   const [merchStock, setMerchStock] = useState('50');
 
@@ -359,35 +367,138 @@ export const ExecutiveDashboard: React.FC = () => {
     }
   };
 
-  // Create Merchandise Product Submit
-  const handleCreateMerchSubmit = async (e: React.FormEvent) => {
+  // Merchandise Handlers
+  const handleOpenCreateMerch = () => {
+    setEditingMerchId(null);
+    setMerchName('');
+    setMerchDescription('');
+    setMerchBasePrice('499');
+    setMerchStock('50');
+    setMerchImageUrl('');
+    setMerchImagePreview('');
+    setMerchIsMembersOnly(false);
+    setCreateMerchOpen(true);
+  };
+
+  const handleOpenEditMerch = (prod: any) => {
+    setEditingMerchId(prod.id);
+    setMerchName(prod.name || '');
+    setMerchDescription(prod.description || '');
+    setMerchBasePrice(String(prod.basePrice || '499'));
+    setMerchStock(String(prod.variants?.[0]?.stockQuantity || '50'));
+    setMerchImageUrl(prod.imageUrl || '');
+    setMerchImagePreview(prod.imageUrl || '');
+    setMerchIsMembersOnly(!!prod.isMembersOnly);
+    setCreateMerchOpen(true);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Instant local preview
+    const localUrl = URL.createObjectURL(file);
+    setMerchImagePreview(localUrl);
+    setMerchImageUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const uploadedUrl = res.data?.data?.url;
+      if (uploadedUrl) {
+        setMerchImageUrl(uploadedUrl);
+        setMerchImagePreview(uploadedUrl);
+        addToast({
+          type: 'success',
+          title: 'Image Uploaded',
+          message: 'Product image successfully attached.',
+        });
+      }
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Upload Failed',
+        message: err.response?.data?.message || 'Could not upload product image',
+      });
+    } finally {
+      setMerchImageUploading(false);
+    }
+  };
+
+  // Create or Update Merchandise Product Submit
+  const handleSaveMerchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!merchName || !merchBasePrice) return;
     try {
-      await api.post('/merchandise/products', {
-        name: merchName,
-        description: merchDescription,
-        imageUrl: merchImageUrl || undefined,
-        basePrice: parseFloat(merchBasePrice) || 0,
-        isMembersOnly: merchIsMembersOnly,
-        variants: [
-          { size: 'Standard / Free Size', stockQuantity: parseInt(merchStock) || 50 }
-        ],
-      });
-      addToast({
-        type: 'success',
-        title: 'Merchandise Item Added',
-        message: `${merchName} added to the official catalog ${merchIsMembersOnly ? '(Members Only)' : ''}.`,
-      });
+      if (editingMerchId) {
+        await api.put(`/merchandise/products/${editingMerchId}`, {
+          name: merchName,
+          description: merchDescription,
+          imageUrl: merchImageUrl || undefined,
+          basePrice: parseFloat(merchBasePrice) || 0,
+          isMembersOnly: merchIsMembersOnly,
+          variants: [
+            { size: 'Standard / Free Size', stockQuantity: parseInt(merchStock) || 50 }
+          ],
+        });
+        addToast({
+          type: 'success',
+          title: 'Product Updated',
+          message: `${merchName} updated successfully in the merchandise catalog.`,
+        });
+      } else {
+        await api.post('/merchandise/products', {
+          name: merchName,
+          description: merchDescription,
+          imageUrl: merchImageUrl || undefined,
+          basePrice: parseFloat(merchBasePrice) || 0,
+          isMembersOnly: merchIsMembersOnly,
+          variants: [
+            { size: 'Standard / Free Size', stockQuantity: parseInt(merchStock) || 50 }
+          ],
+        });
+        addToast({
+          type: 'success',
+          title: 'Merchandise Item Added',
+          message: `${merchName} added to the official catalog ${merchIsMembersOnly ? '(Members Only)' : ''}.`,
+        });
+      }
       setCreateMerchOpen(false);
+      setEditingMerchId(null);
       setMerchName('');
       setMerchDescription('');
+      setMerchImageUrl('');
+      setMerchImagePreview('');
       fetchData();
     } catch (err: any) {
       addToast({
         type: 'error',
         title: 'Catalog Update Failed',
-        message: err.response?.data?.message || 'Could not add merchandise product',
+        message: err.response?.data?.message || 'Could not save merchandise product',
+      });
+    }
+  };
+
+  const handleDeleteMerch = async (productId: string, productName: string) => {
+    if (!window.confirm(`Are you sure you want to remove "${productName}" from the merchandise catalog?`)) {
+      return;
+    }
+    try {
+      await api.delete(`/merchandise/products/${productId}`);
+      addToast({
+        type: 'success',
+        title: 'Product Removed',
+        message: `${productName} was removed from the merchandise catalog.`,
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Deletion Failed',
+        message: err.response?.data?.message || 'Could not delete product.',
       });
     }
   };
@@ -1650,7 +1761,7 @@ export const ExecutiveDashboard: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => setCreateMerchOpen(true)}
+              onClick={handleOpenCreateMerch}
               className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
             >
               <PlusCircle className="w-4 h-4" />
@@ -1680,17 +1791,38 @@ export const ExecutiveDashboard: React.FC = () => {
                     </div>
                     <p className="text-[11px] text-[#555555] line-clamp-2">{p.description}</p>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-black">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      p.isMembersOnly
-                        ? 'bg-[#ffc60a]/20 text-black border-black'
-                        : 'bg-[#74ad00]/20 text-black border-black'
-                    }`}>
-                      {p.isMembersOnly ? 'Members Only' : 'Open to All'}
-                    </span>
-                    <span className="text-[10px] font-mono text-[#555555]">
-                      {p.variants?.length || 1} variants
-                    </span>
+                  <div className="space-y-2 pt-2 border-t border-black">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        p.isMembersOnly
+                          ? 'bg-[#ffc60a]/20 text-black border-black'
+                          : 'bg-[#74ad00]/20 text-black border-black'
+                      }`}>
+                        {p.isMembersOnly ? 'Members Only' : 'Open to All'}
+                      </span>
+                      <span className="text-[10px] font-mono text-[#555555]">
+                        {p.variants?.[0]?.stockQuantity !== undefined ? `${p.variants[0].stockQuantity} in stock` : `${p.variants?.length || 1} variants`}
+                      </span>
+                    </div>
+
+                    {/* Edit & Delete Action Buttons */}
+                    <div className="flex items-center gap-2 pt-1 border-t border-black/10">
+                      <button
+                        onClick={() => handleOpenEditMerch(p)}
+                        className="flex-1 py-1 px-2.5 rounded-lg bg-black/5 hover:bg-black/10 text-black border border-black/20 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Edit2 className="w-3 h-3 text-black" />
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteMerch(p.id, p.name)}
+                        className="py-1 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                        title="Delete product from catalog"
+                      >
+                        <Trash2 className="w-3 h-3 text-red-600" />
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -2646,21 +2778,21 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ================= MODAL: ADD MERCHANDISE PRODUCT ================= */}
+      {/* ================= MODAL: ADD / EDIT MERCHANDISE PRODUCT ================= */}
       {createMerchOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
           <div className="w-full max-w-md bg-white rounded-xl p-6 space-y-4 border border-black my-8">
             <div className="flex items-center justify-between border-b border-black pb-3">
               <h4 className="text-sm font-bold text-black flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-black" />
-                Add Merchandise Product
+                {editingMerchId ? 'Edit Merchandise Product' : 'Add Merchandise Product'}
               </h4>
               <button onClick={() => setCreateMerchOpen(false)}>
                 <X className="w-4 h-4 text-black" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateMerchSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleSaveMerchSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="block font-semibold text-black mb-1">Product Name</label>
                 <input
@@ -2699,10 +2831,10 @@ export const ExecutiveDashboard: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-black mb-1">Initial Stock</label>
+                  <label className="block font-semibold text-black mb-1">Stock Quantity</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     required
                     value={merchStock}
                     onChange={(e) => setMerchStock(e.target.value)}
@@ -2712,15 +2844,55 @@ export const ExecutiveDashboard: React.FC = () => {
                 </div>
               </div>
 
+              {/* Upload Image Section */}
               <div>
-                <label className="block font-semibold text-black mb-1">Image URL (Optional)</label>
-                <input
-                  type="url"
-                  value={merchImageUrl}
-                  onChange={(e) => setMerchImageUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
-                />
+                <label className="block font-semibold text-black mb-1">Upload Product Image</label>
+                {merchImagePreview ? (
+                  <div className="relative mb-2 w-full h-36 rounded-lg overflow-hidden border border-black bg-slate-50 group">
+                    <img
+                      src={merchImagePreview}
+                      alt="Merchandise Preview"
+                      className="w-full h-full object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMerchImageUrl('');
+                        setMerchImagePreview('');
+                      }}
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-black text-white transition-colors"
+                      title="Remove image"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-2">
+                  <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-black/40 hover:border-black bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs text-black font-semibold transition-all">
+                    {merchImageUploading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-black" />
+                        <span>Uploading Image...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 text-black" />
+                        <span>{merchImagePreview ? 'Replace Image' : 'Select Image File to Upload'}</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={merchImageUploading}
+                      onChange={handleImageUpload}
+                    />
+                  </label>
+                </div>
+                <p className="text-[10px] text-[#555555] mt-1">
+                  Supported formats: PNG, JPG, WebP. High-res product photos recommended.
+                </p>
               </div>
 
               {/* Members Only toggle button (as per roles_permissions.md line 21) */}
@@ -2749,9 +2921,10 @@ export const ExecutiveDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                  disabled={merchImageUploading}
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all disabled:opacity-50"
                 >
-                  Save to Catalog
+                  {editingMerchId ? 'Update Product' : 'Save to Catalog'}
                 </button>
               </div>
             </form>

@@ -18,16 +18,26 @@ import contentRoutes from './modules/content/content.routes';
 import handoverRoutes from './modules/handover/handover.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 
+import path from 'path';
+
 const app = express();
 
 // Security middlewares
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: '*',
     credentials: true,
   })
 );
+
+// Serve uploaded files statically
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+app.use('/api/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

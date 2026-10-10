@@ -1,5 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
 import { cloudinary } from '../../config/cloudinary';
 import { env } from '../../config/env';
 import { sendSuccess } from '../../shared/utils/response';
@@ -110,17 +112,28 @@ router.post(
         }
       }
 
-      const b64 = Buffer.from(req.file.buffer).toString('base64');
-      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+      const uploadsDir = path.join(process.cwd(), 'uploads');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+
+      const ext = path.extname(req.file.originalname) || '.png';
+      const cleanName = `file_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+      const filePath = path.join(uploadsDir, cleanName);
+      fs.writeFileSync(filePath, req.file.buffer);
+
+      const host = req.get('host') || 'localhost:5000';
+      const protocol = req.protocol || 'http';
+      const fileUrl = `${protocol}://${host}/uploads/${cleanName}`;
 
       return sendSuccess({
         res,
         statusCode: 201,
         message: 'File processed successfully.',
         data: {
-          url: dataURI,
+          url: fileUrl,
           size: req.file.size,
-          filename: req.file.originalname,
+          filename: cleanName,
         },
       });
     } catch (err) {

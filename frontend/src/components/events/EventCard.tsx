@@ -113,7 +113,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
                 Sold Out
               </span>
               <span className="text-[10px] uppercase tracking-wide text-white/80 font-mono">
-                Seat Rescue Active
+                Waitlist Open
               </span>
             </div>
           ) : isNearlyFull ? (

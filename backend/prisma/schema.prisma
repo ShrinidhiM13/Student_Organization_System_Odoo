@@ -611,7 +611,7 @@ model MerchandiseProduct {
   id            String   @id @default(uuid())
   name          String
   description   String   @db.Text
-  imageUrl      String?
+  imageUrl      String?  @db.Text
   basePrice     Decimal  @db.Decimal(10, 2)
   isMembersOnly Boolean  @default(false)
   isArchived    Boolean  @default(false)

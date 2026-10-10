@@ -77,7 +77,54 @@ export class MerchandiseService {
     return product;
   }
 
+  async updateProduct(id: string, data: {
+    name?: string;
+    description?: string;
+    imageUrl?: string;
+    basePrice?: number;
+    isMembersOnly?: boolean;
+    variants?: Array<{ size: string; color?: string; stockQuantity: number }>;
+  }) {
+    const exists = await prisma.merchandiseProduct.findUnique({
+      where: { id },
+      include: { variants: true },
+    });
+    if (!exists) throw new NotFoundError('Product not found');
+
+    if (data.variants && data.variants.length > 0) {
+      await prisma.merchandiseVariant.deleteMany({ where: { productId: id } });
+      await prisma.merchandiseVariant.createMany({
+        data: data.variants.map((v) => ({
+          productId: id,
+          size: v.size,
+          color: v.color || 'Default',
+          stockQuantity: v.stockQuantity,
+          sku: `SKU-${Date.now()}-${v.size}-${crypto.randomBytes(2).toString('hex')}`.toUpperCase(),
+        })),
+      });
+    }
+
+    return prisma.merchandiseProduct.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.description !== undefined && { description: data.description }),
+        ...(data.imageUrl !== undefined && { imageUrl: data.imageUrl }),
+        ...(data.basePrice !== undefined && { basePrice: data.basePrice }),
+        ...(data.isMembersOnly !== undefined && { isMembersOnly: data.isMembersOnly }),
+      },
+      include: { variants: true },
+    });
+  }
+
+  async deleteProduct(id: string) {
+    const exists = await prisma.merchandiseProduct.findUnique({ where: { id } });
+    if (!exists) throw new NotFoundError('Product not found');
+    await prisma.merchandiseProduct.update({ where: { id }, data: { isArchived: true } });
+  }
+
   // Create Merchandise Order with Concurrency Protection
+
   async createOrder({
     userId,
     items,

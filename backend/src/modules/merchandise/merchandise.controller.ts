@@ -33,6 +33,24 @@ export class MerchandiseController {
     }
   }
 
+  async updateProduct(req: Request, res: Response, next: NextFunction) {
+    try {
+      const product = await service.updateProduct(req.params.id as string, req.body);
+      return sendSuccess({ res, data: product, message: 'Product updated' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteProduct(req: Request, res: Response, next: NextFunction) {
+    try {
+      await service.deleteProduct(req.params.id as string);
+      return sendSuccess({ res, data: null, message: 'Product deleted from catalog' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async createOrder(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await service.createOrder({

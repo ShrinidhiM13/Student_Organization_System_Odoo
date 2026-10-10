@@ -29,10 +29,10 @@ export const Footer: React.FC = () => {
             <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">Governance</h4>
             <ul className="space-y-2 text-xs text-[#555555]">
               <li>Presidential Executive Council</li>
-              <li>Treasury & Financial Audit Ledger</li>
+              <li>Collegiate Treasury & Governance</li>
               <li>Event Head Technical Steering</li>
-              <li>Seat Rescue Policy & Protocols</li>
-              <li>Receipt-to-Books Anti-Fraud Policy</li>
+              <li>Fair Access & Waitlist Policy</li>
+              <li>Student Association Charter</li>
             </ul>
           </div>
 
