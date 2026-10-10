@@ -7,19 +7,22 @@ export interface EventItem {
   id: string;
   title: string;
   description: string;
-  category: string;
-  venue: string;
+  category?: string;
+  venue?: string;
+  location?: string;
   startDate: string;
   endDate: string;
   totalCapacity: number;
   availableSeats: number;
-  waitlistCapacity: number;
-  waitlistCount: number;
-  isMembersOnly: boolean;
+  waitlistCapacity?: number;
+  waitlistCount?: number;
+  isMembersOnly?: boolean;
+  accessType?: string;
   status: string;
   coverImageUrl?: string;
+  imageUrl?: string;
   ticketPrice: number | string;
-  memberTicketPrice: number | string;
+  memberTicketPrice?: number | string;
 }
 
 interface EventCardProps {
@@ -28,7 +31,7 @@ interface EventCardProps {
 
 export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const { setSelectedEventForTickets, setSelectedEventForVolunteering, openAuthModal } = useUIStore();
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
 
   const bookedSeats = event.totalCapacity - event.availableSeats;
   const occupancyPercentage = Math.min(100, Math.round((bookedSeats / event.totalCapacity) * 100));
@@ -47,7 +50,12 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
     minute: '2-digit',
   });
 
-  const isMember = user?.role === 'MEMBER' || user?.isStudentVerified;
+  const displayVenue = event.venue || event.location || 'Campus Auditorium';
+  const displayImage = event.coverImageUrl || event.imageUrl;
+  const isMembersOnly = event.isMembersOnly || event.accessType === 'MEMBERS_ONLY';
+  const displayCategory = event.category || (isMembersOnly ? 'MEMBERS ONLY' : 'CONFERENCE');
+  const ticketPrice = Number(event.ticketPrice) || 0;
+  const memberPrice = Number(event.memberTicketPrice) || Math.round(ticketPrice * 0.8);
 
   const handleBookClick = () => {
     if (!isAuthenticated) {
@@ -69,9 +77,9 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
     <div className="group rounded-2xl bg-white border border-campus-border shadow-sm hover:shadow-xl hover:border-slate-300 transition-all duration-300 overflow-hidden flex flex-col">
       {/* Event Image / Header */}
       <div className="relative h-48 w-full bg-slate-900 overflow-hidden">
-        {event.coverImageUrl ? (
+        {displayImage ? (
           <img
-            src={event.coverImageUrl}
+            src={displayImage}
             alt={event.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
           />
@@ -86,10 +94,10 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
         {/* Top Badges */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/90 backdrop-blur-md text-campus-slate shadow-sm">
-            {event.category}
+            {displayCategory}
           </span>
 
-          {event.isMembersOnly && (
+          {isMembersOnly && (
             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500 text-white flex items-center gap-1 shadow-sm">
               <Lock className="w-3 h-3" />
               Members Only
@@ -128,7 +136,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
             </div>
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="truncate">{event.venue}</span>
+              <span className="truncate">{displayVenue}</span>
             </div>
           </div>
 
@@ -162,11 +170,13 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
             <div>
               <span className="text-xs text-slate-400">From</span>
               <span className="text-lg font-bold font-mono text-campus-slate ml-1">
-                ₹{Number(event.memberTicketPrice).toLocaleString('en-IN')}
+                ₹{memberPrice.toLocaleString('en-IN')}
               </span>
-              <span className="text-xs text-slate-400 line-through ml-2">
-                ₹{Number(event.ticketPrice).toLocaleString('en-IN')}
-              </span>
+              {ticketPrice > memberPrice && (
+                <span className="text-xs text-slate-400 line-through ml-2">
+                  ₹{ticketPrice.toLocaleString('en-IN')}
+                </span>
+              )}
             </div>
             <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
               20% Member Off

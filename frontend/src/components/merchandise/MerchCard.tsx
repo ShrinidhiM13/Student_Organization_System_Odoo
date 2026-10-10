@@ -27,8 +27,10 @@ interface MerchCardProps {
 export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
   const { setSelectedMerchItem } = useUIStore();
 
-  const totalStock = item.variants?.reduce((sum, v) => sum + v.stock, 0) ?? 0;
+  const totalStock = item.variants?.reduce((sum, v: any) => sum + (v.stockQuantity ?? v.stock ?? 0), 0) ?? 0;
   const isOutOfStock = totalStock <= 0;
+  const collectionPoint = item.campusCollectionPoint || 'SAC Student Store Desk';
+  const categoryName = item.category || 'Official Swag';
 
   return (
     <div className="group rounded-2xl bg-white border border-campus-border shadow-sm hover:shadow-xl hover:border-slate-300 transition-all duration-300 overflow-hidden flex flex-col">
@@ -47,7 +49,7 @@ export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
 
         <div className="absolute top-3 left-3">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/95 backdrop-blur-md text-campus-slate shadow-sm">
-            {item.category}
+            {categoryName}
           </span>
         </div>
 
@@ -73,25 +75,28 @@ export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
 
           <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="truncate">Pickup: {item.campusCollectionPoint}</span>
+            <span className="truncate">Pickup: {collectionPoint}</span>
           </div>
 
           {/* Sizes available */}
           <div className="mt-3 flex items-center gap-1.5">
             <span className="text-[11px] text-slate-400 font-medium">Sizes:</span>
             <div className="flex gap-1">
-              {item.variants?.map((v) => (
-                <span
-                  key={v.id}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                    v.stock > 0
-                      ? 'bg-slate-100 text-slate-700'
-                      : 'bg-slate-50 text-slate-300 line-through'
-                  }`}
-                >
-                  {v.size}
-                </span>
-              ))}
+              {item.variants?.map((v: any) => {
+                const stock = v.stockQuantity ?? v.stock ?? 0;
+                return (
+                  <span
+                    key={v.id}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      stock > 0
+                        ? 'bg-slate-100 text-slate-700'
+                        : 'bg-slate-50 text-slate-300 line-through'
+                    }`}
+                  >
+                    {v.size}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>

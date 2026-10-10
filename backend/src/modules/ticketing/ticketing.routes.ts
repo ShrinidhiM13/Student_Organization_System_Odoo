@@ -10,6 +10,7 @@ const controller = new TicketingController();
 router.use(requireAuth);
 
 router.get('/my-tickets', controller.getMyTickets);
+router.get('/my-bookings', controller.getMyTickets);
 router.post('/book', controller.bookTicket);
 router.post('/verify-payment', controller.verifyPayment);
 router.post('/events/:eventId/waitlist', controller.joinWaitlist);

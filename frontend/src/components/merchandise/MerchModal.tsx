@@ -24,10 +24,12 @@ export const MerchModal: React.FC = () => {
 
   if (!selectedMerchItem) return null;
   const item = selectedMerchItem;
+  const getStock = (v: any) => v?.stockQuantity ?? v?.stock ?? 0;
+  const collectionPoint = item.campusCollectionPoint || 'SAC Student Store Desk';
 
   const activeVariant =
     item.variants?.find((v: any) => v.id === selectedVariantId) ||
-    item.variants?.find((v: any) => v.stock > 0) ||
+    item.variants?.find((v: any) => getStock(v) > 0) ||
     item.variants?.[0];
 
   const currentVariantId = selectedVariantId || activeVariant?.id;
@@ -140,7 +142,7 @@ export const MerchModal: React.FC = () => {
 
                 <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-left text-xs text-campus-blue flex items-center gap-2">
                   <MapPin className="w-4 h-4 shrink-0" />
-                  <span>Collection Location: <strong>{item.campusCollectionPoint}</strong></span>
+                  <span>Collection Location: <strong>{collectionPoint}</strong></span>
                 </div>
               </div>
 
@@ -177,7 +179,8 @@ export const MerchModal: React.FC = () => {
                 <div className="grid grid-cols-4 gap-2">
                   {item.variants?.map((v: any) => {
                     const isSelected = (selectedVariantId || activeVariant?.id) === v.id;
-                    const inStock = v.stock > 0;
+                    const stock = getStock(v);
+                    const inStock = stock > 0;
                     return (
                       <button
                         key={v.id}
@@ -194,7 +197,7 @@ export const MerchModal: React.FC = () => {
                       >
                         <div className="font-mono text-sm">{v.size}</div>
                         <div className="text-[10px] font-normal text-slate-400">
-                          {inStock ? `${v.stock} left` : 'Out'}
+                          {inStock ? `${stock} left` : 'Out'}
                         </div>
                       </button>
                     );

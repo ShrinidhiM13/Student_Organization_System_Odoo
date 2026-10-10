@@ -34,14 +34,16 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Apply IP-based rate limiting on all /api routes
 app.use('/api', apiRateLimiter);
 
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check endpoints
+const healthHandler = (req: express.Request, res: express.Response) => {
   res.status(200).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     service: 'Skyline Student Organization API',
   });
-});
+};
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 // Mount modules
 app.use('/api/auth', authRoutes);

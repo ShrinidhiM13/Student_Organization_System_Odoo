@@ -10,6 +10,8 @@ const controller = new MerchandiseController();
 // Public catalog
 router.get('/products', optionalAuth, controller.listProducts);
 router.get('/products/:id', optionalAuth, controller.getProduct);
+router.get('/items', optionalAuth, controller.listProducts);
+router.get('/items/:id', optionalAuth, controller.getProduct);
 
 router.use(requireAuth);
 
@@ -17,6 +19,7 @@ router.post('/products', requirePresident, controller.createProduct);
 router.post('/orders', controller.createOrder);
 router.post('/orders/verify-payment', controller.verifyPayment);
 router.get('/my-orders', controller.getMyOrders);
+router.get('/orders/my-orders', controller.getMyOrders);
 
 // Campus pickup verification by Volunteer, Event Head, President
 router.post(

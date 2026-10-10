@@ -24,10 +24,12 @@ router.patch('/:id', requireEventHead('id'), controller.updateEvent);
 router.post('/:id/volunteer', controller.volunteer);
 
 // Tasks management
+router.get('/:id/tasks', controller.getTasks);
 router.post('/:id/tasks', requireEventHead('id'), controller.createTask);
 router.patch('/:id/tasks/:taskId/status', controller.updateTaskStatus);
 
 // Participant roster with phone numbers for assigned Event Head & President
 router.get('/:id/participants', requireEventHead('id'), controller.getParticipants);
+router.get('/:id/attendees', requireEventHead('id'), controller.getParticipants);
 
 export default router;

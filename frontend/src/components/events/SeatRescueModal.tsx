@@ -34,10 +34,10 @@ export const SeatRescueModal: React.FC = () => {
   const isSoldOut = event.availableSeats <= 0;
   const isMember = user?.role === 'MEMBER' || user?.isStudentVerified;
 
-  const unitPrice =
-    ticketTier === 'MEMBER' && isMember
-      ? Number(event.memberTicketPrice)
-      : Number(event.ticketPrice);
+  const generalPrice = Number(event.ticketPrice) || 0;
+  const memberPrice = Number(event.memberTicketPrice) || Math.round(generalPrice * 0.8);
+  const unitPrice = ticketTier === 'MEMBER' && isMember ? memberPrice : generalPrice;
+  const displayVenue = event.venue || event.location || 'Campus Auditorium';
 
   const totalPrice = unitPrice * quantity;
 
@@ -218,7 +218,7 @@ export const SeatRescueModal: React.FC = () => {
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400">Venue</span>
-                  <p className="font-semibold text-slate-800">{event.venue}</p>
+                  <p className="font-semibold text-slate-800">{displayVenue}</p>
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] uppercase font-bold text-slate-400">Available</span>

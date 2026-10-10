@@ -282,6 +282,17 @@ export class EventService {
     return task;
   }
 
+  // Get Tasks for Event
+  async getEventTasks(eventId: string) {
+    return prisma.eventTask.findMany({
+      where: { eventId },
+      include: {
+        assignedTo: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   // Update Task Status
   async updateTaskStatus(taskId: string, status: TaskStatus) {
     const task = await prisma.eventTask.update({

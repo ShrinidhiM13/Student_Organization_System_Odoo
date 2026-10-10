@@ -56,7 +56,13 @@ export class VerificationController {
 
   async reviewStudent(req: Request, res: Response, next: NextFunction) {
     try {
-      const { applicationId, decision, rejectionReason } = req.body;
+      const applicationId = (req.params.id || req.body.applicationId) as string;
+      const decision = (req.body.decision === 'APPROVE' || req.body.status === 'APPROVED'
+        ? 'APPROVED'
+        : req.body.decision === 'REJECT' || req.body.status === 'REJECTED'
+        ? 'REJECTED'
+        : (req.body.decision || req.body.status)) as 'APPROVED' | 'REJECTED';
+      const rejectionReason = req.body.rejectionReason || req.body.reason;
       const result = await service.reviewStudentApplication({
         applicationId,
         decision,
@@ -66,7 +72,7 @@ export class VerificationController {
       return sendSuccess({
         res,
         data: result,
-        message: `Student application ${decision.toLowerCase()} successfully`,
+        message: `Student application ${decision ? decision.toLowerCase() : 'reviewed'} successfully`,
       });
     } catch (err) {
       return next(err);
@@ -75,7 +81,13 @@ export class VerificationController {
 
   async reviewVolunteer(req: Request, res: Response, next: NextFunction) {
     try {
-      const { applicationId, decision, rejectionReason } = req.body;
+      const applicationId = (req.params.id || req.body.applicationId) as string;
+      const decision = (req.body.decision === 'APPROVE' || req.body.status === 'APPROVED'
+        ? 'APPROVED'
+        : req.body.decision === 'REJECT' || req.body.status === 'REJECTED'
+        ? 'REJECTED'
+        : (req.body.decision || req.body.status)) as 'APPROVED' | 'REJECTED';
+      const rejectionReason = req.body.rejectionReason || req.body.reason;
       const result = await service.reviewVolunteerApplication({
         applicationId,
         decision,
@@ -85,7 +97,7 @@ export class VerificationController {
       return sendSuccess({
         res,
         data: result,
-        message: `Volunteer application ${decision.toLowerCase()} successfully`,
+        message: `Volunteer application ${decision ? decision.toLowerCase() : 'reviewed'} successfully`,
       });
     } catch (err) {
       return next(err);

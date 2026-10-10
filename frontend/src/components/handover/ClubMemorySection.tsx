@@ -24,9 +24,14 @@ export const ClubMemorySection: React.FC = () => {
   const [searching, setSearching] = useState(false);
 
   const fetchHandovers = async () => {
+    if (!user) {
+      setHandovers([]);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await api.get('/handover');
-      setHandovers(res.data.data);
+      setHandovers(res.data.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -36,7 +41,7 @@ export const ClubMemorySection: React.FC = () => {
 
   useEffect(() => {
     fetchHandovers();
-  }, []);
+  }, [user]);
 
   const handleToggleChecklist = async (handoverId: string, itemIdx: number) => {
     try {
@@ -61,6 +66,15 @@ export const ClubMemorySection: React.FC = () => {
 
   const handleSearchArchives = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      useUIStore.getState().openAuthModal('login');
+      addToast({
+        type: 'info',
+        title: 'Authentication Required',
+        message: 'Please sign in to query historical council records.',
+      });
+      return;
+    }
     if (!searchQuery.trim()) return;
 
     setSearching(true);
@@ -150,7 +164,27 @@ export const ClubMemorySection: React.FC = () => {
       {/* Leadership Handover Checklists Grid */}
       <div className="space-y-4">
         <h3 className="text-base font-bold text-campus-slate">Active Council Leadership Handovers</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {!user ? (
+          <div className="p-8 rounded-2xl bg-gradient-to-br from-slate-900 to-campus-slate text-white text-center space-y-4 shadow-sm border border-slate-800">
+            <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mx-auto text-campus-accent">
+              <FolderArchive className="w-6 h-6" />
+            </div>
+            <div className="max-w-md mx-auto space-y-1">
+              <h4 className="text-base font-bold">Sign In to Access Institutional Archives</h4>
+              <p className="text-xs text-slate-300">
+                Council resolutions, executive handover checklists, and audit memories are accessible to verified members, volunteers, and officers.
+              </p>
+            </div>
+            <button
+              onClick={() => useUIStore.getState().openAuthModal('login')}
+              className="px-6 py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-all shadow-md inline-flex items-center gap-2"
+            >
+              Sign In With Student Account
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {handovers.map((h) => {
             let checklist: any[] = [];
             try {
@@ -228,6 +262,7 @@ export const ClubMemorySection: React.FC = () => {
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );

@@ -36,7 +36,7 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     Promise.all([
       api.get('/events').catch(() => ({ data: { data: [] } })),
-      api.get('/merchandise/items').catch(() => ({ data: { data: [] } })),
+      api.get('/merchandise/products').catch(() => ({ data: { data: [] } })),
       api.get('/content/announcements').catch(() => ({ data: { data: [] } })),
     ])
       .then(([eRes, mRes, aRes]) => {
@@ -49,15 +49,16 @@ export const LandingPage: React.FC = () => {
 
   // Filtered events
   const filteredEvents = events.filter((ev) => {
+    const venueText = ev.venue || ev.location || '';
     const matchesSearch =
-      ev.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      ev.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      ev.venue.toLowerCase().includes(searchQuery.toLowerCase());
+      (ev.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (ev.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      venueText.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesCategory =
       selectedCategory === 'ALL' ||
-      ev.category.toUpperCase() === selectedCategory ||
-      (selectedCategory === 'MEMBERS_ONLY' && ev.isMembersOnly);
+      (ev.category || '').toUpperCase() === selectedCategory ||
+      (selectedCategory === 'MEMBERS_ONLY' && (ev.isMembersOnly || ev.accessType === 'MEMBERS_ONLY'));
 
     return matchesSearch && matchesCategory;
   });

@@ -125,9 +125,9 @@ export const FundraisingSection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {campaigns.map((camp) => {
-          const current = Number(camp.currentAmount);
-          const target = Number(camp.targetAmount);
-          const percent = Math.min(100, Math.round((current / target) * 100));
+          const current = Number(camp.collectedAmount ?? camp.currentAmount ?? 0);
+          const target = Number(camp.targetAmount ?? 0);
+          const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
 
           return (
             <div

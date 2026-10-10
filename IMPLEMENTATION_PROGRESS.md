@@ -143,6 +143,43 @@
 - **Dependencies:** Phase 9
 - **Status:** `Completed`
 
+### Phase 11: End-to-End Curl Verification, Route Normalization & Deployment Readiness
+- [x] Tested all critical endpoints using `curl.exe`:
+  - `/health` & `/api/health` -> HTTP 200 OK
+  - `/api/events` -> HTTP 200 OK
+  - `/api/merchandise/items` & `/api/merchandise/products` -> HTTP 200 OK
+  - `/api/fundraising` -> HTTP 200 OK
+  - `/api/content/announcements` -> HTTP 200 OK
+  - `/api/memberships/plans` -> HTTP 200 OK
+  - `/api/finance/expense-claims` & `/api/finance/budgets` & `/api/finance/overview` -> HTTP 200 OK
+  - `/api/verification/pending` -> HTTP 200 OK
+  - `/api/roles/users` -> HTTP 200 OK
+  - `/api/events/:id/tasks` & `/api/events/:id/attendees` -> HTTP 200 OK
+  - `/api/handover` -> HTTP 200 OK
+  - Frontend root `http://localhost:5173/` -> HTTP 200 OK
+- [x] Authenticated all 5 seeded role accounts via `POST /api/auth/login`:
+  - President (`shrinidhimfreefire@gmail.com`)
+  - Treasurer (`anishbarke9741@gmail.com`)
+  - Event Head (`shrinidhim9168@gmail.com`)
+  - Member (`anishsdmcbm@gmail.com`)
+  - Volunteer (`arkatva.in@gmail.com`)
+- [x] Fixed all uncovered routing, typing, and auth boundary bugs:
+  - Mounted `/api/health` alongside `/health`.
+  - Added `/items` alias to `/products` in merchandise routes.
+  - Added `/orders/my-orders` alias in merchandise routes.
+  - Added `/my-bookings` alias to `/my-tickets` in ticketing routes.
+  - Added `/assign` alias to `/change-role` in roles routes.
+  - Added `/expense-claims`, `/upload-receipt`, `/budget` aliases in finance routes.
+  - Normalized `decision` vs `status` parameter format in finance review and verification review.
+  - Added `getEventTasks` and `/attendees` alias to event routes.
+  - Added client auth guard to `ClubMemorySection` to prevent unauthenticated 401s on the landing page.
+  - Resolved `selectedMerchItem` variable scoping in `MerchModal.tsx`.
+  - Resolved optional property handling for venue/location/category in `LandingPage.tsx`.
+- [x] Configured Vercel deployment with SPA rewrites (`vercel.json` and `frontend/vercel.json`).
+- [x] Enforced zero credential leaks; verified `.env` untracked by Git.
+- **Dependencies:** Phase 10
+- **Status:** `Completed`
+
 ---
 
 ## Log of Changes & Milestone Transitions
@@ -154,3 +191,4 @@
 - **2026-10-10:** Created Stitch MCP design project (`projects/1185013810468716929`) with "Kinetic Campus" design tokens and generated 3 visual reference screens.
 - **2026-10-10:** Built production React + TypeScript + Tailwind frontend in `frontend/` matching Unstop-inspired design principles, connected to backend APIs.
 - **2026-10-10:** Authored verified production operational runbooks in `runbooks/`. Full production builds for backend and frontend verified successfully.
+- **2026-10-11:** Completed end-to-end curl verification across all API endpoints, tested all 5 seeded role logins, patched all uncovered route aliases and UI guards, and verified zero credential leaks for Vercel deployment.

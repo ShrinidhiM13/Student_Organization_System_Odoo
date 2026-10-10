@@ -11,6 +11,7 @@ router.use(requireAuth);
 
 router.get('/users', requirePresident, controller.listUsers);
 router.post('/change-role', requirePresident, controller.changeRole);
+router.post('/assign', requirePresident, controller.changeRole);
 router.get('/history', requirePresident, controller.getRoleHistory);
 router.post('/reset-password', requirePresident, controller.resetPassword);
 

@@ -76,6 +76,15 @@ export class EventController {
     }
   }
 
+  async getTasks(req: Request, res: Response, next: NextFunction) {
+    try {
+      const tasks = await service.getEventTasks(req.params.id as string);
+      return sendSuccess({ res, data: tasks, message: 'Event tasks retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async updateTaskStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const task = await service.updateTaskStatus(req.params.taskId as string, req.body.status);

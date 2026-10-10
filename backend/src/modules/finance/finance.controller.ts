@@ -35,13 +35,18 @@ export class FinanceController {
 
   async reviewClaim(req: Request, res: Response, next: NextFunction) {
     try {
+      const decision = (req.body.decision === 'APPROVE' || req.body.status === 'APPROVED'
+        ? 'APPROVED'
+        : req.body.decision === 'REJECT' || req.body.status === 'REJECTED'
+        ? 'REJECTED'
+        : (req.body.decision || req.body.status)) as 'APPROVED' | 'REJECTED' | 'CORRECTION_REQUESTED';
       const result = await service.reviewExpenseClaim({
         claimId: req.params.id as string,
-        decision: req.body.decision,
-        rejectionReason: req.body.rejectionReason,
+        decision,
+        rejectionReason: req.body.rejectionReason || req.body.reason,
         treasurerId: req.user!.id,
       });
-      return sendSuccess({ res, data: result, message: `Claim ${req.body.decision.toLowerCase()}` });
+      return sendSuccess({ res, data: result, message: `Claim ${decision ? decision.toLowerCase() : 'reviewed'}` });
     } catch (err) {
       return next(err);
     }

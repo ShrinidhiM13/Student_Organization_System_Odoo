@@ -163,7 +163,7 @@ export const MembershipPlansModal: React.FC = () => {
                           </span>
                         </div>
                         <span className="text-base font-mono font-bold text-campus-blue">
-                          ₹{Number(plan.fee).toLocaleString('en-IN')}
+                          ₹{Number(plan.price ?? plan.fee).toLocaleString('en-IN')}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mb-3">{plan.description}</p>
@@ -194,7 +194,7 @@ export const MembershipPlansModal: React.FC = () => {
                     ) : (
                       <CreditCard className="w-4 h-4" />
                     )}
-                    Pay ₹{Number(activePlan.fee).toLocaleString('en-IN')} via Razorpay & Activate Pass
+                    Pay ₹{Number(activePlan.price ?? activePlan.fee).toLocaleString('en-IN')} via Razorpay & Activate Pass
                   </button>
                 </div>
               )}
