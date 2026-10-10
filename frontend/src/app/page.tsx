@@ -2,751 +2,797 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { useAuth } from "@/lib/context/AuthContext";
 import { SeatRescueModal } from "@/components/special-features/SeatRescueModal";
 import { MOCK_EVENTS } from "@/lib/mocks/events.mock";
-import { MOCK_BLOG_POSTS } from "@/lib/mocks/articles.mock";
-import { formatCurrency, formatDate } from "@/lib/utils/formatters";
 import {
-  Layers,
+  Zap,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
   Calendar,
-  Users,
-  DollarSign,
-  Receipt,
-  BookOpen,
-  History,
-  ShoppingBag,
-  Target,
-  Megaphone,
-  Ticket,
+  MapPin,
+  Check,
+  ChevronDown,
   ChevronRight,
-  Zap,
+  Ticket,
+  Compass,
+  Award,
 } from "lucide-react";
 
 export default function HomePage() {
+  const { isAuthenticated, currentRole } = useAuth();
+  const [activeCategory, setActiveCategory] = useState<string>("ALL");
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [seatRescueModalOpen, setSeatRescueModalOpen] = useState(false);
-  const soldOutEvent = MOCK_EVENTS.find((e) => e.status === "SOLD_OUT") || MOCK_EVENTS[0];
+  const [selectedEventId, setSelectedEventId] = useState<string>("evt-gala-2026");
+
+  const soldOutGala = MOCK_EVENTS.find((e) => e.status === "SOLD_OUT") || MOCK_EVENTS[0];
+
+  // Category filter
+  const filteredEvents = MOCK_EVENTS.filter((evt) => {
+    if (activeCategory === "ALL") return true;
+    if (activeCategory === "MUSIC") return evt.category === "Social" || evt.category === "Gala";
+    if (activeCategory === "WORKSHOPS") return evt.category === "Workshop" || evt.category === "Academic";
+    if (activeCategory === "HACKATHONS") return evt.category === "Competition";
+    if (activeCategory === "CULTURAL") return evt.category === "Fundraiser" || evt.category === "Social";
+    return true;
+  });
+
+  const toggleFaq = (index: number) => {
+    setOpenFaqIndex((prev) => (prev === index ? null : index));
+  };
+
+  const faqs = [
+    {
+      q: "Who is eligible to join the Skyline Student Organization System?",
+      a: "Skyline is open to all currently enrolled undergraduate and postgraduate students with a valid college enrollment. Faculty advisors, student council executives, and club heads also receive specialized administrative clearance through their institutional roles.",
+    },
+    {
+      q: "How does the Seat Rescue waitlist automation work for sold-out events?",
+      a: "When high-demand galas or hackathons reach capacity, our automated Seat Rescue engine activates an algorithmic First-Come, First-Served waitlist strictly capped at 20% of the venue size. If an attendee cancels, an instant refund processes and the freed ticket is allocated with a 15-minute countdown claim token via SMTP email.",
+    },
+    {
+      q: "What membership benefits are included in the ₹499 All-Access Pass?",
+      a: "The ₹499 semester pass grants unrestricted access to all student union events, early-bird ticket releases, 20% discounts on official apparel, voting privileges during annual executive board elections, and certified leadership portfolio logging in Club Memory.",
+    },
+    {
+      q: "Can I explore campus events and join student clubs with a Free Account?",
+      a: "Yes! The Free Account (₹0) allows any student to browse upcoming campus schedules, RSVP for open mixers and tech talks, and participate as an active member in up to 2 student clubs.",
+    },
+    {
+      q: "How do event ticketing and digital entry verification work at the door?",
+      a: "When you join or RSVP for an event, an encrypted digital QR ticket is generated on your mobile pass. Volunteer organizers use the built-in Skyline QR scanner to validate attendees in under 2 seconds at venue entrances.",
+    },
+    {
+      q: "How does the Receipt-to-Books reimbursement system assist club organizers?",
+      a: "Volunteers and committee chairs can snap smartphone photos of paper receipts. DeepSeek OCR automatically itemizes prices and vendor dates. The Treasurer reviews duplicate warnings and posts approved claims directly to the double-entry ledger without paperwork.",
+    },
+    {
+      q: "What is Club Memory and how does it protect leadership handovers?",
+      a: "Every academic year, outgoing officers complete transition audits covering bank credentials, sponsor agreements, and past event balance sheets. Dual sign-off between incoming and outgoing leaders prevents lost knowledge across graduating cohorts.",
+    },
+    {
+      q: "What is the cancellation and refund policy for paid tickets and memberships?",
+      a: "Paid memberships can be refunded within the first 14 days of each academic semester. Event ticket refunds follow our transparent Seat Rescue guidelines, allowing verified attendees to cancel up to 24 hours prior to the event start.",
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#EAF4FF] text-[#102B4C] flex flex-col selection:bg-[#D8F36A] selection:text-[#102B4C]">
-      <Navbar />
-
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 sm:pt-20 sm:pb-28">
-        {/* Ambient mesh background */}
-        <div className="absolute inset-0 pointer-events-none opacity-40">
-          <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-300/40 rounded-full blur-3xl"></div>
-          <div className="absolute top-1/2 -right-32 w-96 h-96 bg-[#D8F36A]/30 rounded-full blur-3xl"></div>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="text-center max-w-3xl mx-auto space-y-6">
-            {/* Tagline Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E2E8F0] shadow-sm">
-              <span className="w-2 h-2 rounded-full bg-[#0879E8] animate-pulse"></span>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#102B4C]">
-                The Student Organization Operating System
+    <div className="min-h-screen bg-[#f9f9ff] text-[#111c2d] font-sans antialiased selection:bg-[#84cc16]/30 selection:text-[#111c2d]">
+      {/* 1. Header Navigation */}
+      <header className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div className="flex justify-between items-center w-full px-6 md:px-10 max-w-7xl mx-auto h-20">
+          {/* Brand */}
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-[#416900] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
+              <Zap className="w-5 h-5 fill-current" />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-extrabold text-xl tracking-tight text-[#111c2d]">
+                Skyline<span className="text-[#416900]">.</span>
+              </span>
+              <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-lime-50 text-[#416900] border border-lime-200/60">
+                Student Hub
               </span>
             </div>
+          </Link>
 
-            {/* Headline */}
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-[#102B4C] leading-[1.1]">
-              Run events, members, and money{" "}
-              <span className="text-[#0879E8] underline decoration-[#D8F36A] decoration-4 underline-offset-8">
-                in one unified place.
-              </span>
-            </h1>
+          {/* Center Navigation Links */}
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+            <a href="#events" className="hover:text-[#416900] transition-colors">
+              Events
+            </a>
+            <a href="#benefits" className="hover:text-[#416900] transition-colors">
+              Benefits
+            </a>
+            <a href="#pricing" className="hover:text-[#416900] transition-colors">
+              Pricing
+            </a>
+            <a href="#how-it-works" className="hover:text-[#416900] transition-colors">
+              How It Works
+            </a>
+            <a href="#faq" className="hover:text-[#416900] transition-colors">
+              FAQs
+            </a>
+          </nav>
 
-            {/* Subtitle */}
-            <p className="text-base sm:text-lg text-slate-600 font-medium leading-relaxed max-w-2xl mx-auto">
-              Eliminate spreadsheet fragmentation, door cash chaos, scattered WhatsApp updates, and lost receipts. Skyline unites campus operations with automated ticket rescues, OCR expense audits, and perpetual leadership memory.
-            </p>
-
-            {/* Primary & Secondary Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          {/* Action CTAs */}
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? (
               <Link
                 href="/app"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-[#102B4C] hover:bg-[#08182b] text-white font-extrabold text-sm shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 group"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-[#111c2d] hover:border-[#416900]/50 transition-all shadow-xs"
               >
-                <span>Launch Management Console</span>
-                <ArrowRight className="w-4 h-4 text-[#D8F36A] group-hover:translate-x-1 transition-transform" />
+                <span>Console: {currentRole}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#416900]" />
               </Link>
+            ) : (
               <Link
-                href="/features"
-                className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm border border-[#E2E8F0] shadow-sm transition-all text-center"
+                href="/app"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#111c2d] hover:bg-slate-100 transition-all"
               >
-                Explore System Architecture
+                <span>Member Console</span>
               </Link>
-            </div>
+            )}
 
-            {/* Trust Pill */}
-            <div className="pt-4 flex items-center justify-center gap-6 text-xs text-slate-500 font-semibold">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
-                Single-Org Dedicated Architecture
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
-                Four Special Features Built-in
-              </span>
-            </div>
-          </div>
-
-          {/* Interactive Bento Showcase Card */}
-          <div className="mt-14 max-w-5xl mx-auto">
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-6 sm:p-8 relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
-                <div>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-[#0879E8]">
-                    Live System Snapshot • Skyline Executive Console
-                  </span>
-                  <h3 className="text-xl font-extrabold text-[#102B4C] mt-0.5">
-                    Spring Semester Campus Operations
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                    Ledger Balanced: ₹75,600.00
-                  </span>
-                  <Link
-                    href="/app"
-                    className="text-xs font-bold text-[#0879E8] hover:underline flex items-center gap-1"
-                  >
-                    <span>Full Dashboard</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Showcase Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-6">
-                {/* Card 1: Seat Rescue Highlight */}
-                <div className="p-5 rounded-2xl bg-[#EAF4FF] border border-blue-200/70 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="w-8 h-8 rounded-xl bg-[#0879E8] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      <Sparkles className="w-4 h-4" />
-                    </span>
-                    <span className="text-[10px] font-black uppercase bg-[#102B4C] text-[#D8F36A] px-2 py-0.5 rounded-full">
-                      Seat Rescue
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-sm text-[#102B4C]">
-                      Spring Gala Waitlist FCFS
-                    </h4>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Event sold out at 200 seats. 14 students waitlisted within 20% cap. Instant seat re-allocation active.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setSeatRescueModalOpen(true)}
-                    className="w-full py-2 rounded-xl bg-white hover:bg-blue-50 text-[#0879E8] font-bold text-xs border border-blue-200 shadow-sm transition-all text-center"
-                  >
-                    Test Waitlist Join Popup →
-                  </button>
-                </div>
-
-                {/* Card 2: Receipt-to-Books Highlight */}
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      <Receipt className="w-4 h-4" />
-                    </span>
-                    <span className="text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                      Receipt-to-Books
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-sm text-[#102B4C]">
-                      Automated OCR Auditing
-                    </h4>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Volunteer receipts parsed in seconds. Duplicate warning flags protect the student ledger against double payments.
-                    </p>
-                  </div>
-                  <Link
-                    href="/app/receipt-to-books"
-                    className="block w-full py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200 shadow-sm transition-all text-center"
-                  >
-                    Inspect OCR Review Queue →
-                  </Link>
-                </div>
-
-                {/* Card 3: Club Memory Highlight */}
-                <div className="p-5 rounded-2xl bg-[#F3EEFF] border border-purple-200/70 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="w-8 h-8 rounded-xl bg-[#8060E8] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      <History className="w-4 h-4" />
-                    </span>
-                    <span className="text-[10px] font-black uppercase bg-purple-100 text-purple-900 px-2 py-0.5 rounded-full">
-                      Club Memory
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-sm text-[#102B4C]">
-                      Zero Institutional Amnesia
-                    </h4>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Historical records from 3 academic years assembled. President & Treasurer dual sign-off checklists live.
-                    </p>
-                  </div>
-                  <Link
-                    href="/app/club-memory"
-                    className="block w-full py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-900 font-bold text-xs border border-purple-200 shadow-sm transition-all text-center"
-                  >
-                    View Transition Dashboard →
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* BEGIN: Stitch CampusHub Experience Section */}
-      <section className="py-16 bg-[#EAF4FF] border-t border-[#D5E6FA]" data-purpose="stitch-campus-experience">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
-          {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-                Make Your Campus <span className="text-[#0879E8]">Life Count!</span>
-              </h2>
-              <p className="text-sm text-slate-500 mt-1">
-                Discover, organize, and participate in verified university clubs and collegiate events.
-              </p>
-            </div>
-            <div className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-semibold shadow-xs">
-              <Zap className="w-4 h-4 text-purple-600 animate-pulse" />
-              <span>52 Active Clubs • 14 Upcoming Events</span>
-            </div>
-          </div>
-
-          {/* 7 Category Bento Cards Row */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
-            {[
-              { title: "Technical Clubs", count: "18 Societies", emoji: "💻", bg: "bg-[#EBF4FE]", border: "border-[#D5E7FC]", text: "group-hover:text-[#0879E8]" },
-              { title: "Cultural Fests", count: "4 Megafests", emoji: "🎭", bg: "bg-[#F6EEFF]", border: "border-[#E9D7FD]", text: "group-hover:text-purple-600" },
-              { title: "Hackathons", count: "6 Open Regs", emoji: "⚡", bg: "bg-[#E6F8F3]", border: "border-[#C5EFE3]", text: "group-hover:text-emerald-600" },
-              { title: "Workshops", count: "12 Certified", emoji: "📜", bg: "bg-[#FFF6EB]", border: "border-[#FFE7C7]", text: "group-hover:text-amber-600" },
-              { title: "Sports & Gaming", count: "8 Tournaments", emoji: "🏆", bg: "bg-[#EFF6FF]", border: "border-[#DAE8FE]", text: "group-hover:text-blue-600" },
-              { title: "Social Initiatives", count: "NSS & Rotaract", emoji: "🤝", bg: "bg-[#F0FDF4]", border: "border-[#DCFCE7]", text: "group-hover:text-green-600" },
-              { title: "Literature & Arts", count: "Debate & Canvas", emoji: "🎨", bg: "bg-[#FFF1F2]", border: "border-[#FFE4E6]", text: "group-hover:text-rose-600" },
-            ].map((cat) => (
-              <Link
-                key={cat.title}
-                href="/app/events"
-                className={`category-card p-3.5 rounded-2xl ${cat.bg} border ${cat.border} flex flex-col items-center text-center group cursor-pointer`}
-              >
-                <span className={`text-xs font-semibold text-slate-800 ${cat.text} transition-colors`}>{cat.title}</span>
-                <div className="my-3.5 w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
-                  {cat.emoji}
-                </div>
-                <span className="text-[11px] text-slate-500">{cat.count}</span>
-              </Link>
-            ))}
-          </div>
-
-          {/* Featured Events Section */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-1.5 h-6 bg-[#0879E8] rounded-full"></div>
-                <h3 className="text-2xl font-bold tracking-tight text-slate-900">Featured Events</h3>
-              </div>
-              <Link href="/app/events" className="text-xs font-bold text-[#0879E8] hover:text-blue-700 flex items-center gap-1 group">
-                <span>View All Events</span>
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {/* Event 1 */}
-              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
-                <div className="relative h-56 bg-gradient-to-b from-blue-900 via-indigo-900 to-slate-900 p-5 text-white flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between z-10">
-                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Coding Society</span>
-                    <span className="text-xs bg-amber-400 text-slate-900 font-extrabold px-2 py-0.5 rounded-full">₹1.5 Lakh Pool</span>
-                  </div>
-                  <div className="z-10">
-                    <p className="text-[11px] font-semibold text-blue-300 uppercase tracking-widest">Annual Tech Sprint</p>
-                    <h4 className="text-xl font-black mt-1 text-white">CAMPUS HACKATHON 2026</h4>
-                    <p className="text-xs text-slate-300 mt-1">36 Hours • Build The Future</p>
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div>📅 Oct 24 - 26, 2026 • Main Audi</div>
-                    <div>👥 Teams of 2-4 • Free Food &amp; Swags</div>
-                    <div>🎓 Mentors from Google &amp; Microsoft</div>
-                  </div>
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Registration</div>
-                      <div className="text-sm font-bold text-emerald-600">Free for Students</div>
-                    </div>
-                    <Link href="/app" className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors">
-                      Register Now
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Event 2 */}
-              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
-                <div className="relative h-56 bg-gradient-to-tr from-rose-950 via-rose-900 to-amber-900 p-5 text-white flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between z-10">
-                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Arts Council</span>
-                    <span className="text-xs bg-rose-500 text-white font-extrabold px-2 py-0.5 rounded-full">Pro-Nite</span>
-                  </div>
-                  <div className="z-10">
-                    <p className="text-[11px] font-semibold text-rose-300 uppercase tracking-widest">Inter-College Gala</p>
-                    <h4 className="text-xl font-black mt-1 text-white">PULSE 2026 FEST</h4>
-                    <p className="text-xs text-rose-200 mt-1">Live Bands, Dance Battles &amp; Food</p>
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div>📅 Nov 05 - 07, 2026 • Open Amphitheater</div>
-                    <div>🎸 Headliner: The Local Train</div>
-                    <div>🎟️ College ID required at entrance</div>
-                  </div>
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Pass Type</div>
-                      <div className="text-sm font-bold text-rose-600">Student Pass (0₹)</div>
-                    </div>
-                    <Link href="/app" className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors">
-                      Grab Passes
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Event 3 */}
-              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
-                <div className="relative h-56 bg-gradient-to-b from-purple-950 via-purple-900 to-indigo-950 p-5 text-white flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between z-10">
-                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Robotics Club</span>
-                    <span className="text-xs bg-purple-400 text-purple-950 font-extrabold px-2 py-0.5 rounded-full">Hardware Kit</span>
-                  </div>
-                  <div className="z-10">
-                    <p className="text-[11px] font-semibold text-purple-300 uppercase tracking-widest">Hands-On Immersion</p>
-                    <h4 className="text-xl font-black mt-1 text-white">AI &amp; ROBOTICS BOOTCAMP</h4>
-                    <p className="text-xs text-purple-200 mt-1">Autonomous Drones &amp; Neural Nets</p>
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div>📅 Oct 30, 2026 • Robotics Lab 4</div>
-                    <div>🤖 Includes ESP32 &amp; Sensor Kit</div>
-                    <div>📜 Certificate signed by Dean Academics</div>
-                  </div>
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Seat Left</div>
-                      <div className="text-sm font-bold text-purple-700">12 Seats Remaining</div>
-                    </div>
-                    <Link href="/app" className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-colors">
-                      Reserve Seat
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Event 4 */}
-              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
-                <div className="relative h-56 bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-400 p-5 text-slate-900 flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between z-10">
-                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-black/10 rounded-full border border-black/10 text-slate-900">E-Cell</span>
-                    <span className="text-xs bg-slate-900 text-white font-extrabold px-2 py-0.5 rounded-full">₹5 Lakh Grant</span>
-                  </div>
-                  <div className="z-10">
-                    <p className="text-[11px] font-bold text-amber-900 uppercase tracking-widest">Incubation Day</p>
-                    <h4 className="text-xl font-black mt-1 text-slate-950">STARTUP EXPO &amp; PITCH</h4>
-                    <p className="text-xs text-amber-900 mt-1">Pitch to Alumni Angel Investors</p>
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div>📅 Nov 12, 2026 • Innovation Atrium</div>
-                    <div>💼 20 Shortlisted Student Startups</div>
-                    <div>🤝 Networking with Seed VC Partners</div>
-                  </div>
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Eligibility</div>
-                      <div className="text-sm font-bold text-amber-700">All Dept Students</div>
-                    </div>
-                    <Link href="/app" className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold transition-colors">
-                      Apply as Team
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      {/* END: Stitch CampusHub Experience Section */}
-
-      {/* The 4 Special Features Spotlight Grid */}
-      <section className="py-20 bg-white border-y border-[#E2E8F0]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-[#0879E8]">
-              Engineered for Hackathon Excellence
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-[#102B4C]">
-              Four Special Engineering Capabilities
-            </h2>
-            <p className="text-sm text-slate-600">
-              Directly addressing the critical friction points of collegiate organizations.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Feature 1 */}
-            <div className="p-8 rounded-3xl bg-[#F4F9FF] border border-[#E2E8F0] space-y-4 hover:border-[#0879E8] transition-all group">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
-                  Feature 1
-                </span>
-                <span className="text-xs font-bold text-slate-400">Waitlist Management</span>
-              </div>
-              <h3 className="text-2xl font-black text-[#102B4C] group-hover:text-[#0879E8] transition-colors">
-                Seat Rescue — Automatically Fill Cancelled Spots
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                When an event sells out, an interactive waitlist popup engages students with their live queue position. When an attendee cancels, an automated payment refund is initiated and the seat is atomically allocated to the next eligible waitlisted user with SMTP confirmation.
-              </p>
-              <ul className="space-y-2 text-xs text-slate-700 pt-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>Strict 20% capacity cap enforcement (ceiling rounding rule)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>First Come, First Served (FCFS) priority allocation</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>Real-time SMTP notification dispatch & timeout expiration handling</span>
-                </li>
-              </ul>
-              <div className="pt-4">
-                <Link
-                  href="/app/seat-rescue"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-[#0879E8] hover:underline"
-                >
-                  <span>Launch Live Seat Rescue Simulator</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="p-8 rounded-3xl bg-[#F4F9FF] border border-[#E2E8F0] space-y-4 hover:border-emerald-500 transition-all group">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900">
-                  Feature 2
-                </span>
-                <span className="text-xs font-bold text-slate-400">Expense & Audit</span>
-              </div>
-              <h3 className="text-2xl font-black text-[#102B4C] group-hover:text-emerald-700 transition-colors">
-                Receipt-to-Books — Expenses Without Paperwork
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Volunteers snap receipt photos on mobile. DeepSeek OCR extracts merchant, date, amount, and tax. Submitters review and edit before submitting. The treasurer receives instant duplicate warnings with match comparisons before approving directly to the ledger.
-              </p>
-              <ul className="space-y-2 text-xs text-slate-700 pt-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Camera & file upload with instant manual-entry fallback</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Duplicate & suspicious detection warnings (never auto-rejects)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>One-click approval updates financial ledger automatically</span>
-                </li>
-              </ul>
-              <div className="pt-4">
-                <Link
-                  href="/app/receipt-to-books"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 hover:underline"
-                >
-                  <span>Open Receipt-to-Books Review Station</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-8 rounded-3xl bg-[#F4F9FF] border border-[#E2E8F0] space-y-4 hover:border-purple-500 transition-all group">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-100 text-purple-900">
-                  Feature 3
-                </span>
-                <span className="text-xs font-bold text-slate-400">Content Engine</span>
-              </div>
-              <h3 className="text-2xl font-black text-[#102B4C] group-hover:text-purple-700 transition-colors">
-                Editorial Studio & Historical Event Archives
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                A shared publishing system supporting both public news and member-only updates. Articles feature rich-text formatting, image captions, author roles, categories, tags, SEO metadata, and full revision version history.
-              </p>
-              <ul className="space-y-2 text-xs text-slate-700 pt-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-purple-600" />
-                  <span>Full lifecycle: Draft, Review, Scheduled, Published, Archived</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-purple-600" />
-                  <span>Public vs. Member-Only visibility protection</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-purple-600" />
-                  <span>Historical event archives linked directly to retrospectives</span>
-                </li>
-              </ul>
-              <div className="pt-4">
-                <Link
-                  href="/app/editorial"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-purple-700 hover:underline"
-                >
-                  <span>Access Editorial & Archives Studio</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="p-8 rounded-3xl bg-[#F4F9FF] border border-[#E2E8F0] space-y-4 hover:border-blue-500 transition-all group">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-100 text-blue-900">
-                  Feature 4
-                </span>
-                <span className="text-xs font-bold text-slate-400">Continuity & Governance</span>
-              </div>
-              <h3 className="text-2xl font-black text-[#102B4C] group-hover:text-[#0879E8] transition-colors">
-                Club Memory — Leadership Handover System
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Preserves operational continuity when student officers graduate. Automatically compiles historical events, budgets, expenses, and bylaws across academic years. Dual sign-off checklists securely transfer role authority and revoke outgoing access.
-              </p>
-              <ul className="space-y-2 text-xs text-slate-700 pt-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>Incoming officer context dashboard with priority action steps</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>Audited checklists for banking, credentials, and room reservations</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0879E8]" />
-                  <span>Multi-year search across academic years, semesters, and record types</span>
-                </li>
-              </ul>
-              <div className="pt-4">
-                <Link
-                  href="/app/club-memory"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-[#0879E8] hover:underline"
-                >
-                  <span>Explore Club Memory & Transition Portal</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Core Capabilities Grid (All 8 modules from problem statement) */}
-      <section className="py-20 bg-[#EAF4FF]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-14">
-            <span className="text-xs font-black uppercase tracking-wider text-[#0879E8]">
-              Complete Operational Suite
-            </span>
-            <h2 className="text-3xl font-black text-[#102B4C]">
-              Built Around Everyday Campus Realities
-            </h2>
-            <p className="text-sm text-slate-600">
-              Every tool a student association needs to function with zero administrative overhead.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0879E8] flex items-center justify-center font-bold">
-                <Users className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Member Registrations & QR</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Sign up new students in seconds. Automated dues tracking, renewal alerts, and instant QR verification at the event door.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-                <Ticket className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Tiered Event Ticketing</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Online tickets with member discounts, real-time capacity caps, and mobile check-in. Attendance and revenue analytics instantly generated.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                <ShoppingBag className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Merchandise & Inventory</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Pre-order hoodies and campus tees by size (XS to 2XL). Automated inventory deduction and member price discounting.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                <Target className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Fundraising & Volunteer Tasks</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Organize bake sales and charity drives. Break down responsibilities: who is baking, who is buying supplies, who runs the table.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Double-Entry Financial Ledger</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                One single ledger tracking dues, ticket revenue, merch profits, and volunteer reimbursements. Transparent end-of-semester audit reports.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center font-bold">
-                <Megaphone className="w-5 h-5" />
-              </div>
-              <h4 className="font-extrabold text-base text-slate-900">Broadcast Announcements</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Post one announcement that reaches everyone via website and mailing list. Permanent historical record of what was communicated.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Content & Stories Section */}
-      <section className="py-20 bg-white border-t border-[#E2E8F0]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-12 gap-4">
-            <div>
-              <span className="text-xs font-black uppercase tracking-wider text-[#0879E8]">
-                Editorial & Event Recaps
-              </span>
-              <h2 className="text-3xl font-black text-[#102B4C] mt-1">
-                Stories from the Student Body
-              </h2>
-            </div>
             <Link
-              href="/blog"
-              className="text-xs font-bold text-[#0879E8] hover:underline flex items-center gap-1.5"
+              href="/register"
+              className="bg-[#416900] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm hover:bg-[#325200] transition-all transform active:scale-95 flex items-center gap-1.5"
             >
-              <span>View All Publications</span>
+              <span>Join Now</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {MOCK_BLOG_POSTS.slice(0, 3).map((post) => (
-              <Link
-                key={post.id}
-                href={`/blog/${post.slug}`}
-                className="group flex flex-col rounded-2xl bg-[#F4F9FF] border border-slate-200 overflow-hidden hover:border-[#0879E8] transition-all"
-              >
-                <div className="h-44 w-full overflow-hidden relative">
-                  <img
-                    src={post.coverImage}
-                    alt={post.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <span className="absolute top-3 left-3 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#102B4C] text-[#D8F36A]">
-                    {post.category}
-                  </span>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <h3 className="font-extrabold text-base text-[#102B4C] group-hover:text-[#0879E8] transition-colors leading-snug">
-                      {post.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
-                      {post.summary}
-                    </p>
-                  </div>
-                  <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-                    <span>By {post.author.name}</span>
-                    <span>{post.readingTimeMinutes} min read</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
         </div>
-      </section>
+      </header>
 
-      {/* Final Call to Action */}
-      <section className="py-20 bg-[#102B4C] text-white relative overflow-hidden">
-        <div className="max-w-4xl mx-auto px-4 text-center space-y-6 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#D8F36A] text-xs font-bold uppercase tracking-wider">
-            <Zap className="w-3.5 h-3.5" />
-            <span>Ready for the Semester</span>
+      <main className="w-full overflow-hidden">
+        {/* 2. Hero Section */}
+        <section className="relative pt-16 pb-20 md:pt-24 md:pb-28 px-6 md:px-10 max-w-7xl mx-auto flex flex-col items-center text-center">
+          {/* Ambient Radial Mesh Lighting */}
+          <div className="absolute inset-0 -z-10 flex items-center justify-center opacity-40 pointer-events-none">
+            <div className="w-[520px] h-[520px] bg-lime-200/40 rounded-full blur-[130px]" />
+            <div className="w-[420px] h-[420px] bg-blue-200/40 rounded-full blur-[110px]" />
           </div>
 
-          <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-            Elevate your student organization today.
-          </h2>
+          {/* Badge Pill */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 mb-6 text-xs font-medium text-slate-600 shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-[#416900]" />
+            <span>The premier student organization operating system</span>
+          </div>
 
-          <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
-            Experience the digital operating system built for student life. Test our four special features directly from the live console.
+          {/* Headline */}
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#111c2d] max-w-4xl mb-6 leading-[1.1]">
+            Your campus life{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#416900] via-[#0073E6] to-[#97339a]">
+              deserves more.
+            </span>
+          </h1>
+
+          {/* Subheading */}
+          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mb-10 leading-relaxed">
+            Discover college music nights, hackathons, cultural festivals, and a verified community of builders, creators, and campus leaders at Skyline.
           </p>
 
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {/* Hero Action Buttons */}
+          <div className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center mb-16">
             <Link
-              href="/app"
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#D8F36A] hover:bg-[#cbf046] text-[#102B4C] font-black text-sm shadow-xl transition-all"
+              href="/register"
+              className="w-full sm:w-auto bg-[#416900] text-white px-8 py-4 rounded-xl text-sm font-bold shadow-md hover:bg-[#325200] transition-all transform active:scale-98 flex items-center justify-center gap-2"
             >
-              Enter Skyline Console
+              <span>Join Skyline Today</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link
-              href="/about"
-              className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-all"
+
+            <a
+              href="#events"
+              className="w-full sm:w-auto bg-white text-[#111c2d] border border-slate-200 px-8 py-4 rounded-xl text-sm font-semibold hover:bg-slate-50 hover:border-[#416900]/40 transition-all flex items-center justify-center gap-2 shadow-xs"
             >
-              Read About Architecture
+              <Calendar className="w-4 h-4 text-[#0073E6]" />
+              <span>Explore Events</span>
+            </a>
+          </div>
+
+          {/* Authentic College Event Imagery Collage */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
+            {/* Card 1: Community */}
+            <div className="relative h-72 rounded-2xl overflow-hidden group border border-slate-200 bg-white shadow-md">
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                style={{
+                  backgroundImage:
+                    "url('https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=800&q=80')",
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 text-left">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#84cc16] block mb-1">
+                  Community
+                </span>
+                <h3 className="text-lg font-bold text-white">
+                  Collaborative Spaces &amp; Lounges
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                  Connect across student chapters and study guilds.
+                </p>
+              </div>
+            </div>
+
+            {/* Card 2: Cultural / Nightlife */}
+            <div className="relative h-72 md:-mt-6 rounded-2xl overflow-hidden group border border-blue-200 bg-white shadow-xl z-10">
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                style={{
+                  backgroundImage:
+                    "url('https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=800&q=80')",
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
+              <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-bold text-[#0073E6] border border-blue-200/50 shadow-xs">
+                Live Campus Music
+              </div>
+              <div className="absolute bottom-5 left-5 right-5 text-left">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block mb-1">
+                  Nightlife &amp; Culture
+                </span>
+                <h3 className="text-lg font-bold text-white">
+                  Annual Spring Gala 2026
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                  Live jazz, ballroom dining, and Seat Rescue waitlist.
+                </p>
+              </div>
+            </div>
+
+            {/* Card 3: Hackathons & Labs */}
+            <div className="relative h-72 rounded-2xl overflow-hidden group border border-slate-200 bg-white shadow-md">
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                style={{
+                  backgroundImage:
+                    "url('https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80')",
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111c2d]/90 via-[#111c2d]/40 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 text-left">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-fuchsia-400 block mb-1">
+                  Innovation
+                </span>
+                <h3 className="text-lg font-bold text-white">
+                  Hackathons &amp; Product Labs
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 line-clamp-1">
+                  36 hours of software builds with ₹50,000 cash prizes.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Student Membership Benefits / Value Proposition */}
+        <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto" id="benefits">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+              Value Proposition
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
+              Everything you need to own your college journey
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Engineered from the ground up to eliminate administrative chaos and maximize memorable experiences.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Benefit 1 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#416900]/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-lime-100 flex items-center justify-center text-[#416900] mb-6 group-hover:bg-[#416900] group-hover:text-white transition-colors">
+                <Compass className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3">
+                Discover What's Happening
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Never miss out on student showcases, guest speaker series, or weekend mixers with real-time campus feeds tailored to your engineering and design interests.
+              </p>
+            </div>
+
+            {/* Benefit 2 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#0073E6]/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-[#0073E6] mb-6 group-hover:bg-[#0073E6] group-hover:text-white transition-colors">
+                <Ticket className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3">
+                Get More Out of Every Event
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Unlock VIP priority seating, 20% discounts on ticket drops, exclusive merchandise access, and automated Seat Rescue waitlist allocation whenever attendees cancel.
+              </p>
+            </div>
+
+            {/* Benefit 3 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative group hover:border-[#97339a]/50 transition-all shadow-sm hover:shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center text-[#97339a] mb-6 group-hover:bg-[#97339a] group-hover:text-white transition-colors">
+                <Award className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3">
+                Lead &amp; Build Your Portfolio
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Earn verified leadership credentials recorded permanently in Club Memory. Direct messaging with club leads ensures seamless project handovers and executive continuity.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Upcoming Events (Unstop-Inspired) */}
+        <section
+          className="py-20 px-6 md:px-10 max-w-7xl mx-auto bg-slate-50/80 rounded-3xl border border-slate-200/80 my-8 shadow-xs"
+          id="events"
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+                Campus Schedule
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d]">
+                Upcoming Campus Events
+              </h2>
+            </div>
+
+            {/* Category Pills */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-2">
+              {[
+                { label: "All Events", key: "ALL" },
+                { label: "Music & Social", key: "MUSIC" },
+                { label: "Workshops", key: "WORKSHOPS" },
+                { label: "Hackathons", key: "HACKATHONS" },
+              ].map((cat) => (
+                <button
+                  key={cat.key}
+                  onClick={() => setActiveCategory(cat.key)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    activeCategory === cat.key
+                      ? "bg-[#416900] text-white shadow-sm"
+                      : "bg-white text-slate-600 hover:text-[#111c2d] border border-slate-200"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Event Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {filteredEvents.map((evt) => {
+              const isSoldOut = evt.status === "SOLD_OUT";
+              return (
+                <div
+                  key={evt.id}
+                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col group hover:border-[#416900]/50 transition-all shadow-sm hover:shadow-md"
+                >
+                  {/* Card Image */}
+                  <div className="relative h-48 overflow-hidden bg-slate-100">
+                    <img
+                      src={evt.coverImage}
+                      alt={evt.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60" />
+
+                    {/* Tag pill */}
+                    <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-md text-[11px] font-bold text-[#416900] border border-slate-200 shadow-xs">
+                      {evt.category}
+                    </span>
+
+                    {/* Pricing Badge in INR */}
+                    <span
+                      className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-extrabold shadow-xs ${
+                        isSoldOut
+                          ? "bg-rose-50 text-rose-700 border border-rose-200"
+                          : "bg-[#416900] text-white"
+                      }`}
+                    >
+                      {isSoldOut ? "Sold Out" : evt.ticketTiers?.[0]?.price ? `₹${evt.ticketTiers[0].price * 10}` : "Free RSVP"}
+                    </span>
+                  </div>
+
+                  {/* Card Content */}
+                  <div className="p-5 flex flex-col flex-grow">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-2">
+                      <Calendar className="w-3.5 h-3.5 text-[#0073E6]" />
+                      <span>{new Date(evt.startDate).toLocaleDateString("en-IN", { month: "short", day: "numeric", weekday: "short" })}</span>
+                    </div>
+
+                    <h3 className="text-base font-bold text-[#111c2d] mb-2 group-hover:text-[#416900] transition-colors line-clamp-1">
+                      {evt.title}
+                    </h3>
+
+                    <p className="text-xs text-slate-600 leading-relaxed mb-4 flex-grow line-clamp-2">
+                      {evt.description}
+                    </p>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span className="text-slate-500 flex items-center gap-1 truncate max-w-[140px]">
+                        <MapPin className="w-3.5 h-3.5 text-rose-500 flex-shrink-0" />
+                        <span className="truncate">{evt.venue.split(",")[0]}</span>
+                      </span>
+
+                      {isSoldOut ? (
+                        <button
+                          onClick={() => {
+                            setSelectedEventId(evt.id);
+                            setSeatRescueModalOpen(true);
+                          }}
+                          className="text-[#416900] font-bold hover:underline flex items-center gap-0.5"
+                        >
+                          <span>Seat Rescue</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/events/${evt.id}`}
+                          className="text-[#0073E6] font-bold hover:underline flex items-center gap-0.5"
+                        >
+                          <span>Join Event</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 5. Membership Pricing in Indian Rupees (₹) */}
+        <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto" id="pricing">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+              Membership Tiers
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
+              Choose Your Campus Tier
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Start exploring for free or unlock the full Skyline experience with all-access membership privileges.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {/* Free Starter Tier */}
+            <div className="bg-white border border-slate-200 p-8 rounded-3xl flex flex-col justify-between hover:border-slate-300 transition-all shadow-sm hover:shadow-md">
+              <div>
+                <span className="text-slate-500 text-xs font-bold uppercase tracking-wider block mb-2">
+                  Campus Explorer
+                </span>
+                <h3 className="text-2xl font-bold text-[#111c2d] mb-3">
+                  Free Account
+                </h3>
+                <div className="text-4xl font-extrabold text-[#111c2d] mb-6">
+                  ₹0 <span className="text-sm font-normal text-slate-500">/ semester</span>
+                </div>
+                <p className="text-sm text-slate-600 mb-8 leading-relaxed">
+                  Essential access for casual event attendees, hackathon observers, and curious first-years.
+                </p>
+
+                <ul className="space-y-3.5 mb-8 text-sm">
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Browse live campus events schedule</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Standard event RSVPs &amp; mobile pass</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Join up to 2 student clubs &amp; committees</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-slate-400 line-through">
+                    <span className="w-4 h-4 text-slate-400 text-center font-bold">✕</span>
+                    <span>VIP gala seating &amp; Seat Rescue priority</span>
+                  </li>
+                </ul>
+              </div>
+
+              <Link
+                href="/register"
+                className="w-full py-3.5 rounded-xl bg-slate-100 border border-slate-200 text-[#111c2d] text-sm font-bold hover:bg-slate-200 hover:border-slate-300 text-center transition-all block shadow-2xs"
+              >
+                Join Now
+              </Link>
+            </div>
+
+            {/* Premium Skyline Member Tier (In INR ₹499) */}
+            <div className="bg-white border-2 border-[#416900] p-8 rounded-3xl flex flex-col justify-between relative shadow-xl hover:shadow-2xl transition-all">
+              <div className="absolute -top-3.5 right-8 bg-[#416900] text-white px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider shadow-sm">
+                Most Popular
+              </div>
+
+              <div>
+                <span className="text-[#416900] text-xs font-bold uppercase tracking-wider block mb-2">
+                  All Access
+                </span>
+                <h3 className="text-2xl font-bold text-[#111c2d] mb-3">
+                  Skyline Member
+                </h3>
+                <div className="text-4xl font-extrabold text-[#111c2d] mb-6">
+                  ₹499 <span className="text-sm font-normal text-slate-500">/ semester</span>
+                </div>
+                <p className="text-sm text-slate-600 mb-8 leading-relaxed">
+                  The complete campus toolkit for ambitious student leaders, organizers, and active event-goers.
+                </p>
+
+                <ul className="space-y-3.5 mb-8 text-sm">
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Unlimited event RSVPs &amp; priority VIP seating</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Seat Rescue automated waitlist priority</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Join unlimited student clubs &amp; societies</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>20% discount on official merchandise store</span>
+                  </li>
+                  <li className="flex items-center gap-3 text-[#111c2d]">
+                    <Check className="w-4 h-4 text-[#416900] flex-shrink-0" />
+                    <span>Verified leadership credentials in Club Memory</span>
+                  </li>
+                </ul>
+              </div>
+
+              <Link
+                href="/register"
+                className="w-full py-3.5 rounded-xl bg-[#416900] text-white text-sm font-bold shadow-md hover:bg-[#325200] text-center transition-all transform active:scale-98 block"
+              >
+                Join Now
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. How It Works */}
+        <section
+          className="py-20 px-6 md:px-10 max-w-7xl mx-auto border-t border-slate-200"
+          id="how-it-works"
+        >
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+              Three-Step Process
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
+              How Skyline Works
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Get set up and plugged into campus life in under two minutes.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+            {/* Step 1 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
+              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+                01
+              </span>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
+                Create Account
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Sign up using your student email to verify your campus standing and unlock custom club recommendations.
+              </p>
+            </div>
+
+            {/* Step 2 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
+              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+                02
+              </span>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
+                Explore &amp; Join
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Browse upcoming music nights, design masterclasses, and cultural fests. Filter by your passions and join instantly.
+              </p>
+            </div>
+
+            {/* Step 3 */}
+            <div className="bg-white border border-slate-200 p-8 rounded-2xl relative shadow-sm hover:shadow-md transition-shadow">
+              <span className="text-5xl font-extrabold text-[#416900]/15 absolute top-5 right-6">
+                03
+              </span>
+              <h3 className="text-xl font-bold text-[#111c2d] mb-3 mt-4">
+                Show Up &amp; Get Involved
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Scan your digital QR pass at doors, collect member perks, build leadership portfolios, and make campus unforgettable.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. Community & Social Proof */}
+        <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto">
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 md:p-14 relative overflow-hidden shadow-sm">
+            <div className="absolute -right-20 -bottom-20 w-96 h-96 bg-lime-100/50 rounded-full blur-[100px] pointer-events-none" />
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+                  Campus Community
+                </span>
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-6">
+                  Built by students, for students.
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600 mb-8 leading-relaxed">
+                  Over 385 active registered students and 45 campus organizations coordinate committees, publish stories, and manage transparent finances on Skyline.
+                </p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
+                  <div>
+                    <div className="text-3xl font-extrabold text-[#416900] mb-1">385+</div>
+                    <div className="text-xs text-slate-500">Active Members</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold text-[#0073E6] mb-1">45+</div>
+                    <div className="text-xs text-slate-500">Student Clubs</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold text-[#97339a] mb-1">120+</div>
+                    <div className="text-xs text-slate-500">Events Hosted</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
+                <img
+                  src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1000&q=80"
+                  alt="University students community"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60" />
+                <div className="absolute bottom-4 left-4 right-4">
+                  <div className="bg-white/95 backdrop-blur-md p-3 rounded-xl border border-slate-200 text-xs flex items-center justify-between shadow-xs">
+                    <span className="font-bold text-[#111c2d]">Annual Student Association</span>
+                    <span className="text-[#416900] font-semibold">AY 2026-2027</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. Frequently Asked Questions (Accordion) */}
+        <section className="py-20 px-6 md:px-10 max-w-4xl mx-auto" id="faq">
+          <div className="text-center mb-14">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#416900] block mb-2">
+              Support &amp; Answers
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111c2d] mb-4">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Everything you need to know about joining and making the most of Skyline.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div
+                  key={idx}
+                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-slate-300 transition-colors"
+                >
+                  <button
+                    onClick={() => toggleFaq(idx)}
+                    className="w-full flex justify-between items-center p-6 text-left focus:outline-none hover:text-[#416900] transition-colors"
+                  >
+                    <span className="text-base font-bold text-[#111c2d] pr-4">
+                      {faq.q}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-slate-400 transition-transform duration-300 flex-shrink-0 ${
+                        isOpen ? "rotate-180 text-[#416900]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-6 pb-6 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-4 animate-in fade-in duration-200">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 9. Final High-Conversion Call to Action */}
+        <section className="py-20 px-6 md:px-10 max-w-7xl mx-auto">
+          <div className="bg-gradient-to-br from-lime-50/60 via-white to-blue-50/60 border border-slate-200 rounded-3xl p-10 md:p-20 text-center relative overflow-hidden shadow-md">
+            <div className="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none">
+              <div className="w-[620px] h-[620px] bg-lime-200 rounded-full blur-[140px]" />
+            </div>
+
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-[#111c2d] max-w-3xl mx-auto mb-6 leading-tight">
+              Your campus story is still{" "}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#416900] via-[#0073E6] to-[#97339a]">
+                being written.
+              </span>
+            </h2>
+
+            <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto mb-10 leading-relaxed">
+              Join hundreds of students who are making the most of every semester. Secure your pass in seconds.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                href="/register"
+                className="w-full sm:w-auto bg-[#416900] text-white px-9 py-4 rounded-xl text-sm font-bold shadow-md hover:bg-[#325200] transition-all transform active:scale-98 flex items-center justify-center gap-2"
+              >
+                <span>Join Skyline Today</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 10. Footer */}
+      <footer className="bg-white w-full border-t border-slate-200">
+        <div className="flex flex-col md:flex-row justify-between items-center w-full px-6 md:px-10 py-10 max-w-7xl mx-auto gap-6 text-xs text-slate-500">
+          <div className="flex items-center gap-2 font-bold text-base text-[#111c2d]">
+            <div className="w-6 h-6 rounded-lg bg-[#416900] flex items-center justify-center text-white shadow-xs">
+              <Zap className="w-3.5 h-3.5 fill-current" />
+            </div>
+            <span>Skyline Student Organization System</span>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-6">
+            <a href="#events" className="hover:text-[#416900] transition-colors">
+              Events
+            </a>
+            <a href="#benefits" className="hover:text-[#416900] transition-colors">
+              Benefits
+            </a>
+            <a href="#pricing" className="hover:text-[#416900] transition-colors">
+              Pricing
+            </a>
+            <a href="#how-it-works" className="hover:text-[#416900] transition-colors">
+              How It Works
+            </a>
+            <a href="#faq" className="hover:text-[#416900] transition-colors">
+              FAQs
+            </a>
+            <Link href="/privacy" className="hover:text-[#416900] transition-colors">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-[#416900] transition-colors">
+              Terms of Service
             </Link>
           </div>
+
+          <div className="text-center md:text-right">
+            © 2026 Skyline Student Association. All rights reserved.
+          </div>
         </div>
-      </section>
+      </footer>
 
-      <Footer />
-
-      {/* Seat Rescue Waitlist Modal */}
+      {/* Seat Rescue Waitlist Modal for Sold-out Events */}
       <SeatRescueModal
-        event={soldOutEvent}
         isOpen={seatRescueModalOpen}
         onClose={() => setSeatRescueModalOpen(false)}
+        event={soldOutGala}
       />
     </div>
   );
