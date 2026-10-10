@@ -162,3 +162,19 @@ export const requireOwnershipOrRole = (
     next();
   };
 };
+
+/**
+ * Optional authentication: attaches user if a valid Bearer token is provided,
+ * but does not reject requests if unauthenticated.
+ */
+export const optionalAuthenticate: RequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return next();
+  }
+  return authenticate(req, res, next);
+};

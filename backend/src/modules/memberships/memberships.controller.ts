@@ -1,0 +1,67 @@
+import { Request, Response } from "express";
+import { membershipsService, MembershipsService } from "./memberships.service";
+import { sendSuccess } from "../../shared/utils/response.util";
+import { HttpStatus } from "../../shared/constants/http-status.constants";
+
+export class MembershipsController {
+  private service: MembershipsService;
+
+  constructor(service = membershipsService) {
+    this.service = service;
+  }
+
+  // --- Plans ---
+  public createPlan = async (req: Request, res: Response): Promise<void> => {
+    const plan = await this.service.createPlan(req.body);
+    sendSuccess(res, plan, HttpStatus.CREATED);
+  };
+
+  public listPlans = async (req: Request, res: Response): Promise<void> => {
+    const includeInactive = req.query.includeInactive === "true";
+    const plans = await this.service.getPlans(includeInactive);
+    sendSuccess(res, plans, HttpStatus.OK);
+  };
+
+  public getPlanById = async (req: Request, res: Response): Promise<void> => {
+    const plan = await this.service.getPlanById(req.params.id);
+    sendSuccess(res, plan, HttpStatus.OK);
+  };
+
+  public updatePlan = async (req: Request, res: Response): Promise<void> => {
+    const plan = await this.service.updatePlan(req.params.id, req.body);
+    sendSuccess(res, plan, HttpStatus.OK);
+  };
+
+  public deletePlan = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.deletePlan(req.params.id);
+    sendSuccess(res, result, HttpStatus.OK);
+  };
+
+  // --- Subscriptions ---
+  public subscribe = async (req: Request, res: Response): Promise<void> => {
+    const membership = await this.service.subscribe(req.body, req.user?.id);
+    sendSuccess(res, membership, HttpStatus.CREATED);
+  };
+
+  public listMemberships = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.getMemberships(req.query as any);
+    sendSuccess(res, result, HttpStatus.OK);
+  };
+
+  public getMembershipById = async (req: Request, res: Response): Promise<void> => {
+    const membership = await this.service.getMembershipById(req.params.id);
+    sendSuccess(res, membership, HttpStatus.OK);
+  };
+
+  public renew = async (req: Request, res: Response): Promise<void> => {
+    const updated = await this.service.renewMembership(req.params.id);
+    sendSuccess(res, updated, HttpStatus.OK);
+  };
+
+  public cancel = async (req: Request, res: Response): Promise<void> => {
+    const updated = await this.service.cancelMembership(req.params.id);
+    sendSuccess(res, updated, HttpStatus.OK);
+  };
+}
+
+export const membershipsController = new MembershipsController();

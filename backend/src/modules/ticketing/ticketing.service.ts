@@ -1,4 +1,4 @@
-import { prisma } from "../../infrastructure/database/prisma";
+import { prisma } from "../../infrastructure/database/prisma.client";
 import { CreateTicketOrderInput } from "./ticketing.schema";
 import { NotFoundError } from "../../shared/errors/not-found-error";
 import { BadRequestError } from "../../shared/errors/bad-request-error";
@@ -28,7 +28,7 @@ export class TicketingService {
     // Check optional member link
     const member = await prisma.member.findUnique({ where: { userId } });
 
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       let totalAmount = new Prisma.Decimal(0);
       const ticketsToCreate: Array<{
         tierId: string;

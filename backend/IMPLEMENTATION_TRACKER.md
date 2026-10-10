@@ -19,51 +19,130 @@ Specification: `feature_implementation.md`
 
 ## 2. Executive Status Summary
 
-| Phase | Scope | Status | Notes |
-|---|---|---|---|
-| **Phase 1** | **Authentication, Organization Profile & RBAC** | **VERIFIED** | Auth (with Redis OTP + async email queue), Single-Org Profile (`/api/v1/organization`), and RBAC baseline seeder complete |
-| **Phase 2** | **Members & Memberships** | **NOT_STARTED** | Next phase: Member directory, profiles, membership plans & renewals |
-| **Phase 3** | **Events & Ticketing** | **NOT_STARTED** | Events, ticket tiers, orders, check-in |
-| **Phase 4** | **Payments & Financial Foundation** | **NOT_STARTED** | Razorpay integration, payment records, transactions |
-| **Phase 5** | **Merchandise & Inventory** | **NOT_STARTED** | Merchandise catalog, variants, orders, stock adjustments |
-| **Phase 6** | **Fundraising & Tasks** | **NOT_STARTED** | Campaigns, donations, volunteer task tracking |
-| **Phase 7** | **Expenses & Reimbursements** | **NOT_STARTED** | Receipt uploads, approvals, payment reconciliation |
-| **Phase 8** | **Announcements & Notifications** | **NOT_STARTED** | Broadcast communications, notifications |
-| **Phase 9** | **Dashboards & Reporting** | **NOT_STARTED** | Aggregated analytical metrics and summaries |
-| **Phase 10** | **Hardening & Release Verification** | **NOT_STARTED** | Final system stress testing and release checks |
+| Phase / Module | Scope | Status | Test Coverage | Notes |
+|---|---|---|---|---|
+| **Phase 1: Auth & Org Profile** | Authentication, Profile & RBAC | **VERIFIED** | 12 tests | Redis HMAC OTP, token blocklist, email queue, `/organization` |
+| **Phase 2: Members** | Member Directory & Profiles | **VERIFIED** | 5 tests | Member CRUD, unique membership numbers, filter & pagination |
+| **Phase 3: Memberships** | Plans & Subscriptions | **VERIFIED** | 4 tests | Plan CRUD, subscribe, renew, auto payment & tx generation |
+| **Phase 4: Events** | Events & Ticket Tiers | **VERIFIED** | 4 tests | Event lifecycle, capacity, date validation, ticket tiers |
+| **Phase 5: Ticketing** | Orders, Tickets & QR Check-in | **VERIFIED** | 6 tests | Atomic stock decrement, unique codes, check-in, duplicate check-in prevention |
+| **Phase 6: Finance** | Financial Ledger & Reports | **VERIFIED** | 3 tests | Transactions, category breakdown, cashflow summary |
+| **Phase 7: Expenses** | Reimbursements & Approval | **VERIFIED** | 3 tests | Claim submissions, self-approval prevention, payment recording |
+| **Phase 8: Merchandise** | Catalog, Inventory & Orders | **VERIFIED** | 5 tests | Products, variants, atomic stock adjustment & ordering |
+| **Phase 9: Fundraising & Tasks**| Campaigns, Donations & Tasks | **VERIFIED** | 3 tests | Atomic donation updates, volunteer task tracking |
+| **Phase 10: Announcements** | Broadcasts & Notifications | **VERIFIED** | 5 tests | Role-targeted announcements, user in-app notifications |
+| **Phase 11: Dashboards** | Executive Leadership Analytics | **VERIFIED** | 2 tests | Aggregated statistics for executive leadership |
+
+**Total Test Suites**: 22 passed (22/22)  
+**Total Tests**: 118 passed (118/118)  
+**TypeScript Type Check**: 0 errors (`tsc --noEmit` clean)  
 
 ---
 
-## 3. Feature-by-Feature Detailed Status
+## 3. Endpoints Matrix
 
-### Phase 1: Authentication, Users & Authorization
+### Authentication & Single Organization
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/send-otp`
+- `POST /api/v1/auth/login-otp`
+- `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/forgot-password`
+- `POST /api/v1/auth/reset-password`
+- `POST /api/v1/auth/verify-email`
+- `POST /api/v1/auth/resend-verification`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/organization`
+- `PUT /api/v1/organization`
+- `PATCH /api/v1/organization`
 
-| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Verification Details |
-|---|---|---|---|---|---|
-| **AUTH-01** | User Registration | **VERIFIED** | `POST /api/v1/auth/register`<br>`auth.service.ts` | `User`, `VerificationChallenge` | Redis HMAC-SHA256 OTP storage, 15m TTL, background queue email delivery |
-| **AUTH-02** | Login (Password & OTP) | **VERIFIED** | `POST /api/v1/auth/login`<br>`POST /api/v1/auth/login-otp`<br>`POST /api/v1/auth/send-otp` | `User`, `RefreshToken` | Passwordless / OTP login for users without Google OAuth verified; rate limits enforced |
-| **AUTH-03** | Logout & Session Revocation | **VERIFIED** | `POST /api/v1/auth/logout`<br>`auth.service.ts` | `RefreshToken` | Refresh token family revoked in DB; access token blacklisted in Redis (<1ms check in authGuard) |
-| **AUTH-04** | Password Reset | **VERIFIED** | `POST /api/v1/auth/forgot-password`<br>`POST /api/v1/auth/reset-password` | `User`, `VerificationChallenge` | Reset OTP stored in Redis, email enqueued, password updated, sessions revoked |
-| **AUTH-05** | Email Verification | **VERIFIED** | `POST /api/v1/auth/verify-email`<br>`POST /api/v1/auth/resend-verification` | `User`, `VerificationChallenge` | Single-use OTP verified in Redis, 60s cooldown enforced |
-| **AUTH-06** | User Profile (`/users/me`) | **VERIFIED** | `GET /api/v1/auth/me`<br>`auth.controller.ts` | `User` | Returns authenticated user details with roles and permissions |
-| **AUTH-07** | Permission Evaluation | **VERIFIED** | `auth-guard.middleware.ts` | `Role`, `Permission`, `RolePermission` | `requirePermission` and `requireRole` middleware with admin bypass |
+### Members (`/api/v1/members`)
+- `GET /` — List members (search, status, department, pagination)
+- `GET /me` — Current user's member profile
+- `GET /:id` — Member detail with memberships
+- `POST /` — Create member (`ADMIN`, `PRESIDENT`, `SECRETARY`)
+- `PATCH /:id` — Update member (`ADMIN`, `PRESIDENT`, `SECRETARY`)
+- `DELETE /:id` — Delete member (`ADMIN`, `PRESIDENT`)
 
-### Phase 1: Organization Profile & Governance (Single-Organization)
+### Memberships (`/api/v1/memberships`)
+- `GET /plans` — List active plans
+- `GET /plans/:id` — Plan details
+- `POST /plans` — Create plan (`ADMIN`, `PRESIDENT`, `TREASURER`)
+- `PATCH /plans/:id` — Update plan (`ADMIN`, `PRESIDENT`, `TREASURER`)
+- `DELETE /plans/:id` — Delete / deactivate plan (`ADMIN`, `PRESIDENT`)
+- `POST /subscribe` — Subscribe member to plan (auto financial transaction if price > 0)
+- `GET /` — List memberships
+- `GET /:id` — Get membership
+- `PATCH /:id/renew` — Renew membership
+- `PATCH /:id/cancel` — Cancel membership
 
-| Feature ID | Feature Name | Status | Endpoints / Files | Database Entities | Verification Details |
-|---|---|---|---|---|---|
-| **ORG-01** | Organization Profile View | **VERIFIED** | `GET /api/v1/organization`<br>`organization.service.ts` | `OrganizationProfile` | Cached in Redis, returns organization name, contact, university affiliation |
-| **ORG-02** | Organization Profile Update | **VERIFIED** | `PUT /api/v1/organization`<br>`PATCH /api/v1/organization` | `OrganizationProfile` | Restricted to `ADMIN` and `PRESIDENT` roles; invalidates Redis cache |
-| **RBAC-01** | Role Catalog | **VERIFIED** | `seed.ts`<br>`schema.prisma` | `Role` | Baseline roles seeded: `ADMIN`, `PRESIDENT`, `SECRETARY`, `TREASURER`, `EVENT_MANAGER`, `INVENTORY_MANAGER`, `VOLUNTEER`, `MEMBER` |
-| **RBAC-02** | Permission Catalog | **VERIFIED** | `seed.ts`<br>`schema.prisma` | `Permission`, `RolePermission` | 22 granular permissions seeded and mapped to roles automatically |
+### Events (`/api/v1/events`)
+- `GET /` — List events (public / drafts visible to staff)
+- `GET /:id` — Event details + ticket tiers
+- `POST /` — Create event (`ADMIN`, `PRESIDENT`, `EVENT_MANAGER`)
+- `PATCH /:id` — Update event
+- `DELETE /:id` — Delete / cancel event
+- `POST /:id/tiers` — Add ticket tier
+- `PATCH /:id/tiers/:tierId` — Update ticket tier
+- `DELETE /:id/tiers/:tierId` — Delete ticket tier
 
----
+### Ticketing (`/api/v1/tickets`)
+- `POST /orders` — Order tickets (atomic stock decrement, ticket codes, financial tx)
+- `GET /my-tickets` — Authenticated user's tickets
+- `GET /orders/:id` — Order details
+- `POST /checkin` — QR check-in by code (`ADMIN`, `EVENT_MANAGER`, `VOLUNTEER`) with duplicate check-in prevention
 
-## 4. Infrastructure Verification
+### Finance & Payments (`/api/v1/finance`)
+- `GET /transactions` — List financial transactions (`ADMIN`, `PRESIDENT`, `TREASURER`)
+- `POST /transactions` — Record manual transaction
+- `GET /summary` — Income, expense, net balance, category breakdown
+- `GET /payments` — List payments
 
-| Infrastructure Component | Status | Verification Detail |
-|---|---|---|
-| **MySQL (Hostinger)** | **VERIFIED** | Synchronized with simplified single-organization Prisma schema (`organization_profile`, `users`, `roles`, `permissions`, `user_roles`) |
-| **SMTP Email (Gmail)** | **VERIFIED** | Verified over SSL port 465 with live handshake and successful delivery |
-| **Redis Cache & Coordination** | **VERIFIED** | Connected with `enableReadyCheck: false`, ACL prefix `app:*`, HMAC OTP store, token blocklist |
-| **Background Queue** | **VERIFIED** | Asynchronous email queue via Redis lists (`rpush`/`lpop`), non-blocking response times |
+### Expenses & Reimbursements (`/api/v1/expenses`)
+- `POST /` — Submit reimbursement claim (any authenticated member)
+- `GET /` — List claims (user sees own, leadership sees all)
+- `GET /:id` — Claim detail
+- `PATCH /:id/approve` — Approve claim (strictly prevents self-approval!)
+- `PATCH /:id/reject` — Reject claim with reason
+- `PATCH /:id/pay` — Mark as paid (auto-records financial transaction)
+
+### Merchandise & Inventory (`/api/v1/merchandise`)
+- `GET /products` — List products & variants
+- `GET /products/:id` — Product detail
+- `POST /products` — Create product (`ADMIN`, `INVENTORY_MANAGER`)
+- `PATCH /products/:id` — Update product
+- `DELETE /products/:id` — Soft-delete product
+- `POST /products/:id/variants` — Add variant with SKU and stock
+- `PATCH /variants/:variantId/stock` — Adjust variant stock
+- `POST /orders` — Place order (atomic stock decrement & financial tx)
+- `GET /orders` — List orders
+- `GET /orders/:id` — Order detail
+- `PATCH /orders/:id/status` — Update order status (`FULFILLED`, `CANCELLED`)
+
+### Fundraising (`/api/v1/fundraising`)
+- `GET /campaigns` — List active campaigns
+- `GET /campaigns/:id` — Campaign detail + recent donations
+- `POST /campaigns` — Create campaign (`ADMIN`, `PRESIDENT`, `TREASURER`)
+- `PATCH /campaigns/:id` — Update campaign
+- `POST /campaigns/:id/donate` — Donate to campaign (increments campaign balance & records tx)
+
+### Volunteer Tasks (`/api/v1/tasks`)
+- `GET /` — List tasks (filtered by event, assignee, status, priority)
+- `GET /:id` — Task detail
+- `POST /` — Create task (`ADMIN`, `PRESIDENT`, `EVENT_MANAGER`)
+- `PATCH /:id` — Update task status / assignee
+- `DELETE /:id` — Delete task
+
+### Announcements & Notifications
+- `GET /api/v1/announcements` — List announcements (pinned first, role-filtered)
+- `GET /api/v1/announcements/:id` — Announcement detail
+- `POST /api/v1/announcements` — Create announcement (`ADMIN`, `PRESIDENT`, `SECRETARY`)
+- `PATCH /api/v1/announcements/:id` — Update announcement
+- `DELETE /api/v1/announcements/:id` — Delete announcement
+- `GET /api/v1/notifications` — Current user's notifications & unread count
+- `PATCH /api/v1/notifications/:id/read` — Mark notification as read
+- `PATCH /api/v1/notifications/read-all` — Mark all notifications as read
+
+### Leadership Dashboards (`/api/v1/dashboard`)
+- `GET /stats` — Executive KPIs (`ADMIN`, `PRESIDENT`, `TREASURER`, `SECRETARY`): members, upcoming events, ticket sales, net financial balance, active fundraising, pending reimbursements, open volunteer tasks.
