@@ -38,22 +38,19 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20">
           {/* Logo & Brand Identity */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-[#102B4C] flex items-center justify-center text-[#D8F36A] shadow-md group-hover:scale-105 transition-transform">
-              <Layers className="w-5 h-5" />
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0879E8] to-blue-400 flex items-center justify-center text-white shadow-sm font-black text-lg group-hover:scale-105 transition-transform">
+              C
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-xl tracking-tight text-[#102B4C]">
-                  Skyline<span className="text-[#0879E8]">.</span>
+                <span className="font-extrabold text-xl tracking-tight text-slate-900">
+                  Skyline<span className="text-[#0879E8] text-2xl leading-none">.</span>
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#102B4C] text-[#D8F36A]">
-                  OS
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-[#0879E8] border border-blue-200">
+                  CampusHub
                 </span>
               </div>
-              <p className="text-[11px] font-medium text-slate-500 hidden sm:block">
-                Student Organization System
-              </p>
             </div>
           </Link>
 

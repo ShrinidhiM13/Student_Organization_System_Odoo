@@ -208,6 +208,193 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* BEGIN: Stitch CampusHub Experience Section */}
+      <section className="py-16 bg-[#EAF4FF] border-t border-[#D5E6FA]" data-purpose="stitch-campus-experience">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
+          {/* Section Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                Make Your Campus <span className="text-[#0879E8]">Life Count!</span>
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                Discover, organize, and participate in verified university clubs and collegiate events.
+              </p>
+            </div>
+            <div className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-semibold shadow-xs">
+              <Zap className="w-4 h-4 text-purple-600 animate-pulse" />
+              <span>52 Active Clubs • 14 Upcoming Events</span>
+            </div>
+          </div>
+
+          {/* 7 Category Bento Cards Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
+            {[
+              { title: "Technical Clubs", count: "18 Societies", emoji: "💻", bg: "bg-[#EBF4FE]", border: "border-[#D5E7FC]", text: "group-hover:text-[#0879E8]" },
+              { title: "Cultural Fests", count: "4 Megafests", emoji: "🎭", bg: "bg-[#F6EEFF]", border: "border-[#E9D7FD]", text: "group-hover:text-purple-600" },
+              { title: "Hackathons", count: "6 Open Regs", emoji: "⚡", bg: "bg-[#E6F8F3]", border: "border-[#C5EFE3]", text: "group-hover:text-emerald-600" },
+              { title: "Workshops", count: "12 Certified", emoji: "📜", bg: "bg-[#FFF6EB]", border: "border-[#FFE7C7]", text: "group-hover:text-amber-600" },
+              { title: "Sports & Gaming", count: "8 Tournaments", emoji: "🏆", bg: "bg-[#EFF6FF]", border: "border-[#DAE8FE]", text: "group-hover:text-blue-600" },
+              { title: "Social Initiatives", count: "NSS & Rotaract", emoji: "🤝", bg: "bg-[#F0FDF4]", border: "border-[#DCFCE7]", text: "group-hover:text-green-600" },
+              { title: "Literature & Arts", count: "Debate & Canvas", emoji: "🎨", bg: "bg-[#FFF1F2]", border: "border-[#FFE4E6]", text: "group-hover:text-rose-600" },
+            ].map((cat) => (
+              <Link
+                key={cat.title}
+                href="/app/events"
+                className={`category-card p-3.5 rounded-2xl ${cat.bg} border ${cat.border} flex flex-col items-center text-center group cursor-pointer`}
+              >
+                <span className={`text-xs font-semibold text-slate-800 ${cat.text} transition-colors`}>{cat.title}</span>
+                <div className="my-3.5 w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                  {cat.emoji}
+                </div>
+                <span className="text-[11px] text-slate-500">{cat.count}</span>
+              </Link>
+            ))}
+          </div>
+
+          {/* Featured Events Section */}
+          <div className="pt-2">
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-1.5 h-6 bg-[#0879E8] rounded-full"></div>
+                <h3 className="text-2xl font-bold tracking-tight text-slate-900">Featured Events</h3>
+              </div>
+              <Link href="/app/events" className="text-xs font-bold text-[#0879E8] hover:text-blue-700 flex items-center gap-1 group">
+                <span>View All Events</span>
+                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {/* Event 1 */}
+              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
+                <div className="relative h-56 bg-gradient-to-b from-blue-900 via-indigo-900 to-slate-900 p-5 text-white flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between z-10">
+                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Coding Society</span>
+                    <span className="text-xs bg-amber-400 text-slate-900 font-extrabold px-2 py-0.5 rounded-full">₹1.5 Lakh Pool</span>
+                  </div>
+                  <div className="z-10">
+                    <p className="text-[11px] font-semibold text-blue-300 uppercase tracking-widest">Annual Tech Sprint</p>
+                    <h4 className="text-xl font-black mt-1 text-white">CAMPUS HACKATHON 2026</h4>
+                    <p className="text-xs text-slate-300 mt-1">36 Hours • Build The Future</p>
+                  </div>
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
+                  <div className="space-y-2 text-xs text-slate-600">
+                    <div>📅 Oct 24 - 26, 2026 • Main Audi</div>
+                    <div>👥 Teams of 2-4 • Free Food &amp; Swags</div>
+                    <div>🎓 Mentors from Google &amp; Microsoft</div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Registration</div>
+                      <div className="text-sm font-bold text-emerald-600">Free for Students</div>
+                    </div>
+                    <Link href="/app" className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors">
+                      Register Now
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Event 2 */}
+              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
+                <div className="relative h-56 bg-gradient-to-tr from-rose-950 via-rose-900 to-amber-900 p-5 text-white flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between z-10">
+                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Arts Council</span>
+                    <span className="text-xs bg-rose-500 text-white font-extrabold px-2 py-0.5 rounded-full">Pro-Nite</span>
+                  </div>
+                  <div className="z-10">
+                    <p className="text-[11px] font-semibold text-rose-300 uppercase tracking-widest">Inter-College Gala</p>
+                    <h4 className="text-xl font-black mt-1 text-white">PULSE 2026 FEST</h4>
+                    <p className="text-xs text-rose-200 mt-1">Live Bands, Dance Battles &amp; Food</p>
+                  </div>
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
+                  <div className="space-y-2 text-xs text-slate-600">
+                    <div>📅 Nov 05 - 07, 2026 • Open Amphitheater</div>
+                    <div>🎸 Headliner: The Local Train</div>
+                    <div>🎟️ College ID required at entrance</div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Pass Type</div>
+                      <div className="text-sm font-bold text-rose-600">Student Pass (0₹)</div>
+                    </div>
+                    <Link href="/app" className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors">
+                      Grab Passes
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Event 3 */}
+              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
+                <div className="relative h-56 bg-gradient-to-b from-purple-950 via-purple-900 to-indigo-950 p-5 text-white flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between z-10">
+                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-white/10 rounded-full border border-white/20">Robotics Club</span>
+                    <span className="text-xs bg-purple-400 text-purple-950 font-extrabold px-2 py-0.5 rounded-full">Hardware Kit</span>
+                  </div>
+                  <div className="z-10">
+                    <p className="text-[11px] font-semibold text-purple-300 uppercase tracking-widest">Hands-On Immersion</p>
+                    <h4 className="text-xl font-black mt-1 text-white">AI &amp; ROBOTICS BOOTCAMP</h4>
+                    <p className="text-xs text-purple-200 mt-1">Autonomous Drones &amp; Neural Nets</p>
+                  </div>
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
+                  <div className="space-y-2 text-xs text-slate-600">
+                    <div>📅 Oct 30, 2026 • Robotics Lab 4</div>
+                    <div>🤖 Includes ESP32 &amp; Sensor Kit</div>
+                    <div>📜 Certificate signed by Dean Academics</div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Seat Left</div>
+                      <div className="text-sm font-bold text-purple-700">12 Seats Remaining</div>
+                    </div>
+                    <Link href="/app" className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-colors">
+                      Reserve Seat
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Event 4 */}
+              <div className="poster-card rounded-3xl overflow-hidden border border-slate-200/90 shadow-card-soft bg-white flex flex-col justify-between h-[450px]">
+                <div className="relative h-56 bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-400 p-5 text-slate-900 flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between z-10">
+                    <span className="text-[11px] font-bold uppercase px-2.5 py-1 bg-black/10 rounded-full border border-black/10 text-slate-900">E-Cell</span>
+                    <span className="text-xs bg-slate-900 text-white font-extrabold px-2 py-0.5 rounded-full">₹5 Lakh Grant</span>
+                  </div>
+                  <div className="z-10">
+                    <p className="text-[11px] font-bold text-amber-900 uppercase tracking-widest">Incubation Day</p>
+                    <h4 className="text-xl font-black mt-1 text-slate-950">STARTUP EXPO &amp; PITCH</h4>
+                    <p className="text-xs text-amber-900 mt-1">Pitch to Alumni Angel Investors</p>
+                  </div>
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
+                  <div className="space-y-2 text-xs text-slate-600">
+                    <div>📅 Nov 12, 2026 • Innovation Atrium</div>
+                    <div>💼 20 Shortlisted Student Startups</div>
+                    <div>🤝 Networking with Seed VC Partners</div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Eligibility</div>
+                      <div className="text-sm font-bold text-amber-700">All Dept Students</div>
+                    </div>
+                    <Link href="/app" className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold transition-colors">
+                      Apply as Team
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {/* END: Stitch CampusHub Experience Section */}
+
       {/* The 4 Special Features Spotlight Grid */}
       <section className="py-20 bg-white border-y border-[#E2E8F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

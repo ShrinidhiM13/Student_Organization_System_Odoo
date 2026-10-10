@@ -1,21 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/context/AuthContext";
 import { RoleType } from "@/types";
-import { 
-  Search, 
-  Bell, 
-  ShieldCheck, 
-  User as UserIcon, 
-  ChevronDown,
-  Sparkles
-} from "lucide-react";
+import { Search, HelpCircle, Shield, ChevronDown, Check } from "lucide-react";
 
 export const AppHeader: React.FC = () => {
   const { user, currentRole, switchRole } = useAuth();
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const roles: RoleType[] = [
     "PRESIDENT",
@@ -23,115 +16,111 @@ export const AppHeader: React.FC = () => {
     "EVENT_MANAGER",
     "VOLUNTEER",
     "MEMBER",
-    "ADMIN"
+    "ADMIN",
   ];
 
   return (
-    <header className="h-16 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
-      {/* Search Input */}
-      <div className="flex-1 max-w-md hidden sm:block">
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+    <header
+      className="h-[74px] border-b border-slate-100 px-6 sm:px-8 flex items-center justify-between shrink-0 bg-white"
+      data-purpose="top-header"
+    >
+      {/* Center Search Bar Container */}
+      <div className="w-full max-w-[440px]">
+        <div className="relative flex items-center">
+          <span className="absolute left-4 text-slate-400 pointer-events-none">
+            <Search className="w-4 h-4 text-slate-400" />
+          </span>
           <input
+            className="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white text-slate-700 placeholder-slate-400 text-sm pl-11 pr-4 py-2.5 rounded-full border border-slate-200/90 focus:border-[#0879E8] focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+            placeholder="Search clubs, events, workshops, tickets..."
             type="text"
-            placeholder="Search events, receipts, handovers, members (Ctrl+K)..."
-            className="w-full pl-10 pr-4 py-2 bg-[#F4F9FF] border border-[#E2E8F0] rounded-full text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0879E8]/20 focus:border-[#0879E8] transition-all"
           />
         </div>
       </div>
 
-      {/* Header Right Actions */}
-      <div className="flex items-center gap-3 ml-auto">
-        {/* Interactive Role Switcher Pill */}
+      {/* Right Header Action Controls */}
+      <div className="flex items-center gap-4">
+        {/* Help / Guidelines Icon */}
+        <Link
+          href="/about"
+          aria-label="Campus Guidelines Help"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+        >
+          <HelpCircle className="w-5 h-5" />
+        </Link>
+
+        {/* Club Admin Portal Pill Button */}
+        <button
+          type="button"
+          onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
+          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-bold">
+            🛡️
+          </span>
+          <span>Club Admin Portal</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-[#0879E8] text-[10px] font-bold">
+            {currentRole}
+          </span>
+        </button>
+
+        {/* Student Profile Avatar Chip with Role Dropdown */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EAF4FF] border border-blue-200 text-xs font-bold text-[#102B4C] hover:bg-blue-100/70 transition-all shadow-sm"
+            className="flex items-center gap-2.5 pl-2 border-l border-slate-200 cursor-pointer text-left focus:outline-none"
           >
-            <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
-            <span>Active Role: <strong className="text-[#0879E8]">{currentRole}</strong></span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+            <div className="relative">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#0879E8] to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white">
+                {user?.name ? user.name.slice(0, 2).toUpperCase() : "AM"}
+              </div>
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
+            </div>
+            <div className="hidden md:block text-left">
+              <div className="text-xs font-bold text-slate-900 leading-tight">
+                {user?.name || "Alex Morgan"}
+              </div>
+              <div className="text-[11px] text-slate-500 leading-tight">
+                B.Tech CS • Year 3
+              </div>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
           </button>
 
+          {/* Persona Switcher Dropdown */}
           {roleDropdownOpen && (
-            <div 
-              className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-1"
+            <div
+              className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-1"
               onMouseLeave={() => setRoleDropdownOpen(false)}
             >
-              <div className="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
-                <span>Switch Testing Persona</span>
-                <Sparkles className="w-3 h-3 text-amber-500" />
+              <div className="px-3 py-1.5 border-b border-slate-100 mb-1">
+                <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                  Switch Active Persona
+                </p>
               </div>
-              {roles.map((r) => (
+
+              {roles.map((role) => (
                 <button
-                  key={r}
+                  key={role}
+                  type="button"
                   onClick={() => {
-                    switchRole(r);
+                    switchRole(role);
                     setRoleDropdownOpen(false);
                   }}
-                  className={`w-full text-left px-3.5 py-2 text-xs font-semibold flex items-center justify-between hover:bg-blue-50 transition-colors ${
-                    currentRole === r ? "text-[#0879E8] bg-blue-50/60 font-bold" : "text-slate-700"
+                  className={`w-full px-3 py-2 text-left text-xs font-semibold flex items-center justify-between hover:bg-slate-50 transition-colors ${
+                    currentRole === role ? "text-[#0879E8] font-bold bg-blue-50/50" : "text-slate-700"
                   }`}
                 >
-                  <span>{r}</span>
-                  {currentRole === r && <ShieldCheck className="w-4 h-4 text-[#0879E8]" />}
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>{role}</span>
+                  </div>
+                  {currentRole === role && <Check className="w-3.5 h-3.5 text-[#0879E8]" />}
                 </button>
               ))}
             </div>
           )}
-        </div>
-
-        {/* Notifications */}
-        <div className="relative">
-          <button
-            onClick={() => setNotificationsOpen(!notificationsOpen)}
-            className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative"
-            title="Notifications"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#FF786B] rounded-full"></span>
-          </button>
-
-          {notificationsOpen && (
-            <div
-              className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-4 z-50 text-xs"
-              onMouseLeave={() => setNotificationsOpen(false)}
-            >
-              <div className="font-bold text-slate-900 border-b border-slate-100 pb-2 mb-2 flex items-center justify-between">
-                <span>Recent System Alerts</span>
-                <span className="text-[10px] bg-blue-100 text-[#0879E8] font-bold px-2 py-0.5 rounded-full">3 New</span>
-              </div>
-              <div className="space-y-2.5">
-                <div className="p-2 rounded-lg bg-amber-50 border border-amber-100 text-amber-900">
-                  <p className="font-bold">Seat Rescue Offer Dispatched</p>
-                  <p className="text-[11px] text-amber-800">Seat offered to Elena Rostova (Queue #1) for Spring Gala.</p>
-                </div>
-                <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-900">
-                  <p className="font-bold">Receipt-to-Books OCR Ready</p>
-                  <p className="text-[11px] text-emerald-800">New receipt from Office Depot ($145.20) ready for treasurer review.</p>
-                </div>
-                <div className="p-2 rounded-lg bg-purple-50 border border-purple-100 text-purple-900">
-                  <p className="font-bold">Club Memory Handover</p>
-                  <p className="text-[11px] text-purple-800">Hannah Vance initiated presidential transition checklist.</p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* User Chip */}
-        <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full bg-[#102B4C] text-[#D8F36A] flex items-center justify-center font-bold text-xs shadow-sm">
-            {user?.name ? user.name.slice(0, 2).toUpperCase() : "U"}
-          </div>
-          <div className="hidden lg:block text-left">
-            <p className="text-xs font-bold text-slate-900 leading-tight">
-              {user?.name || "Marcus Thorne"}
-            </p>
-            <p className="text-[10px] font-semibold text-slate-500">
-              {user?.email || "m.thorne@campus.edu"}
-            </p>
-          </div>
         </div>
       </div>
     </header>
