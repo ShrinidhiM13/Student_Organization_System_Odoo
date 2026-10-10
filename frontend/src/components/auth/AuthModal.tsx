@@ -50,16 +50,17 @@ export const AuthModal: React.FC = () => {
       const res = await api.post('/auth/login', { email, password });
       const { user, token } = res.data.data;
       setAuth(user, token);
-      const roleName = user.role || user.primaryRole || 'MEMBER';
+const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' ');
       addToast({
         type: 'success',
         title: 'Welcome back!',
-        message: `Logged in as ${user.name} (${roleName.replace('_', ' ')})`,
+        message: `Logged in as ${user.name} (${displayRole})`,
       });
       closeAuthModal();
       setActiveTab('dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid email or password');
+      console.error('[Auth Error]:', err);
+      setError(err.response?.data?.message || err.message || 'Invalid email or password');
     } finally {
       setLoading(false);
     }
@@ -76,16 +77,17 @@ export const AuthModal: React.FC = () => {
       });
       const { user, token } = res.data.data;
       setAuth(user, token);
-      const roleName = user.role || user.primaryRole || 'MEMBER';
+const displayRole = (user.role || user.primaryRole || 'MEMBER').replace('_', ' ');
       addToast({
         type: 'success',
         title: 'Seeded Account Authenticated',
-        message: `Logged in as ${user.name} [${roleName.replace('_', ' ')}]`,
+        message: `Logged in as ${user.name} [${displayRole}]`,
       });
       closeAuthModal();
       setActiveTab('dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed with seeded credentials');
+      console.error('[Quick Auth Error]:', err);
+      setError(err.response?.data?.message || err.message || 'Login failed with seeded credentials');
     } finally {
       setLoading(false);
     }

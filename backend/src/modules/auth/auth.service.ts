@@ -394,6 +394,7 @@ export class AuthService {
       id: user.id,
       name: user.name,
       email: user.email,
+      role: user.primaryRole,
       primaryRole: user.primaryRole,
       roles,
       avatarUrl: user.avatarUrl,

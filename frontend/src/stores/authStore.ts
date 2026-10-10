@@ -56,7 +56,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     isAuthenticated: !!savedToken && !!savedUser,
 
     setAuth: (rawUser: any, token: string) => {
-      const role = rawUser.role || rawUser.primaryRole || (rawUser.roles && rawUser.roles[0]) || 'VISITOR';
+      const role = (rawUser.role || rawUser.primaryRole || (rawUser.roles && rawUser.roles[0]) || 'VISITOR') as User['role'];
       const user: User = {
         ...rawUser,
         role,
