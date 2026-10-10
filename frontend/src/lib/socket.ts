@@ -5,7 +5,8 @@ let socket: Socket | null = null;
 export const getSocket = (): Socket => {
   if (!socket) {
     const token = localStorage.getItem('skyline_token');
-    socket = io('http://localhost:5000', {
+    const serverUrl = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+    socket = io(serverUrl, {
       auth: {
         token,
       },

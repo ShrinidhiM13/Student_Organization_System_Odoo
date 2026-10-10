@@ -55,7 +55,7 @@ export const MembershipPlansModal: React.FC = () => {
 
       if (razorpayOrder && (window as any).Razorpay && (activePlan.price > 0)) {
         const rzp = new (window as any).Razorpay({
-          key: (window as any).__RAZORPAY_KEY_ID || 'rzp_test_51O2aQ8kG0H8gN',
+          key: import.meta.env.VITE_RAZORPAY_KEY_ID || (window as any).__RAZORPAY_KEY_ID || 'rzp_test_Tm6wMbn82yxL2r',
           amount: razorpayOrder.amount,
           currency: razorpayOrder.currency,
           name: 'Skyline Student Organization',
