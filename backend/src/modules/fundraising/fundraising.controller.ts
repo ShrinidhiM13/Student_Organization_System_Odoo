@@ -34,17 +34,27 @@ export class FundraisingController {
     }
   }
 
+  async listInvoices(req: Request, res: Response, next: NextFunction) {
+    try {
+      const invoices = await service.listInvoices(req.params.id as string);
+      return sendSuccess({ res, data: invoices, message: 'Invoices retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async recordCollection(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await service.recordCashCollection({
         campaignId: req.params.id as string,
         collectorId: req.user!.id,
-        donorName: req.body.donorName,
-        donorContact: req.body.donorContact,
+        customerName: req.body.customerName || req.body.donorName,
+        customerContact: req.body.customerContact || req.body.donorContact,
         amount: Number(req.body.amount),
-        notes: req.body.notes,
+        paymentMode: req.body.paymentMode || req.body.paymentMethod,
+        itemsPurchased: req.body.itemsPurchased || req.body.notes,
       });
-      return sendSuccess({ res, statusCode: 201, data: result, message: 'Cash collection recorded' });
+      return sendSuccess({ res, statusCode: 201, data: result, message: 'Customer invoice generated and revenue booked' });
     } catch (err) {
       return next(err);
     }

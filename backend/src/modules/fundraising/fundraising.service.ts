@@ -69,38 +69,55 @@ export class FundraisingService {
     return campaign;
   }
 
-  // Record cash collection (e.g. at bake sale table)
-  async recordCashCollection({
-    campaignId,
-    collectorId,
-    donorName,
-    donorContact,
-    amount,
-    notes,
-  }: {
+  async listInvoices(campaignId: string) {
+    return prisma.fundraisingContribution.findMany({
+      where: { campaignId },
+      include: {
+        collector: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { collectedAt: 'desc' },
+    });
+  }
+
+  // Record customer exhibition craft purchase & generate official invoice
+  async recordCashCollection(data: {
     campaignId: string;
     collectorId: string;
-    donorName: string;
+    donorName?: string;
+    customerName?: string;
     donorContact?: string;
+    customerContact?: string;
     amount: number;
+    paymentMode?: PaymentMode;
+    itemsPurchased?: string;
     notes?: string;
   }) {
-    if (amount <= 0) throw new BadRequestError('Amount must be greater than 0');
+    const { campaignId, collectorId, amount } = data;
+    if (amount <= 0) throw new BadRequestError('Invoice purchase amount must be greater than 0');
 
-    const receiptNumber = `FND-${campaignId.slice(0, 4)}-${Date.now()}`;
+    const customerName = data.customerName || data.donorName || 'Campus Customer';
+    const customerContact = data.customerContact || data.donorContact || null;
+    const itemsPurchased = data.itemsPurchased || data.notes || 'Handmade Craft / Exhibition Item';
+    const paymentMode = data.paymentMode || PaymentMode.CASH;
+
+    const invoiceNumber = `INV-EXH-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const contribution = await prisma.$transaction(async (tx) => {
-      // 1. Create contribution
+      // 1. Create sale contribution record
       const contrib = await tx.fundraisingContribution.create({
         data: {
           campaignId,
           collectorId,
-          donorName,
-          donorContact,
+          donorName: customerName,
+          donorContact: customerContact,
           amount,
-          paymentMode: PaymentMode.CASH,
-          receiptNumber,
-          notes,
+          paymentMode,
+          receiptNumber: invoiceNumber,
+          notes: itemsPurchased,
+        },
+        include: {
+          collector: { select: { id: true, name: true, email: true } },
+          campaign: { select: { id: true, title: true } },
         },
       });
 
@@ -127,16 +144,23 @@ export class FundraisingService {
 
     await logAudit({
       actorId: collectorId,
-      action: 'RECORD_CASH_COLLECTION',
+      action: 'GENERATE_EXHIBITION_INVOICE',
       entityType: 'FUNDRAISING_CONTRIBUTION',
       entityId: contribution.id,
-      newState: { amount, receiptNumber },
+      newState: { amount, invoiceNumber, customerName, itemsPurchased },
     });
 
     return {
       contribution,
+      invoiceNumber,
+      receiptNumber: invoiceNumber,
+      customerName,
+      customerContact,
+      itemsPurchased,
+      amount,
+      paymentMode,
       updatedTotal: updated ? Number(updated.collectedAmount) : amount,
-      receiptNumber,
+      issuedAt: contribution.collectedAt,
     };
   }
 

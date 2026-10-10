@@ -10,6 +10,9 @@ const controller = new FundraisingController();
 router.get('/', optionalAuth, controller.listCampaigns);
 router.get('/:id', optionalAuth, controller.getCampaign);
 
+// Get invoices for campaign / exhibition
+router.get('/:id/invoices', optionalAuth, controller.listInvoices);
+
 router.use(requireAuth);
 
 router.post('/', requirePresident, controller.createCampaign);
@@ -18,7 +21,14 @@ router.post('/:id/cancel', requirePresident, controller.cancelCampaign);
 router.delete('/:id', requirePresident, controller.deleteCampaign);
 router.post('/:id/assign-head', requirePresident, controller.assignHead);
 
-// Event Heads, Volunteers, and President can record table cash collections
+// Event Heads, Volunteers, and President can generate customer invoices for craft sales
+router.post(
+  '/:id/invoices',
+  requireRole(Role.PRESIDENT, Role.EVENT_HEAD, Role.VOLUNTEER),
+  controller.recordCollection
+);
+
+// Backward-compatible alias for cash collections
 router.post(
   '/:id/collections',
   requireRole(Role.PRESIDENT, Role.EVENT_HEAD, Role.VOLUNTEER),

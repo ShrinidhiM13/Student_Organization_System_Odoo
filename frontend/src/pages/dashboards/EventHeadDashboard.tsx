@@ -12,7 +12,9 @@ import {
   RotateCw,
   PlusCircle,
   Search,
-  ListTodo
+  ListTodo,
+  Receipt,
+  Printer
 } from 'lucide-react';
 
 export const EventHeadDashboard: React.FC = () => {
@@ -24,6 +26,18 @@ export const EventHeadDashboard: React.FC = () => {
   const [attendees, setAttendees] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Craft Exhibition & Customer Invoicing State
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerContact, setCustomerContact] = useState('');
+  const [itemsPurchased, setItemsPurchased] = useState('');
+  const [invoiceAmount, setInvoiceAmount] = useState('450');
+  const [paymentMode, setPaymentMode] = useState<'UPI' | 'CASH' | 'CARD'>('UPI');
+  const [invoicingLoading, setInvoicingLoading] = useState(false);
+  const [issuedReceipt, setIssuedReceipt] = useState<any | null>(null);
+  const [recentInvoices, setRecentInvoices] = useState<any[]>([]);
 
   // QR Validation
   const [scanCode, setScanCode] = useState('');
@@ -72,8 +86,70 @@ export const EventHeadDashboard: React.FC = () => {
     }
   };
 
+  const fetchCampaignsAndInvoices = async () => {
+    try {
+      const res = await api.get('/fundraising');
+      const camps = res.data.data || [];
+      setCampaigns(camps);
+      if (camps.length > 0) {
+        const myCamp =
+          camps.find((c: any) => c.headUserId === user?.id || c.headUser?.email === user?.email) || camps[0];
+        setSelectedCampaignId(myCamp.id);
+        fetchCampaignInvoices(myCamp.id);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const fetchCampaignInvoices = async (campaignId: string) => {
+    try {
+      const res = await api.get(`/fundraising/${campaignId}/invoices`);
+      setRecentInvoices(res.data.data || []);
+    } catch {
+      setRecentInvoices([]);
+    }
+  };
+
+  const handleIssueExhibitionInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCampaignId || !customerName.trim() || Number(invoiceAmount) <= 0) return;
+
+    setInvoicingLoading(true);
+    try {
+      const res = await api.post(`/fundraising/${selectedCampaignId}/invoices`, {
+        customerName: customerName.trim(),
+        customerContact: customerContact.trim() || undefined,
+        itemsPurchased: itemsPurchased.trim() || 'Handmade Craft / Exhibition Item',
+        amount: Number(invoiceAmount),
+        paymentMode,
+      });
+      const data = res.data.data;
+      setIssuedReceipt(data);
+      addToast({
+        type: 'success',
+        title: 'Exhibition Invoice Issued!',
+        message: `Invoice #${data.invoiceNumber} recorded. ₹${invoiceAmount} credited to organization revenue ledger.`,
+      });
+      setCustomerName('');
+      setCustomerContact('');
+      setItemsPurchased('');
+      setInvoiceAmount('450');
+      fetchCampaignsAndInvoices();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Invoice Failed',
+        message: err.response?.data?.message || 'Could not issue invoice',
+      });
+    } finally {
+      setInvoicingLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchEvents();
+    fetchCampaignsAndInvoices();
   }, []);
 
   const handleValidateTicket = async (e: React.FormEvent) => {
@@ -324,6 +400,229 @@ export const EventHeadDashboard: React.FC = () => {
                 </div>
               ))
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* ================= CRAFT EXHIBITION SALES & CUSTOMER INVOICING DECK ================= */}
+      <div className="rounded-2xl bg-white border border-black p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black pb-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#555555] mb-1">
+              <Receipt className="w-4 h-4 text-black" />
+              Council Enterprise & Fundraising
+            </div>
+            <h2 className="text-lg font-bold text-black">
+              Artisan Craft Exhibition & Customer Invoicing Counter
+            </h2>
+            <p className="text-xs text-[#555555] mt-0.5">
+              Event Heads issue verified invoices for student craft sales. Invoices directly credit organization revenue.
+            </p>
+          </div>
+
+          {campaigns.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-black">Exhibition Program:</span>
+              <select
+                value={selectedCampaignId}
+                onChange={(e) => {
+                  setSelectedCampaignId(e.target.value);
+                  fetchCampaignInvoices(e.target.value);
+                }}
+                className="px-3 py-1.5 rounded-full border border-black text-xs font-bold bg-white"
+              >
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Selected Exhibition Progress Banner */}
+        {(() => {
+          const activeCamp = campaigns.find((c) => c.id === selectedCampaignId) || campaigns[0];
+          if (!activeCamp) return null;
+          const current = Number(activeCamp.collectedAmount || activeCamp.currentAmount || 0);
+          const target = Number(activeCamp.targetAmount || 0);
+          const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+
+          return (
+            <div className="p-4 rounded-xl bg-[#fafafa] border border-black space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-black">{activeCamp.title}</span>
+                <span className="font-mono font-bold text-black">
+                  ₹{current.toLocaleString('en-IN')} / ₹{target.toLocaleString('en-IN')} ({percent}%)
+                </span>
+              </div>
+              <div className="w-full h-2 bg-black/10 rounded-full overflow-hidden">
+                <div className="h-full bg-[#6ca2fc] rounded-full" style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+          );
+        })()}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Issue Customer Invoice Form */}
+          <div className="rounded-xl border border-black p-5 space-y-4">
+            <h3 className="text-sm font-bold text-black flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-black" />
+              Issue Customer Sale Invoice
+            </h3>
+
+            {issuedReceipt ? (
+              <div className="p-4 rounded-xl bg-green-50 border border-green-600 space-y-3 text-xs">
+                <div className="flex items-center justify-between font-mono font-bold text-green-800">
+                  <span>INVOICE RECORDED</span>
+                  <span>{issuedReceipt.invoiceNumber}</span>
+                </div>
+                <div className="space-y-1 text-black">
+                  <div>Customer: <strong>{issuedReceipt.customerName}</strong></div>
+                  <div>Items: {issuedReceipt.itemsPurchased}</div>
+                  <div>Mode: <strong>{issuedReceipt.paymentMode}</strong></div>
+                  <div className="font-mono font-bold pt-1 border-t border-green-200">
+                    Amount: ₹{issuedReceipt.amount} (Credited to Treasury)
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 py-1.5 rounded-full border border-black text-xs font-bold hover:bg-black hover:text-white flex items-center justify-center gap-1"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Receipt
+                  </button>
+                  <button
+                    onClick={() => setIssuedReceipt(null)}
+                    className="flex-1 py-1.5 rounded-full bg-black text-white text-xs font-bold"
+                  >
+                    Next Sale
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleIssueExhibitionInvoice} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-black mb-1">Customer Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="e.g. Rahul Verma"
+                    className="w-full px-3 py-1.5 rounded-full border border-black text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-black mb-1">Customer Phone / Contact</label>
+                    <input
+                      type="text"
+                      value={customerContact}
+                      onChange={(e) => setCustomerContact(e.target.value)}
+                      placeholder="+91 98765 00000"
+                      className="w-full px-3 py-1.5 rounded-full border border-black text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-black mb-1">Payment Mode</label>
+                    <select
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value as any)}
+                      className="w-full px-3 py-1.5 rounded-full border border-black text-xs bg-white"
+                    >
+                      <option value="UPI">UPI (GPay/PhonePe)</option>
+                      <option value="CASH">Cash Desk</option>
+                      <option value="CARD">Card POS</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-black mb-1">Items Sold *</label>
+                  <input
+                    type="text"
+                    required
+                    value={itemsPurchased}
+                    onChange={(e) => setItemsPurchased(e.target.value)}
+                    placeholder="e.g. 2x Terracotta Pots, 1x Warli Bookmark"
+                    className="w-full px-3 py-1.5 rounded-full border border-black text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-black mb-1">Total Amount (₹) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="10"
+                    value={invoiceAmount}
+                    onChange={(e) => setInvoiceAmount(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-full border border-black text-xs font-mono font-bold"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={invoicingLoading}
+                  className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2"
+                >
+                  {invoicingLoading ? (
+                    <RotateCw className="w-4 h-4 animate-spin text-black" />
+                  ) : (
+                    <Receipt className="w-4 h-4" />
+                  )}
+                  Issue Invoice & Credit Revenue (₹{invoiceAmount})
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Invoices Ledger */}
+          <div className="rounded-xl border border-black p-5 space-y-3 flex flex-col justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-black flex items-center justify-between border-b border-black pb-2">
+                <span>Recent Customer Invoices</span>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100">
+                  Total: {recentInvoices.length}
+                </span>
+              </h3>
+
+              <div className="space-y-2 mt-3 max-h-64 overflow-y-auto pr-1">
+                {recentInvoices.length === 0 ? (
+                  <p className="text-xs text-[#555555] text-center py-8">
+                    No customer invoices issued yet for this exhibition.
+                  </p>
+                ) : (
+                  recentInvoices.slice(0, 5).map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="p-2.5 rounded-lg bg-slate-50 border border-black text-xs flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono font-bold text-[11px] text-black flex items-center gap-1.5">
+                          <span>{inv.receiptNumber}</span>
+                          <span className="text-[9px] uppercase px-1 rounded bg-black/5">{inv.paymentMode}</span>
+                        </div>
+                        <p className="font-semibold text-black truncate">{inv.donorName}</p>
+                        <p className="text-[10px] text-[#555555] truncate">{inv.notes || 'Craft item'}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-mono font-bold text-xs text-black">₹{inv.amount}</span>
+                        <span className="block text-[9px] text-[#74ad00] font-semibold">Credited</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-slate-50 border border-black text-[11px] text-[#555555]">
+              Every customer invoice issued is audited by the Treasurer and automatically reflects in overall organization revenue.
+            </div>
           </div>
         </div>
       </div>

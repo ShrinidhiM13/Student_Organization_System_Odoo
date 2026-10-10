@@ -109,7 +109,7 @@ export const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-white text-black">
-      <Sidebar />
+      {isAuthenticated && <Sidebar />}
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         <main className="flex-1">
