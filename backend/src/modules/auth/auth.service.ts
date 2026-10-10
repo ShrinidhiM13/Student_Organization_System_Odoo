@@ -398,7 +398,7 @@ export class AuthService {
     };
   }
 
-  getGoogleAuthUrl(options: { userType?: string; redirectUri?: string }) {
+  getGoogleAuthUrl(options: { userType?: string; redirectUri?: string; frontendOrigin?: string }) {
     const clientId = env.GOOGLE_CLIENT_ID;
     if (!clientId) {
       throw new BadRequestError('GOOGLE_CLIENT_ID is not configured in backend environment.');
@@ -408,6 +408,7 @@ export class AuthService {
       JSON.stringify({
         userType: options.userType || 'BUYER_VISITOR',
         redirectUri,
+        frontendOrigin: options.frontendOrigin,
         timestamp: Date.now(),
       })
     ).toString('base64url');

@@ -375,8 +375,9 @@ export const AuthModal: React.FC = () => {
   // Google OAuth
   const handleGoogleOAuth = () => {
     const roleParam = selectedRole === 'VISITOR' ? 'BUYER_VISITOR' : selectedRole;
+    const origin = window.location.origin;
     api
-      .get(`/auth/google/url?userType=${roleParam}`)
+      .get(`/auth/google/url?userType=${roleParam}&origin=${encodeURIComponent(origin)}`)
       .then((res: any) => {
         if (res.data?.data?.url) {
           window.location.href = res.data.data.url;
