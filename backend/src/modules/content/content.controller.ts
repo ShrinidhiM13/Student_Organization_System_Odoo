@@ -29,6 +29,28 @@ export class ContentController {
     }
   }
 
+  async updateAnnouncement(req: Request, res: Response, next: NextFunction) {
+    try {
+      const announcement = await service.updateAnnouncement(
+        req.params.id as string,
+        req.body,
+        req.user!.id
+      );
+      return sendSuccess({ res, data: announcement, message: 'Announcement updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteAnnouncement(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteAnnouncement(req.params.id as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Announcement deleted successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   // Blogs
   async listBlogs(req: Request, res: Response, next: NextFunction) {
     try {

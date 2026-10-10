@@ -368,4 +368,21 @@ export class MerchandiseService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  // Admin / Executive: List all merchandise orders
+  async listAllOrders(status?: OrderStatus) {
+    return prisma.merchandiseOrder.findMany({
+      where: status ? { status } : undefined,
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        items: {
+          include: {
+            variant: { include: { product: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }
+

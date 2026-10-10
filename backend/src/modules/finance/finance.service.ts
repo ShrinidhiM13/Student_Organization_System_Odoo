@@ -299,7 +299,7 @@ export class FinanceService {
       );
     }
 
-    return prisma.budget.create({
+    const budget = await prisma.budget.create({
       data: {
         title: data.title,
         eventId: data.eventId,
@@ -308,6 +308,96 @@ export class FinanceService {
         createdById: data.createdById,
       },
     });
+
+    await logAudit({
+      actorId: data.createdById,
+      action: 'CREATE_BUDGET',
+      entityType: 'BUDGET',
+      entityId: budget.id,
+      newState: { title: budget.title, allocatedAmount: budget.allocatedAmount },
+    });
+
+    return budget;
+  }
+
+  async updateBudget(
+    id: string,
+    data: {
+      title?: string;
+      eventId?: string;
+      fiscalYear?: string;
+      allocatedAmount?: number;
+    },
+    treasurerId: string
+  ) {
+    const creator = await prisma.user.findUnique({
+      where: { id: treasurerId },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from modifying budget allocations. Only the Treasurer holds budget authorization.'
+      );
+    }
+
+    const budget = await prisma.budget.findUnique({ where: { id } });
+    if (!budget) throw new NotFoundError('Budget not found');
+
+    const updated = await prisma.budget.update({
+      where: { id },
+      data: {
+        ...(data.title && { title: data.title }),
+        ...(data.eventId !== undefined && { eventId: data.eventId }),
+        ...(data.fiscalYear && { fiscalYear: data.fiscalYear }),
+        ...(data.allocatedAmount !== undefined && { allocatedAmount: Number(data.allocatedAmount) }),
+      },
+    });
+
+    await logAudit({
+      actorId: treasurerId,
+      action: 'UPDATE_BUDGET',
+      entityType: 'BUDGET',
+      entityId: id,
+      newState: data,
+    });
+
+    return updated;
+  }
+
+  async deleteBudget(id: string, treasurerId: string) {
+    const creator = await prisma.user.findUnique({
+      where: { id: treasurerId },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'The Club President is strictly prohibited from deleting budget allocations. Only the Treasurer holds budget authorization.'
+      );
+    }
+
+    const budget = await prisma.budget.findUnique({
+      where: { id },
+      include: { _count: { select: { expenseClaims: true } } },
+    });
+    if (!budget) throw new NotFoundError('Budget not found');
+
+    if (budget._count.expenseClaims > 0) {
+      throw new BadRequestError('Cannot delete budget with associated expense claims. Record integrity must be preserved.');
+    }
+
+    await prisma.budget.delete({ where: { id } });
+
+    await logAudit({
+      actorId: treasurerId,
+      action: 'DELETE_BUDGET',
+      entityType: 'BUDGET',
+      entityId: id,
+      previousState: { title: budget.title, allocatedAmount: budget.allocatedAmount },
+    });
+
+    return { success: true, message: 'Budget deleted successfully' };
   }
 
   async listBudgets() {
@@ -330,7 +420,7 @@ export class FinanceService {
     createdById: string;
   }) {
     const receiptNumber = `SPON-${data.eventId.slice(0, 4)}-${Date.now()}`;
-    return prisma.sponsor.create({
+    const sponsor = await prisma.sponsor.create({
       data: {
         eventId: data.eventId,
         name: data.name,
@@ -340,10 +430,32 @@ export class FinanceService {
         notes: data.notes,
         createdById: data.createdById,
       },
+      include: { event: { select: { id: true, title: true } } },
+    });
+
+    await logAudit({
+      actorId: data.createdById,
+      action: 'CREATE_SPONSOR',
+      entityType: 'SPONSOR',
+      entityId: sponsor.id,
+      newState: { name: sponsor.name, contributionAmount: sponsor.contributionAmount, receiptNumber },
+    });
+
+    return sponsor;
+  }
+
+  async listSponsors(eventId?: string) {
+    return prisma.sponsor.findMany({
+      where: eventId ? { eventId } : undefined,
+      include: {
+        event: { select: { id: true, title: true, startDate: true } },
+        createdBy: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  // Manual Income Entry (Strictly Treasurer only)
+  // Manual Income Entry (Allowed for both President and Treasurer)
   async recordManualIncome(data: {
     type?: any;
     amount: number;
@@ -361,9 +473,9 @@ export class FinanceService {
       include: { roleAssignments: { where: { isActive: true } } },
     });
     const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
-    if (!roles.includes(Role.TREASURER)) {
+    if (!roles.includes(Role.TREASURER) && !roles.includes(Role.PRESIDENT)) {
       throw new ForbiddenError(
-        'The Club President is strictly prohibited from recording financial adjustments or manual income entries. Only the Treasurer holds financial ledger authorization.'
+        'Only the Treasurer and President hold authorization to record manual income entries.'
       );
     }
 
@@ -379,7 +491,7 @@ export class FinanceService {
       resolvedType = AdjustmentType.INTERNAL_SALES;
     }
 
-    return prisma.financialAdjustment.create({
+    const adjustment = await prisma.financialAdjustment.create({
       data: {
         type: resolvedType,
         amount: Number(data.amount),
@@ -388,7 +500,18 @@ export class FinanceService {
         createdById: createdById,
       },
     });
+
+    await logAudit({
+      actorId: createdById,
+      action: 'RECORD_MANUAL_INCOME',
+      entityType: 'FINANCIAL_ADJUSTMENT',
+      entityId: adjustment.id,
+      newState: { type: resolvedType, amount: data.amount, description: data.description },
+    });
+
+    return adjustment;
   }
+
 
   // Comprehensive Financial Dashboard & Reporting
   async getFinancialOverview() {
@@ -489,4 +612,272 @@ export class FinanceService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  // Membership Dues & Reconciliation
+  async getMembershipDues(status?: PaymentStatus) {
+    const where: any = { type: PaymentType.MEMBERSHIP };
+    if (status) where.status = status;
+
+    const transactions = await prisma.paymentTransaction.findMany({
+      where,
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    const capturedTotal = await prisma.paymentTransaction.aggregate({
+      where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.CAPTURED },
+      _sum: { amount: true },
+    });
+
+    const pendingCount = await prisma.paymentTransaction.count({
+      where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.CREATED },
+    });
+
+    const failedCount = await prisma.paymentTransaction.count({
+      where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.FAILED },
+    });
+
+    return {
+      totalCollected: Number(capturedTotal._sum.amount || 0),
+      pendingCount,
+      failedCount,
+      transactions,
+    };
+  }
+
+  // Event Revenue & Sponsorship Reconciliation
+  async getEventRevenue(eventId?: string) {
+    if (eventId) {
+      const event = await prisma.event.findUnique({
+        where: { id: eventId },
+        include: {
+          sponsors: true,
+          bookings: {
+            include: {
+              user: { select: { id: true, name: true, email: true } },
+            },
+          },
+          _count: { select: { tickets: true } },
+        },
+      });
+      if (!event) throw new NotFoundError('Event not found');
+
+      const totalRevenue = event.bookings
+        .filter((b) => b.status === 'CONFIRMED')
+        .reduce((sum, b) => sum + Number(b.totalAmount), 0);
+
+      const sponsorTotal = event.sponsors.reduce(
+        (sum, s) => sum + Number(s.contributionAmount),
+        0
+      );
+
+      return {
+        event: {
+          id: event.id,
+          title: event.title,
+          ticketPrice: Number(event.ticketPrice),
+          accessType: event.accessType,
+          totalTicketsSold: event._count.tickets,
+          ticketRevenue: totalRevenue,
+          sponsorRevenue: sponsorTotal,
+          totalEventIncome: totalRevenue + sponsorTotal,
+        },
+        sponsors: event.sponsors,
+        bookings: event.bookings,
+      };
+    }
+
+    const events = await prisma.event.findMany({
+      include: {
+        sponsors: true,
+        bookings: { where: { status: 'CONFIRMED' } },
+        _count: { select: { tickets: true } },
+      },
+      orderBy: { startDate: 'desc' },
+    });
+
+    return events.map((ev) => {
+      const ticketRevenue = ev.bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+      const sponsorRevenue = ev.sponsors.reduce((sum, s) => sum + Number(s.contributionAmount), 0);
+      return {
+        id: ev.id,
+        title: ev.title,
+        startDate: ev.startDate,
+        ticketPrice: Number(ev.ticketPrice),
+        ticketsSold: ev._count.tickets,
+        ticketRevenue,
+        sponsorRevenue,
+        totalIncome: ticketRevenue + sponsorRevenue,
+        sponsors: ev.sponsors.map((s) => ({
+          id: s.id,
+          name: s.name,
+          amount: Number(s.contributionAmount),
+          receiptNumber: s.receiptNumber,
+          notes: s.notes,
+        })),
+      };
+    });
+  }
+
+  // Fundraising Financials
+  async getFundraisingFinancials(campaignId?: string) {
+    const campaigns = await prisma.fundraisingCampaign.findMany({
+      where: campaignId ? { id: campaignId } : undefined,
+      include: {
+        contributions: {
+          include: { collector: { select: { id: true, name: true } } },
+          orderBy: { createdAt: 'desc' },
+        },
+        _count: { select: { contributions: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return campaigns.map((c) => ({
+      id: c.id,
+      title: c.title,
+      targetAmount: Number(c.targetAmount),
+      collectedAmount: Number(c.collectedAmount),
+      contributionsCount: c._count.contributions,
+      progressPercentage:
+        Number(c.targetAmount) > 0
+          ? Math.min(100, Math.round((Number(c.collectedAmount) / Number(c.targetAmount)) * 100))
+          : 0,
+      contributions: c.contributions,
+    }));
+  }
+
+  // Merchandise Revenue Breakdown
+  async getMerchandiseRevenue() {
+    const captured = await prisma.paymentTransaction.aggregate({
+      where: { type: PaymentType.MERCHANDISE, status: PaymentStatus.CAPTURED },
+      _sum: { amount: true },
+      _count: true,
+    });
+
+    const ordersCount = await prisma.merchandiseOrder.count();
+    const collectedOrders = await prisma.merchandiseOrder.count({ where: { status: 'COLLECTED' } });
+    const pendingOrders = await prisma.merchandiseOrder.count({ where: { status: 'PENDING_PAYMENT' } });
+
+    const recentOrders = await prisma.merchandiseOrder.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        items: { include: { variant: { include: { product: true } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return {
+      totalMerchandiseRevenue: Number(captured._sum.amount || 0),
+      totalTransactions: captured._count,
+      totalOrders: ordersCount,
+      collectedOrders,
+      pendingOrders,
+      recentOrders,
+    };
+  }
+
+  // Ledger Transactions (Gateway + Adjustments)
+  async getTransactions(filters?: {
+    type?: PaymentType;
+    status?: PaymentStatus;
+    startDate?: Date;
+    endDate?: Date;
+  }) {
+    const where: any = {};
+    if (filters?.type) where.type = filters.type;
+    if (filters?.status) where.status = filters.status;
+    if (filters?.startDate || filters?.endDate) {
+      where.createdAt = {
+        ...(filters?.startDate && { gte: new Date(filters.startDate) }),
+        ...(filters?.endDate && { lte: new Date(filters.endDate) }),
+      };
+    }
+
+    const gatewayTransactions = await prisma.paymentTransaction.findMany({
+      where,
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    const manualAdjustments = await prisma.financialAdjustment.findMany({
+      include: {
+        createdBy: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+
+    return {
+      gatewayTransactions,
+      manualAdjustments,
+    };
+  }
+
+  // Financial Audit Logs
+  async getFinancialAuditLogs() {
+    return prisma.auditLog.findMany({
+      where: {
+        entityType: {
+          in: ['EXPENSE_CLAIM', 'BUDGET', 'FINANCIAL_ADJUSTMENT', 'SPONSOR', 'PAYMENT', 'REFUND'],
+        },
+      },
+      include: {
+        actor: { select: { id: true, name: true, email: true, primaryRole: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  // Comprehensive Immutable Financial Reports
+  async getFinancialReports(query?: { reportType?: string }) {
+    const overview = await this.getFinancialOverview();
+    const budgets = await this.listBudgets();
+    const eventRevenue = await this.getEventRevenue();
+    const merchandiseRevenue = await this.getMerchandiseRevenue();
+    const fundraising = await this.getFundraisingFinancials();
+
+    const timestamp = new Date().toISOString();
+
+    return {
+      generatedAt: timestamp,
+      reportType: query?.reportType || 'SEMESTER_END_FINANCIAL_STATEMENT',
+      isImmutable: true,
+      executiveSummary: {
+        totalRevenue: overview.totalRevenue,
+        totalExpenses: overview.totalExpenses,
+        netBalance: overview.availableBalance,
+        pendingReimbursements: overview.pendingReimbursements,
+        isDeficit: overview.isDeficit,
+        deficitAlert: overview.deficitAlert,
+      },
+      revenueBreakdown: overview.revenueBreakdown,
+      budgetExecution: budgets.map((b) => ({
+        id: b.id,
+        title: b.title,
+        fiscalYear: b.fiscalYear,
+        allocatedAmount: Number(b.allocatedAmount),
+        spentAmount: Number(b.spentAmount),
+        utilizationPercentage:
+          Number(b.allocatedAmount) > 0
+            ? Math.round((Number(b.spentAmount) / Number(b.allocatedAmount)) * 100)
+            : 0,
+      })),
+      eventPerformance: eventRevenue,
+      merchandiseSummary: {
+        totalRevenue: merchandiseRevenue.totalMerchandiseRevenue,
+        totalOrders: merchandiseRevenue.totalOrders,
+      },
+      fundraisingSummary: fundraising,
+    };
+  }
 }
+

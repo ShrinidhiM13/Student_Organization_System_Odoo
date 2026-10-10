@@ -160,6 +160,10 @@ export class EventService {
       location: string;
       startDate: Date;
       endDate: Date;
+      accessType: EventAccessType;
+      ticketPrice: number;
+      totalCapacity: number;
+      maxVolunteers: number;
       status: EventStatus;
     }>,
     userId: string
@@ -167,7 +171,15 @@ export class EventService {
     const updated = await prisma.event.update({
       where: { id: eventId },
       data: {
-        ...data,
+        ...(data.title && { title: data.title }),
+        ...(data.description && { description: data.description }),
+        ...(data.imageUrl !== undefined && { imageUrl: data.imageUrl }),
+        ...(data.location && { location: data.location }),
+        ...(data.accessType && { accessType: data.accessType }),
+        ...(data.ticketPrice !== undefined && { ticketPrice: Number(data.ticketPrice) }),
+        ...(data.totalCapacity !== undefined && { totalCapacity: Number(data.totalCapacity) }),
+        ...(data.maxVolunteers !== undefined && { maxVolunteers: Number(data.maxVolunteers) }),
+        ...(data.status && { status: data.status }),
         startDate: data.startDate ? new Date(data.startDate) : undefined,
         endDate: data.endDate ? new Date(data.endDate) : undefined,
       },
@@ -183,6 +195,7 @@ export class EventService {
 
     return updated;
   }
+
 
   // Assign Event Head
   async assignEventHead(eventId: string, targetUserId: string, assignedById: string) {
@@ -328,5 +341,105 @@ export class EventService {
       bookingReference: t.booking.bookingReference,
       totalAmount: t.booking.totalAmount,
     }));
+  }
+
+  // Cancel Event (Retains historical records, bookings, and financial ledger)
+  async cancelEvent(eventId: string, adminId: string, reason?: string) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) throw new NotFoundError('Event not found');
+
+    const updated = await prisma.event.update({
+      where: { id: eventId },
+      data: { status: EventStatus.CANCELLED },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'CANCEL_EVENT',
+      entityType: 'EVENT',
+      entityId: eventId,
+      previousState: { status: event.status },
+      newState: { status: EventStatus.CANCELLED },
+      reason: reason || 'Event cancelled by Club President. Historical audit and bookings preserved.',
+    });
+
+    return {
+      event: updated,
+      message: 'Event marked as CANCELLED. Historical details and ticket ledger preserved.',
+    };
+  }
+
+  // Soft-Delete / Archive Event
+  async deleteEvent(eventId: string, adminId: string) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) throw new NotFoundError('Event not found');
+
+    const updated = await prisma.event.update({
+      where: { id: eventId },
+      data: { isArchived: true },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'DELETE_EVENT',
+      entityType: 'EVENT',
+      entityId: eventId,
+      reason: 'Event archived / soft-deleted by Club President.',
+    });
+
+    return {
+      event: updated,
+      message: 'Event archived successfully. Historical reporting data preserved.',
+    };
+  }
+
+  // Assign Volunteer to Event (President / Event Head)
+  async assignVolunteer(eventId: string, targetUserId: string, roleTitle: string, adminId: string) {
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) throw new NotFoundError('Event not found');
+
+    const assignment = await prisma.eventVolunteerAssignment.upsert({
+      where: { eventId_userId: { eventId, userId: targetUserId } },
+      create: {
+        eventId,
+        userId: targetUserId,
+        roleTitle: roleTitle || 'Event Organizing Crew',
+        status: AssignmentStatus.ASSIGNED,
+        assignedById: adminId,
+      },
+      update: {
+        roleTitle: roleTitle || 'Event Organizing Crew',
+        status: AssignmentStatus.ASSIGNED,
+        assignedById: adminId,
+      },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ASSIGN_VOLUNTEER',
+      entityType: 'EVENT',
+      entityId: eventId,
+      newState: { targetUserId, roleTitle },
+    });
+
+    return assignment;
+  }
+
+  // Remove Volunteer from Event
+  async removeVolunteer(eventId: string, targetUserId: string, adminId: string) {
+    await prisma.eventVolunteerAssignment.deleteMany({
+      where: { eventId, userId: targetUserId },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'REMOVE_VOLUNTEER',
+      entityType: 'EVENT',
+      entityId: eventId,
+      newState: { targetUserId },
+      reason: 'Volunteer removed from event roster',
+    });
+
+    return { message: 'Volunteer removed from event successfully' };
   }
 }

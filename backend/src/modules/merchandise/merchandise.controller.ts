@@ -94,4 +94,15 @@ export class MerchandiseController {
       return next(err);
     }
   }
+
+  async listAllOrders(req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = req.query.status as any;
+      const orders = await service.listAllOrders(status);
+      return sendSuccess({ res, data: orders, message: 'All merchandise orders retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
+

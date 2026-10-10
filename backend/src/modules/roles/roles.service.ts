@@ -178,4 +178,223 @@ export class RolesService {
 
     return { message: 'Password reset successfully' };
   }
+
+  // President: Create a new user / committee member
+  async createUser(data: {
+    name: string;
+    email: string;
+    password?: string;
+    role?: Role;
+    phone?: string;
+    department?: string;
+    collegeName?: string;
+    studentIdNumber?: string;
+  }, adminId: string) {
+    const existing = await prisma.user.findFirst({
+      where: { email: data.email, deletedAt: null },
+    });
+    if (existing) {
+      throw new BadRequestError('User with this email already exists.');
+    }
+
+    const assignedRole = data.role || Role.MEMBER;
+    const defaultPassword = data.password || 'Password@123';
+    const passwordHash = await bcrypt.hash(defaultPassword, 10);
+
+    const user = await prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          name: data.name,
+          email: data.email,
+          passwordHash,
+          phone: data.phone,
+          primaryRole: assignedRole,
+          isEmailVerified: true,
+          status: 'ACTIVE',
+        },
+      });
+
+      if (assignedRole !== Role.MEMBER) {
+        await tx.roleAssignment.create({
+          data: {
+            userId: newUser.id,
+            role: assignedRole,
+            scope: 'GLOBAL',
+            assignedById: adminId,
+            reason: `Role ${assignedRole} granted during user creation by President`,
+            isActive: true,
+          },
+        });
+      }
+
+      return newUser;
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ADMIN_CREATE_USER',
+      entityType: 'USER',
+      entityId: user.id,
+      newState: { name: user.name, email: user.email, role: assignedRole },
+      reason: 'User created by President',
+    });
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      primaryRole: user.primaryRole,
+      status: user.status,
+      message: `User created successfully with role ${assignedRole}`,
+    };
+  }
+
+  // President: Update member record
+  async updateUser(id: string, data: {
+    name?: string;
+    phone?: string;
+    status?: any;
+    department?: string;
+    collegeName?: string;
+    studentIdNumber?: string;
+  }, adminId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id },
+    });
+    if (!user || user.deletedAt) {
+      throw new NotFoundError('User not found');
+    }
+
+    const updated = await prisma.user.update({
+      where: { id },
+      data: {
+        ...(data.name && { name: data.name }),
+        ...(data.phone && { phone: data.phone }),
+        ...(data.status && { status: data.status }),
+      },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ADMIN_UPDATE_USER',
+      entityType: 'USER',
+      entityId: id,
+      previousState: { name: user.name, phone: user.phone, status: user.status },
+      newState: { name: updated.name, phone: updated.phone, status: updated.status },
+      reason: 'User details updated by President',
+    });
+
+    return updated;
+  }
+
+  // President: Delete / soft-delete member record
+  async deleteUser(id: string, adminId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id },
+    });
+    if (!user || user.deletedAt) {
+      throw new NotFoundError('User not found');
+    }
+
+    if (user.primaryRole === Role.PRESIDENT) {
+      const presCount = await prisma.user.count({
+        where: { primaryRole: Role.PRESIDENT, deletedAt: null },
+      });
+      if (presCount <= 1) {
+        throw new BadRequestError('Cannot delete the sole Club President account.');
+      }
+    }
+
+    // Soft delete user and deactivate role assignments
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          status: 'SUSPENDED',
+        },
+      });
+
+      await tx.roleAssignment.updateMany({
+        where: { userId: id, isActive: true },
+        data: { isActive: false, expiresAt: new Date() },
+      });
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ADMIN_DELETE_USER',
+      entityType: 'USER',
+      entityId: id,
+      reason: 'Member soft-deleted and deactivated by President',
+    });
+
+    return { message: 'User deactivated and archived successfully' };
+  }
+
+  // President: Remove role assignment / demote to Member
+  async removeRoleAssignment(targetUserId: string, roleToRemove: Role, adminId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: { roleAssignments: { where: { isActive: true } } },
+    });
+    if (!user) throw new NotFoundError('User not found');
+
+    if (user.primaryRole === Role.PRESIDENT && roleToRemove === Role.PRESIDENT) {
+      const count = await prisma.user.count({
+        where: { primaryRole: Role.PRESIDENT, deletedAt: null },
+      });
+      if (count <= 1) {
+        throw new BadRequestError('Cannot remove President role from the sole President.');
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.roleAssignment.updateMany({
+        where: { userId: targetUserId, role: roleToRemove, isActive: true },
+        data: { isActive: false, expiresAt: new Date() },
+      });
+
+      // If primaryRole matches roleToRemove, demote to MEMBER
+      if (user.primaryRole === roleToRemove) {
+        await tx.user.update({
+          where: { id: targetUserId },
+          data: { primaryRole: Role.MEMBER },
+        });
+
+        await tx.roleChangeHistory.create({
+          data: {
+            userId: targetUserId,
+            previousRole: roleToRemove,
+            newRole: Role.MEMBER,
+            changedById: adminId,
+            reason: `Role assignment ${roleToRemove} removed by President`,
+          },
+        });
+      }
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'REMOVE_ROLE_ASSIGNMENT',
+      entityType: 'USER',
+      entityId: targetUserId,
+      reason: `Removed role ${roleToRemove} by President`,
+    });
+
+    return { message: `Role assignment ${roleToRemove} removed successfully` };
+  }
+
+  // President: View administrative audit logs
+  async getAuditLogs(filters?: { action?: string; entityType?: string; limit?: number }) {
+    const limit = Math.min(filters?.limit || 50, 100);
+    return prisma.auditLog.findMany({
+      where: {
+        ...(filters?.action && { action: { contains: filters.action } }),
+        ...(filters?.entityType && { entityType: filters.entityType }),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+  }
 }

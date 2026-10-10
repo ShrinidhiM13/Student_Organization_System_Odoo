@@ -139,4 +139,130 @@ export class FundraisingService {
       receiptNumber,
     };
   }
+
+  // Update Fundraising Campaign
+  async updateCampaign(
+    id: string,
+    data: {
+      title?: string;
+      description?: string;
+      targetAmount?: number;
+      startDate?: Date;
+      endDate?: Date;
+      headUserId?: string;
+    },
+    adminId: string
+  ) {
+    const exists = await prisma.fundraisingCampaign.findUnique({ where: { id } });
+    if (!exists) throw new NotFoundError('Fundraising campaign not found');
+
+    const updated = await prisma.fundraisingCampaign.update({
+      where: { id },
+      data: {
+        ...(data.title && { title: data.title }),
+        ...(data.description && { description: data.description }),
+        ...(data.targetAmount !== undefined && { targetAmount: data.targetAmount }),
+        ...(data.startDate && { startDate: new Date(data.startDate) }),
+        ...(data.endDate && { endDate: new Date(data.endDate) }),
+        ...(data.headUserId !== undefined && { headUserId: data.headUserId }),
+      },
+      include: { headUser: true },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'UPDATE_FUNDRAISER',
+      entityType: 'FUNDRAISING_CAMPAIGN',
+      entityId: id,
+      newState: data,
+    });
+
+    return updated;
+  }
+
+  // Cancel Fundraising Campaign
+  async cancelCampaign(id: string, adminId: string, reason?: string) {
+    const exists = await prisma.fundraisingCampaign.findUnique({ where: { id } });
+    if (!exists) throw new NotFoundError('Fundraising campaign not found');
+
+    const updated = await prisma.fundraisingCampaign.update({
+      where: { id },
+      data: { status: FundraisingStatus.CANCELLED },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'CANCEL_FUNDRAISER',
+      entityType: 'FUNDRAISING_CAMPAIGN',
+      entityId: id,
+      previousState: { status: exists.status },
+      newState: { status: FundraisingStatus.CANCELLED },
+      reason: reason || 'Fundraising campaign cancelled by President',
+    });
+
+    return {
+      campaign: updated,
+      message: 'Fundraising campaign cancelled. Historical contributions preserved.',
+    };
+  }
+
+  // Delete / Archive Fundraising Campaign
+  async deleteCampaign(id: string, adminId: string) {
+    const exists = await prisma.fundraisingCampaign.findUnique({ where: { id } });
+    if (!exists) throw new NotFoundError('Fundraising campaign not found');
+
+    const updated = await prisma.fundraisingCampaign.update({
+      where: { id },
+      data: { status: FundraisingStatus.COMPLETED },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ARCHIVE_FUNDRAISER',
+      entityType: 'FUNDRAISING_CAMPAIGN',
+      entityId: id,
+      reason: 'Fundraising campaign archived by President',
+    });
+
+    return {
+      campaign: updated,
+      message: 'Fundraising campaign archived successfully.',
+    };
+  }
+
+  // Assign Event Head to Fundraising Campaign
+  async assignHead(campaignId: string, headUserId: string, adminId: string) {
+    const exists = await prisma.fundraisingCampaign.findUnique({ where: { id: campaignId } });
+    if (!exists) throw new NotFoundError('Fundraising campaign not found');
+
+    const updated = await prisma.fundraisingCampaign.update({
+      where: { id: campaignId },
+      data: { headUserId },
+      include: { headUser: true },
+    });
+
+    await prisma.roleAssignment.upsert({
+      where: { id: `eventhead-${headUserId}-fnd-${campaignId}` },
+      create: {
+        id: `eventhead-${headUserId}-fnd-${campaignId}`,
+        userId: headUserId,
+        role: 'EVENT_HEAD',
+        scope: `FUNDRAISER:${campaignId}`,
+        assignedById: adminId,
+        reason: `Assigned as Event Head for fundraiser ${exists.title}`,
+        isActive: true,
+      },
+      update: { isActive: true },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'ASSIGN_FUNDRAISER_HEAD',
+      entityType: 'FUNDRAISING_CAMPAIGN',
+      entityId: campaignId,
+      newState: { headUserId },
+    });
+
+    return updated;
+  }
 }

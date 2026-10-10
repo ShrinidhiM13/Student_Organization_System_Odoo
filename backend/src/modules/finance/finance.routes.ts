@@ -34,11 +34,26 @@ router.get('/budget', requireRole(Role.TREASURER, Role.PRESIDENT), controller.li
 // Budget creation & modification: Strictly Treasurer only
 router.post('/budgets', requireTreasurerStrict, controller.createBudget);
 router.post('/budget', requireTreasurerStrict, controller.createBudget);
+router.put('/budgets/:id', requireTreasurerStrict, controller.updateBudget);
+router.delete('/budgets/:id', requireTreasurerStrict, controller.deleteBudget);
 
 // Sponsor tracking & Manual Income:
 // Sponsors: Partnership coordination between Treasurer & President
 router.post('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createSponsor);
-// Manual Income & adjustments: Strictly Treasurer only
-router.post('/manual-income', requireTreasurerStrict, controller.recordManualIncome);
+router.get('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listSponsors);
+
+// Manual Income: Enter manual incomes like donations/internal selling etc (Treasurer & President)
+router.post('/manual-income', requireRole(Role.TREASURER, Role.PRESIDENT), controller.recordManualIncome);
+
+// Comprehensive Financial Analytics & Reconciliation (Treasurer & President)
+router.get('/dues', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getMembershipDues);
+router.get('/event-revenue', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getEventRevenue);
+router.get('/event-revenue/:eventId', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getEventRevenue);
+router.get('/fundraising-financials', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getFundraisingFinancials);
+router.get('/merchandise-revenue', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getMerchandiseRevenue);
+router.get('/transactions', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getTransactions);
+router.get('/audit-logs', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getFinancialAuditLogs);
+router.get('/reports', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getFinancialReports);
 
 export default router;
+

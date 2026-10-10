@@ -49,4 +49,41 @@ export class FundraisingController {
       return next(err);
     }
   }
+
+  async updateCampaign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const campaign = await service.updateCampaign(req.params.id as string, req.body, req.user!.id);
+      return sendSuccess({ res, data: campaign, message: 'Fundraising campaign updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async cancelCampaign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.cancelCampaign(req.params.id as string, req.user!.id, req.body.reason);
+      return sendSuccess({ res, data: result, message: 'Fundraising campaign cancelled successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteCampaign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteCampaign(req.params.id as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Fundraising campaign archived successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async assignHead(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.assignHead(req.params.id as string, req.body.headUserId, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Fundraising event head assigned successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
+

@@ -1,6 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { BadRequestError, NotFoundError } from '../../shared/errors/AppError';
-import { AudienceType, BlogStatus, EventAccessType } from '@prisma/client';
+import { AudienceType, BlogStatus, EventAccessType, Role } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
 import { sendEmail } from '../../config/mailer';
 
@@ -20,8 +20,8 @@ export class ContentService {
 
     return prisma.announcement.findMany({
       where: {
-        isPublished: true,
-        targetAudience: { in: allowedAudiences },
+        ...(isLeader ? {} : { isPublished: true }),
+        targetAudience: isLeader ? undefined : { in: allowedAudiences },
         eventId: eventId ? eventId : undefined,
       },
       include: {
@@ -37,6 +37,8 @@ export class ContentService {
     content,
     targetAudience,
     eventId,
+    scheduledFor,
+    isPublished = true,
     sendBulkEmail = false,
     createdById,
   }: {
@@ -44,6 +46,8 @@ export class ContentService {
     content: string;
     targetAudience: AudienceType;
     eventId?: string;
+    scheduledFor?: Date | string;
+    isPublished?: boolean;
     sendBulkEmail?: boolean;
     createdById: string;
   }) {
@@ -53,10 +57,19 @@ export class ContentService {
         content,
         targetAudience,
         eventId,
+        scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
         createdById,
-        isPublished: true,
+        isPublished: isPublished !== undefined ? isPublished : true,
       },
       include: { event: true },
+    });
+
+    await logAudit({
+      actorId: createdById,
+      action: 'CREATE_ANNOUNCEMENT',
+      entityType: 'ANNOUNCEMENT',
+      entityId: announcement.id,
+      newState: { title, targetAudience, eventId },
     });
 
     // If bulk email requested, fetch target emails and dispatch
@@ -69,6 +82,16 @@ export class ContentService {
           select: { attendeeEmail: true },
         });
         recipientEmails = Array.from(new Set(attendees.map((a) => a.attendeeEmail)));
+      } else if (targetAudience === AudienceType.INTERNAL_LEADERSHIP) {
+        const leaders = await prisma.user.findMany({
+          where: {
+            primaryRole: { in: [Role.PRESIDENT, Role.TREASURER, Role.EVENT_HEAD] },
+            isEmailVerified: true,
+            deletedAt: null,
+          },
+          select: { email: true },
+        });
+        recipientEmails = leaders.map((l) => l.email);
       } else if (targetAudience === AudienceType.MEMBERS_ONLY) {
         const members = await prisma.membershipSubscription.findMany({
           where: { status: 'ACTIVE' },
@@ -95,6 +118,110 @@ export class ContentService {
 
     return announcement;
   }
+
+  async updateAnnouncement(
+    id: string,
+    data: {
+      title?: string;
+      content?: string;
+      targetAudience?: AudienceType;
+      eventId?: string;
+      scheduledFor?: Date | string;
+      isPublished?: boolean;
+      sendBulkEmail?: boolean;
+    },
+    adminId: string
+  ) {
+    const existing = await prisma.announcement.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Announcement not found');
+
+    const updated = await prisma.announcement.update({
+      where: { id },
+      data: {
+        ...(data.title && { title: data.title }),
+        ...(data.content && { content: data.content }),
+        ...(data.targetAudience && { targetAudience: data.targetAudience }),
+        ...(data.eventId !== undefined && { eventId: data.eventId }),
+        ...(data.scheduledFor !== undefined && {
+          scheduledFor: data.scheduledFor ? new Date(data.scheduledFor) : null,
+        }),
+        ...(data.isPublished !== undefined && { isPublished: data.isPublished }),
+      },
+      include: { event: true },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'UPDATE_ANNOUNCEMENT',
+      entityType: 'ANNOUNCEMENT',
+      entityId: id,
+      newState: data,
+    });
+
+    if (data.sendBulkEmail) {
+      let recipientEmails: string[] = [];
+      const aud = data.targetAudience || updated.targetAudience;
+      const evId = data.eventId !== undefined ? data.eventId : updated.eventId;
+
+      if (evId) {
+        const attendees = await prisma.ticket.findMany({
+          where: { eventId: evId },
+          select: { attendeeEmail: true },
+        });
+        recipientEmails = Array.from(new Set(attendees.map((a) => a.attendeeEmail)));
+      } else if (aud === AudienceType.INTERNAL_LEADERSHIP) {
+        const leaders = await prisma.user.findMany({
+          where: {
+            primaryRole: { in: [Role.PRESIDENT, Role.TREASURER, Role.EVENT_HEAD] },
+            isEmailVerified: true,
+            deletedAt: null,
+          },
+          select: { email: true },
+        });
+        recipientEmails = leaders.map((l) => l.email);
+      } else if (aud === AudienceType.MEMBERS_ONLY) {
+        const members = await prisma.membershipSubscription.findMany({
+          where: { status: 'ACTIVE' },
+          include: { user: { select: { email: true } } },
+        });
+        recipientEmails = members.map((m) => m.user.email);
+      } else {
+        const users = await prisma.user.findMany({
+          where: { isEmailVerified: true, deletedAt: null },
+          select: { email: true },
+        });
+        recipientEmails = users.map((u) => u.email);
+      }
+
+      for (const email of recipientEmails.slice(0, 50)) {
+        sendEmail({
+          to: email,
+          subject: `Announcement: ${updated.title}`,
+          html: `<div style="font-family: Arial, sans-serif; padding: 20px;"><h2>${updated.title}</h2><div>${updated.content}</div></div>`,
+        }).catch(() => {});
+      }
+    }
+
+    return updated;
+  }
+
+  async deleteAnnouncement(id: string, adminId: string) {
+    const existing = await prisma.announcement.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Announcement not found');
+
+    await prisma.announcement.delete({ where: { id } });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'DELETE_ANNOUNCEMENT',
+      entityType: 'ANNOUNCEMENT',
+      entityId: id,
+      previousState: { title: existing.title },
+    });
+
+    return { success: true, message: 'Announcement deleted successfully' };
+  }
+
 
   // --- Blogs ---
   async listBlogs(isMember = false, status: BlogStatus = BlogStatus.PUBLISHED) {

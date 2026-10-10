@@ -16,8 +16,11 @@ router.get('/archives', optionalAuth, controller.listArchives);
 router.use(requireAuth);
 
 router.post('/announcements', requirePresident, controller.createAnnouncement);
+router.put('/announcements/:id', requirePresident, controller.updateAnnouncement);
+router.delete('/announcements/:id', requirePresident, controller.deleteAnnouncement);
 router.post('/blogs', requirePresident, controller.createBlog);
 router.patch('/blogs/:id', requirePresident, controller.updateBlog);
 router.post('/events/:eventId/archive', requirePresident, controller.archiveEvent);
 
 export default router;
+

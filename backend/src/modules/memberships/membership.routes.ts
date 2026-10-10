@@ -14,8 +14,10 @@ router.use(requireAuth);
 
 router.post('/plans', requirePresident, controller.createPlan);
 router.patch('/plans/:id', requirePresident, controller.updatePlan);
+router.put('/plans/:id', requirePresident, controller.updatePlan);
 
 router.get('/my-membership', controller.getMyMembership);
+
 router.post('/checkout', controller.createOrder);
 router.post('/subscribe', controller.createOrder);
 router.post('/verify-payment', controller.verifyPayment);

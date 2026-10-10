@@ -102,4 +102,42 @@ export class EventController {
       return next(err);
     }
   }
+
+  async cancelEvent(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.cancelEvent(req.params.id as string, req.user!.id, req.body.reason);
+      return sendSuccess({ res, data: result.event, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteEvent(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteEvent(req.params.id as string, req.user!.id);
+      return sendSuccess({ res, data: result.event, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async assignVolunteer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { targetUserId, roleTitle } = req.body;
+      const result = await service.assignVolunteer(req.params.id as string, targetUserId, roleTitle, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Volunteer assigned successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async removeVolunteer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const targetUserId = req.params.userId || req.body.targetUserId;
+      const result = await service.removeVolunteer(req.params.id as string, targetUserId, req.user!.id);
+      return sendSuccess({ res, data: null, message: result.message });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

@@ -97,6 +97,24 @@ export class FinanceController {
     }
   }
 
+  async updateBudget(req: Request, res: Response, next: NextFunction) {
+    try {
+      const budget = await service.updateBudget(req.params.id as string, req.body, req.user!.id);
+      return sendSuccess({ res, data: budget, message: 'Budget updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteBudget(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteBudget(req.params.id as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Budget deleted successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async listBudgets(req: Request, res: Response, next: NextFunction) {
     try {
       const budgets = await service.listBudgets();
@@ -112,7 +130,17 @@ export class FinanceController {
         ...req.body,
         createdById: req.user!.id,
       });
-      return sendSuccess({ res, statusCode: 201, data: sponsor, message: 'Sponsor recorded' });
+      return sendSuccess({ res, statusCode: 201, data: sponsor, message: 'Sponsor recorded with receipt' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async listSponsors(req: Request, res: Response, next: NextFunction) {
+    try {
+      const eventId = req.query.eventId as string | undefined;
+      const sponsors = await service.listSponsors(eventId);
+      return sendSuccess({ res, data: sponsors, message: 'Sponsors retrieved' });
     } catch (err) {
       return next(err);
     }
@@ -129,4 +157,77 @@ export class FinanceController {
       return next(err);
     }
   }
+
+  async getMembershipDues(req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = req.query.status as any;
+      const dues = await service.getMembershipDues(status);
+      return sendSuccess({ res, data: dues, message: 'Membership dues retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getEventRevenue(req: Request, res: Response, next: NextFunction) {
+    try {
+      const eventId = (req.query.eventId || req.params.eventId) as string | undefined;
+      const revenue = await service.getEventRevenue(eventId);
+      return sendSuccess({ res, data: revenue, message: 'Event revenue retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getFundraisingFinancials(req: Request, res: Response, next: NextFunction) {
+    try {
+      const campaignId = req.query.campaignId as string | undefined;
+      const financials = await service.getFundraisingFinancials(campaignId);
+      return sendSuccess({ res, data: financials, message: 'Fundraising financials retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getMerchandiseRevenue(req: Request, res: Response, next: NextFunction) {
+    try {
+      const merch = await service.getMerchandiseRevenue();
+      return sendSuccess({ res, data: merch, message: 'Merchandise revenue retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getTransactions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const transactions = await service.getTransactions({
+        type: req.query.type as any,
+        status: req.query.status as any,
+        startDate: req.query.startDate ? new Date(req.query.startDate as string) : undefined,
+        endDate: req.query.endDate ? new Date(req.query.endDate as string) : undefined,
+      });
+      return sendSuccess({ res, data: transactions, message: 'Ledger transactions retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getFinancialAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const logs = await service.getFinancialAuditLogs();
+      return sendSuccess({ res, data: logs, message: 'Financial audit logs retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getFinancialReports(req: Request, res: Response, next: NextFunction) {
+    try {
+      const reportType = req.query.reportType as string | undefined;
+      const report = await service.getFinancialReports({ reportType });
+      return sendSuccess({ res, data: report, message: 'Immutable financial report generated' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
+

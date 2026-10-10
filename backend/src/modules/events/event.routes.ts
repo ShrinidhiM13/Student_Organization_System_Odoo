@@ -16,11 +16,16 @@ router.use(requireAuth);
 // President creates events and assigns heads
 router.post('/', requirePresident, controller.createEvent);
 router.post('/:id/assign-head', requirePresident, controller.assignHead);
+router.post('/:id/cancel', requirePresident, controller.cancelEvent);
+router.delete('/:id', requirePresident, controller.deleteEvent);
 
 // President or Event Head updates event
 router.patch('/:id', requireEventHead('id'), controller.updateEvent);
+router.put('/:id', requireEventHead('id'), controller.updateEvent);
 
-// Volunteer can join an event
+// Volunteer management
+router.post('/:id/volunteers/assign', requirePresident, controller.assignVolunteer);
+router.delete('/:id/volunteers/:userId', requirePresident, controller.removeVolunteer);
 router.post('/:id/volunteer', controller.volunteer);
 router.post('/:id/volunteer-apply', controller.volunteer);
 

@@ -18,6 +18,16 @@ router.use(requireAuth);
 router.post('/products', requirePresident, controller.createProduct);
 router.put('/products/:id', requirePresident, controller.updateProduct);
 router.delete('/products/:id', requirePresident, controller.deleteProduct);
+router.get(
+  '/admin/orders',
+  requireRole(Role.PRESIDENT, Role.TREASURER),
+  controller.listAllOrders
+);
+router.get(
+  '/orders',
+  requireRole(Role.PRESIDENT, Role.TREASURER),
+  controller.listAllOrders
+);
 router.post('/orders', controller.createOrder);
 router.post('/orders/verify-payment', controller.verifyPayment);
 router.get('/my-orders', controller.getMyOrders);
@@ -31,4 +41,5 @@ router.post(
 );
 
 export default router;
+
 

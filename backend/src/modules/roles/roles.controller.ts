@@ -112,4 +112,74 @@ export class RolesController {
       return next(err);
     }
   }
+
+  async createUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      const user = await rolesService.createUser(req.body, req.user!.id);
+      return sendSuccess({
+        res,
+        statusCode: 201,
+        data: user,
+        message: user.message,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async updateUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await rolesService.updateUser(req.params.id as string, req.body, req.user!.id);
+      return sendSuccess({
+        res,
+        data: updated,
+        message: 'Member details updated successfully',
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await rolesService.deleteUser(req.params.id as string, req.user!.id);
+      return sendSuccess({
+        res,
+        data: result,
+        message: result.message,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async removeRole(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { targetUserId, role } = req.body;
+      const result = await rolesService.removeRoleAssignment(targetUserId, role, req.user!.id);
+      return sendSuccess({
+        res,
+        data: result,
+        message: result.message,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const action = req.query.action as string | undefined;
+      const entityType = req.query.entityType as string | undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const logs = await rolesService.getAuditLogs({ action, entityType, limit });
+      return sendSuccess({
+        res,
+        data: logs,
+        message: 'Administrative audit logs retrieved successfully',
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
