@@ -1,5 +1,5 @@
 // ==============================================================================
-// STUDENT ORGANIZATION SYSTEM - PRISMA SCHEMA (SINGLE-ORGANIZATION ARCHITECTURE)
+// STUDENT ORGANIZATION SYSTEM - COMPREHENSIVE PRISMA SCHEMA (SINGLE-ORGANIZATION)
 // ==============================================================================
 
 datasource db {
@@ -11,7 +11,10 @@ generator client {
   provider = "prisma-client-js"
 }
 
-/// Foundational platform metadata and system configuration records
+// ------------------------------------------------------------------------------
+// Foundational & Governance Entities
+// ------------------------------------------------------------------------------
+
 model SystemSetting {
   id          String   @id @default(uuid())
   key         String   @unique
@@ -23,7 +26,27 @@ model SystemSetting {
   @@map("system_settings")
 }
 
-/// User account entity
+model OrganizationProfile {
+  id          String   @id @default("default")
+  name        String   @default("Skyline Student Organization")
+  code        String?  // e.g. "SOS-2026"
+  description String?  @db.Text
+  email       String?
+  phone       String?
+  website     String?
+  logoUrl     String?  @map("logo_url")
+  university  String?
+  address     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("organization_profile")
+}
+
+// ------------------------------------------------------------------------------
+// Authentication & User Accounts
+// ------------------------------------------------------------------------------
+
 model User {
   id              String    @id @default(uuid())
   name            String
@@ -39,16 +62,24 @@ model User {
   verificationChallenges VerificationChallenge[]
   refreshTokens          RefreshToken[]
   userRoles              UserRole[]
+  member                 Member?
+  ticketOrders           TicketOrder[]
+  merchandiseOrders      MerchandiseOrder[]
+  donations              Donation[]
+  volunteerTasks         VolunteerTask[]
+  expenses               Expense[]
+  announcements          Announcement[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
 
   @@map("users")
 }
 
-/// External OAuth identities linked to user accounts (e.g. Google OIDC)
 model OAuthIdentity {
   id             String   @id @default(uuid())
   userId         String   @map("user_id")
   provider       String   // e.g. "google"
-  providerUserId String   @map("provider_user_id") // Google stable subject identifier (`sub`)
+  providerUserId String   @map("provider_user_id")
   email          String
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
@@ -60,7 +91,6 @@ model OAuthIdentity {
   @@map("oauth_identities")
 }
 
-/// One-time password (OTP) verification challenges (email verification & password recovery)
 model VerificationChallenge {
   id             String    @id @default(uuid())
   userId         String    @map("user_id")
@@ -81,7 +111,6 @@ model VerificationChallenge {
   @@map("verification_challenges")
 }
 
-/// Server-side refresh token records for token rotation & revocation detection
 model RefreshToken {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")
@@ -99,25 +128,10 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-/// Single-organization profile details (name, code, description, contact, university, etc.)
-model OrganizationProfile {
-  id          String   @id @default("default")
-  name        String   @default("Student Organization")
-  code        String?  // e.g. "SOS-2026"
-  description String?  @db.Text
-  email       String?
-  phone       String?
-  website     String?
-  logoUrl     String?  @map("logo_url")
-  university  String?
-  address     String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+// ------------------------------------------------------------------------------
+// Role-Based Access Control (RBAC)
+// ------------------------------------------------------------------------------
 
-  @@map("organization_profile")
-}
-
-/// Application roles: ADMIN, PRESIDENT, SECRETARY, TREASURER, EVENT_MANAGER, INVENTORY_MANAGER, VOLUNTEER, MEMBER
 model Role {
   id          String   @id @default(uuid())
   name        String   @unique
@@ -130,7 +144,6 @@ model Role {
   @@map("roles")
 }
 
-/// Granular permission key (e.g. "organization.update", "members.manage", "events.create")
 model Permission {
   id          String   @id @default(uuid())
   key         String   @unique
@@ -142,7 +155,6 @@ model Permission {
   @@map("permissions")
 }
 
-/// Join table for Role to Permissions
 model RolePermission {
   id           String @id @default(uuid())
   roleId       String @map("role_id")
@@ -155,7 +167,6 @@ model RolePermission {
   @@map("role_permissions")
 }
 
-/// Role assignment for a user within the organization
 model UserRole {
   id         String   @id @default(uuid())
   userId     String   @map("user_id")
@@ -168,4 +179,426 @@ model UserRole {
 
   @@unique([userId, roleId])
   @@map("user_roles")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Members & Memberships
+// ------------------------------------------------------------------------------
+
+model Member {
+  id               String    @id @default(uuid())
+  userId           String?   @unique @map("user_id")
+  membershipNumber String    @unique @map("membership_number")
+  fullName         String    @map("full_name")
+  email            String    @unique
+  phone            String?
+  studentId        String?   @unique @map("student_id")
+  department       String?
+  yearOfStudy      Int?      @map("year_of_study")
+  status           String    @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED, GRADUATED
+  joinDate         DateTime  @default(now()) @map("join_date")
+  emergencyContact String?   @map("emergency_contact")
+  notes            String?   @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  memberships  Membership[]
+  ticketOrders TicketOrder[]
+
+  @@index([status])
+  @@index([department])
+  @@map("members")
+}
+
+model MembershipPlan {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  description    String?  @db.Text
+  durationMonths Int      @default(12) @map("duration_months")
+  price          Decimal  @default(0.00) @db.Decimal(10, 2)
+  currency       String   @default("INR")
+  isActive       Boolean  @default(true) @map("is_active")
+  perks          String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  memberships Membership[]
+
+  @@map("membership_plans")
+}
+
+model Membership {
+  id         String    @id @default(uuid())
+  memberId   String    @map("member_id")
+  planId     String    @map("plan_id")
+  startDate  DateTime  @default(now()) @map("start_date")
+  endDate    DateTime  @map("end_date")
+  status     String    @default("ACTIVE") // ACTIVE, PENDING_PAYMENT, EXPIRED, CANCELLED
+  autoRenew  Boolean   @default(false) @map("auto_renew")
+  paymentId  String?   @map("payment_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  member Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  plan   MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([memberId, status])
+  @@index([endDate])
+  @@map("memberships")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Events & Ticketing
+// ------------------------------------------------------------------------------
+
+model Event {
+  id                   String    @id @default(uuid())
+  title                String
+  description          String    @db.Text
+  category             String    @default("GENERAL") // WORKSHOP, SEMINAR, SOCIAL, COMPETITION, GENERAL
+  venue                String?
+  address              String?
+  isOnline             Boolean   @default(false) @map("is_online")
+  meetingUrl           String?   @map("meeting_url")
+  startTime            DateTime  @map("start_time")
+  endTime              DateTime  @map("end_time")
+  capacity             Int       @default(100)
+  status               String    @default("DRAFT") // DRAFT, PUBLISHED, CANCELLED, COMPLETED
+  coverImageUrl        String?   @map("cover_image_url")
+  registrationDeadline DateTime? @map("registration_deadline")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  ticketTiers  TicketTier[]
+  ticketOrders TicketOrder[]
+  tasks        VolunteerTask[]
+
+  @@index([status, startTime])
+  @@map("events")
+}
+
+model TicketTier {
+  id             String    @id @default(uuid())
+  eventId        String    @map("event_id")
+  name           String
+  description    String?
+  price          Decimal   @default(0.00) @db.Decimal(10, 2)
+  capacity       Int       @default(50)
+  availableCount Int       @default(50) @map("available_count")
+  maxPerUser     Int       @default(5) @map("max_per_user")
+  isActive       Boolean   @default(true) @map("is_active")
+  salesStart     DateTime? @map("sales_start")
+  salesEnd       DateTime? @map("sales_end")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([eventId, isActive])
+  @@map("ticket_tiers")
+}
+
+model TicketOrder {
+  id          String   @id @default(uuid())
+  orderNumber String   @unique @map("order_number")
+  eventId     String   @map("event_id")
+  userId      String   @map("user_id")
+  memberId    String?  @map("member_id")
+  totalAmount Decimal  @default(0.00) @db.Decimal(10, 2) @map("total_amount")
+  status      String   @default("PAID") // PENDING, PAID, CANCELLED, REFUNDED
+  paymentId   String?  @map("payment_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  member  Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  tickets Ticket[]
+
+  @@index([userId, status])
+  @@index([eventId])
+  @@map("ticket_orders")
+}
+
+model Ticket {
+  id            String    @id @default(uuid())
+  orderId       String    @map("order_id")
+  tierId        String    @map("tier_id")
+  ticketCode    String    @unique @map("ticket_code")
+  attendeeName  String    @map("attendee_name")
+  attendeeEmail String    @map("attendee_email")
+  status        String    @default("ISSUED") // ISSUED, CHECKED_IN, CANCELLED
+  checkedInAt   DateTime? @map("checked_in_at")
+  checkedInBy   String?   @map("checked_in_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  order TicketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tier  TicketTier  @relation(fields: [tierId], references: [id], onDelete: Restrict)
+
+  @@index([ticketCode])
+  @@index([orderId, status])
+  @@map("tickets")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Financial Transactions & Payments
+// ------------------------------------------------------------------------------
+
+model FinancialTransaction {
+  id                String   @id @default(uuid())
+  transactionNumber String   @unique @map("transaction_number")
+  type              String   // INCOME, EXPENSE
+  category          String   // MEMBERSHIP, TICKET, MERCHANDISE, DONATION, EVENT_EXPENSE, OPERATIONAL
+  amount            Decimal  @db.Decimal(10, 2)
+  description       String
+  referenceType     String?  @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION, EXPENSE
+  referenceId       String?  @map("reference_id")
+  date              DateTime @default(now())
+  recordedBy        String?  @map("recorded_by")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([type, category])
+  @@index([date])
+  @@map("financial_transactions")
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  paymentNumber  String   @unique @map("payment_number")
+  amount         Decimal  @db.Decimal(10, 2)
+  currency       String   @default("INR")
+  provider       String   @default("MANUAL") // RAZORPAY, CASH, BANK_TRANSFER, MANUAL
+  status         String   @default("SUCCESS") // PENDING, SUCCESS, FAILED, REFUNDED
+  referenceType  String   @map("reference_type") // TICKET_ORDER, MEMBERSHIP, MERCHANDISE_ORDER, DONATION
+  referenceId    String   @map("reference_id")
+  transactionRef String?  @map("transaction_ref")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([referenceType, referenceId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Merchandise & Inventory Control
+// ------------------------------------------------------------------------------
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String?  @db.Text
+  category    String   @default("APPAREL") // APPAREL, ACCESSORIES, STATIONERY, MEMORABILIA
+  basePrice   Decimal  @default(0.00) @db.Decimal(10, 2) @map("base_price")
+  imageUrl    String?  @map("image_url")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  variants ProductVariant[]
+
+  @@index([isActive, category])
+  @@map("products")
+}
+
+model ProductVariant {
+  id               String   @id @default(uuid())
+  productId        String   @map("product_id")
+  name             String   // e.g. "Size M / Black"
+  sku              String   @unique
+  price            Decimal  @db.Decimal(10, 2)
+  stockQuantity    Int      @default(0) @map("stock_quantity")
+  reservedQuantity Int      @default(0) @map("reserved_quantity")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model MerchandiseOrder {
+  id              String   @id @default(uuid())
+  orderNumber     String   @unique @map("order_number")
+  userId          String   @map("user_id")
+  totalAmount     Decimal  @db.Decimal(10, 2) @map("total_amount")
+  status          String   @default("PAID") // PENDING, PAID, FULFILLED, CANCELLED
+  shippingAddress String?  @map("shipping_address") @db.Text
+  paymentId       String?  @map("payment_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([userId, status])
+  @@map("merchandise_orders")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String  @map("order_id")
+  variantId String  @map("variant_id")
+  quantity  Int     @default(1)
+  unitPrice Decimal @db.Decimal(10, 2) @map("unit_price")
+
+  order   MerchandiseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Fundraising & Volunteer Tasks
+// ------------------------------------------------------------------------------
+
+model Fundraiser {
+  id            String   @id @default(uuid())
+  title         String
+  description   String   @db.Text
+  targetAmount  Decimal  @db.Decimal(10, 2) @map("target_amount")
+  currentAmount Decimal  @default(0.00) @db.Decimal(10, 2) @map("current_amount")
+  status        String   @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED
+  startDate     DateTime @default(now()) @map("start_date")
+  endDate       DateTime @map("end_date")
+  coverImageUrl String?  @map("cover_image_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  donations Donation[]
+
+  @@index([status, endDate])
+  @@map("fundraisers")
+}
+
+model Donation {
+  id           String   @id @default(uuid())
+  fundraiserId String   @map("fundraiser_id")
+  userId       String?  @map("user_id")
+  donorName    String   @map("donor_name")
+  donorEmail   String   @map("donor_email")
+  amount       Decimal  @db.Decimal(10, 2)
+  isAnonymous  Boolean  @default(false) @map("is_anonymous")
+  message      String?  @db.Text
+  paymentId    String?  @map("payment_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  fundraiser Fundraiser @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+  user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([fundraiserId])
+  @@map("donations")
+}
+
+model VolunteerTask {
+  id               String    @id @default(uuid())
+  title            String
+  description      String?   @db.Text
+  eventId          String?   @map("event_id")
+  assignedToUserId String?   @map("assigned_to_user_id")
+  status           String    @default("TODO") // TODO, IN_PROGRESS, COMPLETED, CANCELLED
+  priority         String    @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  dueDate          DateTime? @map("due_date")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  event      Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  assignedTo User?  @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, priority])
+  @@index([assignedToUserId])
+  @@map("volunteer_tasks")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Expense Management & Reimbursements
+// ------------------------------------------------------------------------------
+
+model Expense {
+  id                String    @id @default(uuid())
+  title             String
+  description       String    @db.Text
+  category          String    @default("EVENT") // EVENT, TRAVEL, SUPPLIES, FOOD, MARKETING, OTHER
+  amount            Decimal   @db.Decimal(10, 2)
+  receiptUrl        String?   @map("receipt_url")
+  requestedByUserId String    @map("requested_by_user_id")
+  status            String    @default("PENDING") // PENDING, APPROVED, REJECTED, PAID
+  approvedByUserId  String?   @map("approved_by_user_id")
+  approvedAt        DateTime? @map("approved_at")
+  rejectionReason   String?   @map("rejection_reason")
+  paidAt            DateTime? @map("paid_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  requestedBy User @relation(fields: [requestedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([requestedByUserId])
+  @@map("expenses")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Announcements & Communications
+// ------------------------------------------------------------------------------
+
+model Announcement {
+  id          String    @id @default(uuid())
+  title       String
+  content     String    @db.Text
+  targetRole  String?   @map("target_role")
+  isPinned    Boolean   @default(false) @map("is_pinned")
+  authorId    String    @map("author_id")
+  publishedAt DateTime  @default(now()) @map("published_at")
+  expiresAt   DateTime? @map("expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([isPinned, publishedAt])
+  @@map("announcements")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  title     String
+  message   String    @db.Text
+  type      String    @default("SYSTEM") // SYSTEM, EVENT, PAYMENT, TASK, ANNOUNCEMENT
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  data      String?   @db.Text
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// ------------------------------------------------------------------------------
+// Module: Security Audit Log
+// ------------------------------------------------------------------------------
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?  @map("user_id")
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id")
+  details      String?  @db.Text
+  ipAddress    String?  @map("ip_address")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([action, resourceType])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
