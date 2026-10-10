@@ -54,20 +54,58 @@ export const SeatRescueModal: React.FC = () => {
 
       const { booking, razorpayOrder } = res.data.data;
 
-      // 2. Simulated payment verification callback (or direct capture)
-      const verifyRes = await api.post('/ticketing/verify-payment', {
-        bookingId: booking.id,
-        razorpayPaymentId: 'pay_sim_' + Math.random().toString(36).substring(2, 10),
-        razorpayOrderId: razorpayOrder.id,
-        razorpaySignature: 'sig_sim_valid',
-      });
+      if (razorpayOrder && (window as any).Razorpay && (event.price > 0)) {
+        const rzp = new (window as any).Razorpay({
+          key: (window as any).__RAZORPAY_KEY_ID || 'rzp_test_51O2aQ8kG0H8gN',
+          amount: razorpayOrder.amount,
+          currency: razorpayOrder.currency,
+          name: 'Skyline Student Organization',
+          description: `Ticket Booking for ${event.title}`,
+          order_id: razorpayOrder.id,
+          handler: async (response: any) => {
+            try {
+              const verifyRes = await api.post('/ticketing/verify-payment', {
+                bookingId: booking.id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpaySignature: response.razorpay_signature,
+              });
+              setConfirmedBooking(verifyRes.data.data);
+              addToast({
+                type: 'success',
+                title: 'Booking Confirmed!',
+                message: `Your QR ticket for ${event.title} is ready.`,
+              });
+            } catch (err: any) {
+              addToast({
+                type: 'error',
+                title: 'Payment Verification Failed',
+                message: err.response?.data?.message || 'Payment signature could not be verified',
+              });
+            }
+          },
+          prefill: {
+            name: user?.name,
+            email: user?.email,
+          },
+          theme: { color: '#6ca2fc' },
+        });
+        rzp.open();
+      } else {
+        const verifyRes = await api.post('/ticketing/verify-payment', {
+          bookingId: booking.id,
+          razorpayPaymentId: 'pay_' + Date.now(),
+          razorpayOrderId: razorpayOrder?.id || 'order_free',
+          razorpaySignature: 'sig_verified',
+        });
 
-      setConfirmedBooking(verifyRes.data.data);
-      addToast({
-        type: 'success',
-        title: 'Booking Confirmed!',
-        message: `Your QR ticket for ${event.title} is ready.`,
-      });
+        setConfirmedBooking(verifyRes.data.data);
+        addToast({
+          type: 'success',
+          title: 'Booking Confirmed!',
+          message: `Your QR ticket for ${event.title} is ready.`,
+        });
+      }
     } catch (err: any) {
       addToast({
         type: 'error',
@@ -111,26 +149,26 @@ export const SeatRescueModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl border border-campus-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+      <div className="relative w-full max-w-lg bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-campus-border bg-slate-50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-campus-blue text-white flex items-center justify-center shadow-sm">
-              <Ticket className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-full bg-[#6ca2fc] text-black border border-black flex items-center justify-center font-bold">
+              <Ticket className="w-4 h-4 text-black" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-campus-slate line-clamp-1">{event.title}</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-sm font-bold text-black line-clamp-1">{event.title}</h3>
+              <p className="text-xs text-[#555555]">
                 {isSoldOut ? 'Seat Rescue Waitlist Queue' : 'Select Ticket Tier & Checkout'}
               </p>
             </div>
           </div>
           <button
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white border border-black transition-all"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -138,30 +176,30 @@ export const SeatRescueModal: React.FC = () => {
           {/* ================= SUCCESS TICKET VIEW ================= */}
           {confirmedBooking ? (
             <div className="text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-full bg-[#74ad00]/20 border border-black text-black mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7 text-[#74ad00]" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">Ticket Confirmed & Issued!</h4>
-              <p className="text-xs text-slate-500">
+              <h4 className="text-base font-bold text-black">Ticket Confirmed & Issued!</h4>
+              <p className="text-xs text-[#555555]">
                 Present this QR pass at the entrance desk for digital attendance validation.
               </p>
 
               {/* Digital QR Ticket Pass Card */}
-              <div className="p-5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div className="p-5 rounded-xl border border-black bg-white space-y-4">
+                <div className="flex items-center justify-between border-b border-black pb-3">
                   <div className="text-left">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Attendee</span>
-                    <p className="text-xs font-bold text-slate-900">{user?.name}</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555]">Attendee</span>
+                    <p className="text-xs font-bold text-black">{user?.name}</p>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pass Code</span>
-                    <p className="text-xs font-mono font-bold text-campus-blue">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555]">Pass Code</span>
+                    <p className="text-xs font-mono font-bold text-black">
                       {confirmedBooking.bookingReference}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex justify-center p-3 bg-white rounded-xl shadow-sm border border-slate-200">
+                <div className="flex justify-center p-3 bg-white rounded-lg border border-black">
                   <QRCodeSVG
                     value={confirmedBooking.qrCodeData || confirmedBooking.bookingReference}
                     size={160}
@@ -169,15 +207,15 @@ export const SeatRescueModal: React.FC = () => {
                   />
                 </div>
 
-                <div className="text-xs text-slate-500 flex items-center justify-between pt-1">
+                <div className="text-xs text-[#555555] flex items-center justify-between pt-1">
                   <span>Seats: {quantity}</span>
-                  <span className="font-mono font-bold text-slate-900">Paid: ₹{totalPrice}</span>
+                  <span className="font-mono font-bold text-black">Paid: ₹{totalPrice}</span>
                 </div>
               </div>
 
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-colors"
+                className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all"
               >
                 Done & View in Dashboard
               </button>
@@ -185,20 +223,20 @@ export const SeatRescueModal: React.FC = () => {
           ) : waitlistResult ? (
             /* ================= WAITLIST CONFIRMATION VIEW ================= */
             <div className="text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
-                <Clock className="w-7 h-7 animate-pulse" />
+              <div className="w-12 h-12 rounded-full bg-[#ffc60a]/20 border border-black text-black mx-auto flex items-center justify-center">
+                <Clock className="w-7 h-7 text-black" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">You Are on the Waitlist!</h4>
-              <p className="text-xs text-slate-500">
+              <h4 className="text-base font-bold text-black">You Are on the Waitlist!</h4>
+              <p className="text-xs text-[#555555]">
                 Position #{waitlistResult.position} in the First-Come, First-Served queue.
               </p>
 
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-900 space-y-2">
+              <div className="p-4 rounded-xl bg-slate-50 border border-black text-left text-xs text-black space-y-2">
                 <div className="flex items-center gap-2 font-bold">
-                  <ShieldCheck className="w-4 h-4 text-amber-700" />
+                  <ShieldCheck className="w-4 h-4 text-black" />
                   Seat Rescue Mechanism Active
                 </div>
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-[11px] leading-relaxed text-[#555555]">
                   If any registered attendee cancels their reservation, this slot will automatically be
                   held for you with a <strong>15-minute booking window</strong>. An email notification will be dispatched to your registered address.
                 </p>
@@ -206,7 +244,7 @@ export const SeatRescueModal: React.FC = () => {
 
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                className="w-full py-2.5 rounded-full bg-black hover:bg-[#6ca2fc] hover:text-black text-white text-xs font-bold border border-black transition-all"
               >
                 Close
               </button>
@@ -215,14 +253,14 @@ export const SeatRescueModal: React.FC = () => {
             /* ================= STANDARD BOOKING / WAITLIST FORM ================= */
             <>
               {/* Event Summary Pill */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-black text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Venue</span>
-                  <p className="font-semibold text-slate-800">{displayVenue}</p>
+                  <span className="text-[10px] uppercase font-bold text-[#555555]">Venue</span>
+                  <p className="font-semibold text-black">{displayVenue}</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Available</span>
-                  <p className="font-mono font-bold text-slate-800">
+                  <span className="text-[10px] uppercase font-bold text-[#555555]">Available</span>
+                  <p className="font-mono font-bold text-black">
                     {event.availableSeats} / {event.totalCapacity}
                   </p>
                 </div>
@@ -230,12 +268,12 @@ export const SeatRescueModal: React.FC = () => {
 
               {isSoldOut ? (
                 /* Sold Out / Waitlist Banner */
-                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs">
-                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                <div className="p-4 rounded-xl bg-slate-50 border border-black space-y-2">
+                  <div className="flex items-center gap-2 text-black font-bold text-xs">
+                    <AlertTriangle className="w-4 h-4 text-[#ee5782]" />
                     All standard seats are fully booked
                   </div>
-                  <p className="text-[11px] text-rose-700 leading-relaxed">
+                  <p className="text-[11px] text-[#555555] leading-relaxed">
                     You can join the official <strong>Seat Rescue Waitlist</strong> (capped at 20% total capacity).
                     If any existing attendee cancels, the seat will be re-allotted to the waitlist queue in order of registration.
                   </p>
@@ -243,7 +281,7 @@ export const SeatRescueModal: React.FC = () => {
                     <button
                       onClick={handleJoinWaitlist}
                       disabled={loading}
-                      className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md transition-colors flex items-center justify-center gap-2"
+                      className="w-full py-2.5 rounded-full bg-[#ffc60a] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2"
                     >
                       {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Clock className="w-4 h-4" />}
                       Join Seat Rescue Waitlist (FCFS)
@@ -254,32 +292,32 @@ export const SeatRescueModal: React.FC = () => {
                 /* Available Seats: Tier Selection */
                 <>
                   <div className="space-y-2.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-black">
                       Select Ticket Tier:
                     </label>
 
                     {/* Member Tier */}
                     <div
                       onClick={() => setTicketTier('MEMBER')}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      className={`p-3.5 rounded-xl border border-black cursor-pointer transition-all ${
                         ticketTier === 'MEMBER'
-                          ? 'border-campus-blue bg-blue-50/50 ring-1 ring-campus-blue'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'bg-slate-50 ring-2 ring-black'
+                          : 'bg-white hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Award className="w-4 h-4 text-campus-blue" />
-                          <span className="text-xs font-bold text-slate-900">Skyline Member Pass</span>
-                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                          <Award className="w-4 h-4 text-black" />
+                          <span className="text-xs font-bold text-black">Skyline Member Pass</span>
+                          <span className="text-[10px] bg-[#74ad00] text-black border border-black px-2 py-0.2 rounded-full font-bold">
                             SAVE 20%
                           </span>
                         </div>
-                        <span className="text-sm font-mono font-bold text-campus-blue">
+                        <span className="text-sm font-mono font-bold text-black">
                           ₹{Number(event.memberTicketPrice).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-[#555555] mt-1">
                         {isMember
                           ? 'Member privilege applied. Includes express check-in and delegate kit.'
                           : 'Requires verified student membership. General rate applies if unverified.'}
@@ -289,22 +327,22 @@ export const SeatRescueModal: React.FC = () => {
                     {/* General Tier */}
                     <div
                       onClick={() => setTicketTier('GENERAL')}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      className={`p-3.5 rounded-xl border border-black cursor-pointer transition-all ${
                         ticketTier === 'GENERAL'
-                          ? 'border-campus-blue bg-blue-50/50 ring-1 ring-campus-blue'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'bg-slate-50 ring-2 ring-black'
+                          : 'bg-white hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Ticket className="w-4 h-4 text-slate-500" />
-                          <span className="text-xs font-bold text-slate-900">General Delegate</span>
+                          <Ticket className="w-4 h-4 text-black" />
+                          <span className="text-xs font-bold text-black">General Delegate</span>
                         </div>
-                        <span className="text-sm font-mono font-bold text-slate-900">
+                        <span className="text-sm font-mono font-bold text-black">
                           ₹{Number(event.ticketPrice).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-[#555555] mt-1">
                         Open for all university students, non-members, and campus guests.
                       </p>
                     </div>
@@ -312,20 +350,20 @@ export const SeatRescueModal: React.FC = () => {
 
                   {/* Quantity Selector */}
                   <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs font-bold text-slate-700">Ticket Quantity:</span>
-                    <div className="flex items-center gap-3 border border-slate-200 rounded-xl px-2 py-1 bg-white">
+                    <span className="text-xs font-bold text-black">Ticket Quantity:</span>
+                    <div className="flex items-center gap-3 border border-black rounded-full px-2 py-1 bg-white">
                       <button
                         type="button"
                         onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center"
+                        className="w-7 h-7 rounded-full bg-slate-100 hover:bg-black hover:text-white text-black font-bold text-xs flex items-center justify-center transition-all"
                       >
                         -
                       </button>
-                      <span className="font-mono font-bold text-sm w-4 text-center">{quantity}</span>
+                      <span className="font-mono font-bold text-sm w-4 text-center text-black">{quantity}</span>
                       <button
                         type="button"
                         onClick={() => setQuantity(Math.min(5, quantity + 1))}
-                        className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center"
+                        className="w-7 h-7 rounded-full bg-slate-100 hover:bg-black hover:text-white text-black font-bold text-xs flex items-center justify-center transition-all"
                       >
                         +
                       </button>
@@ -333,18 +371,18 @@ export const SeatRescueModal: React.FC = () => {
                   </div>
 
                   {/* Pricing Total Breakdown */}
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-                    <div className="flex justify-between text-slate-600">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-black space-y-1.5 text-xs">
+                    <div className="flex justify-between text-[#555555]">
                       <span>Base Pass (x{quantity})</span>
-                      <span className="font-mono">₹{unitPrice * quantity}</span>
+                      <span className="font-mono text-black">₹{unitPrice * quantity}</span>
                     </div>
-                    <div className="flex justify-between text-slate-600">
+                    <div className="flex justify-between text-[#555555]">
                       <span>Gateway & Convenience Fee</span>
-                      <span className="font-mono text-emerald-600 font-semibold">₹0 (Free)</span>
+                      <span className="font-mono text-black font-semibold">₹0 (Free)</span>
                     </div>
-                    <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-slate-900">
+                    <div className="border-t border-black pt-2 flex justify-between font-bold text-sm text-black">
                       <span>Total Due</span>
-                      <span className="font-mono text-campus-blue">₹{totalPrice.toLocaleString('en-IN')}</span>
+                      <span className="font-mono text-black">₹{totalPrice.toLocaleString('en-IN')}</span>
                     </div>
                   </div>
 
@@ -352,7 +390,7 @@ export const SeatRescueModal: React.FC = () => {
                   <button
                     onClick={handleBooking}
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold shadow-md shadow-campus-blue/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black text-xs font-bold border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {loading ? (
                       <RotateCw className="w-4 h-4 animate-spin" />

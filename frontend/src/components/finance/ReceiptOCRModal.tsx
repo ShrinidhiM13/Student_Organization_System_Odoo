@@ -111,29 +111,29 @@ export const ReceiptOCRModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-xl bg-white rounded-2xl border border-campus-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-campus-border bg-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+      <div className="relative w-full max-w-xl bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-              <Receipt className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-full bg-[#74ad00] border border-black text-black flex items-center justify-center font-bold">
+              <Receipt className="w-4 h-4 text-black" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-campus-slate">Receipt-to-Books Expense Claim</h3>
-              <p className="text-xs text-slate-500">AI OCR Invoice Parsing & Anti-Fraud Hash Audit</p>
+              <h3 className="text-sm font-bold text-black">Receipt-to-Books Expense Claim</h3>
+              <p className="text-xs text-[#555555]">AI OCR Invoice Parsing & Anti-Fraud Hash Audit</p>
             </div>
           </div>
           <button
             onClick={() => setReceiptUploadOpen(false)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white transition-all border border-black"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmitClaim} className="p-6 overflow-y-auto space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-black mb-1">
               Receipt / Tax Invoice Image URL
             </label>
             <div className="flex gap-2">
@@ -143,15 +143,15 @@ export const ReceiptOCRModal: React.FC = () => {
                 value={receiptUrl}
                 onChange={(e) => setReceiptUrl(e.target.value)}
                 placeholder="https://..."
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                className="flex-1 px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleRunOCR}
                 disabled={ocrLoading || !receiptUrl}
-                className="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                className="py-2 px-4 rounded-full bg-black hover:bg-[#6ca2fc] hover:text-black text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-50 border border-black"
               >
-                {ocrLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-cyan-400" />}
+                {ocrLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-white" />}
                 Scan with OCR
               </button>
             </div>
@@ -159,8 +159,8 @@ export const ReceiptOCRModal: React.FC = () => {
 
           {/* Duplicate Warning */}
           {duplicateWarning && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-[#ffc60a]/20 border border-black text-xs text-black flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-black shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">Cryptographic Duplicate Warning</p>
                 <p className="text-[11px] mt-0.5">{duplicateWarning}</p>
@@ -170,18 +170,18 @@ export const ReceiptOCRModal: React.FC = () => {
 
           {/* OCR Extracted Data Cards */}
           {ocrData && (
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-black space-y-2 text-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555]">
                 AI Vision Parsed Data:
               </span>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="p-2 rounded bg-white border border-slate-200">
-                  <span className="text-slate-400 block text-[10px]">Merchant</span>
-                  <span className="font-bold text-slate-800">{ocrData.merchantName || 'Unspecified'}</span>
+                <div className="p-2 rounded bg-white border border-black">
+                  <span className="text-[#555555] block text-[10px] font-medium">Merchant</span>
+                  <span className="font-bold text-black">{ocrData.merchantName || 'Unspecified'}</span>
                 </div>
-                <div className="p-2 rounded bg-white border border-slate-200">
-                  <span className="text-slate-400 block text-[10px]">OCR Amount</span>
-                  <span className="font-mono font-bold text-emerald-700">₹{ocrData.amount || amount}</span>
+                <div className="p-2 rounded bg-white border border-black">
+                  <span className="text-[#555555] block text-[10px] font-medium">OCR Amount</span>
+                  <span className="font-mono font-bold text-black">₹{ocrData.amount || amount}</span>
                 </div>
               </div>
             </div>
@@ -189,11 +189,11 @@ export const ReceiptOCRModal: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Expense Category</label>
+              <label className="block text-xs font-semibold text-black mb-1">Expense Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none bg-white"
               >
                 <option value="LOGISTICS">Logistics & Venue</option>
                 <option value="REFRESHMENTS">Refreshments & Food</option>
@@ -203,30 +203,30 @@ export const ReceiptOCRModal: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Claim Amount (₹)</label>
+              <label className="block text-xs font-semibold text-black mb-1">Claim Amount (₹)</label>
               <input
                 type="number"
                 required
                 min="1"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-campus-blue"
+                className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono font-bold text-black focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Purpose / Details</label>
+            <label className="block text-xs font-semibold text-black mb-1">Purpose / Details</label>
             <textarea
               required
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+              className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
             />
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500">
+          <div className="p-3 rounded-lg bg-slate-50 border border-black text-[11px] text-[#555555]">
             <strong>Self-Approval Prevention Policy:</strong> If you are the Treasurer, you cannot approve
             your own expense claims. Self-submitted claims require independent sign-off from the Club President.
           </div>
@@ -234,7 +234,7 @@ export const ReceiptOCRModal: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-2.5 rounded-full bg-[#74ad00] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {submitting ? <RotateCw className="w-4 h-4 animate-spin" /> : <FileCheck className="w-4 h-4" />}
             Submit Claim for Treasury Audit

@@ -48,66 +48,66 @@ export const VolunteerDashboard: React.FC = () => {
   const completedCount = duties.filter((d) => d.isCompleted).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-campus-border gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <HeartHandshake className="w-5 h-5 text-amber-600" />
-            <h1 className="text-xl font-bold text-campus-slate">Volunteer Crew Headquarters</h1>
-            <span className="text-[10px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+            <HeartHandshake className="w-5 h-5 text-black" />
+            <h1 className="text-xl font-bold text-black">Volunteer Crew Headquarters</h1>
+            <span className="text-[10px] font-bold uppercase bg-[#ffc60a]/20 text-black border border-black px-2.5 py-0.5 rounded-full">
               Event Operations Crew
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#555555] mt-1">
             Track assigned event shifts, verify entrance check-in, and log collegiate service hours.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto text-xs font-mono font-bold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
-          <Clock className="w-4 h-4 text-campus-blue" />
+        <div className="flex items-center gap-2 self-start sm:self-auto text-xs font-mono font-bold text-black bg-white border border-black px-3.5 py-1.5 rounded-full">
+          <Clock className="w-4 h-4 text-black" />
           <span>Logged Volunteer Hours: 14.5 hrs</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Col: Digital Crew Pass */}
-        <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 text-white p-6 shadow-xl flex flex-col justify-between">
+        <div className="rounded-xl bg-white border border-black text-black p-6 flex flex-col justify-between">
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="font-bold text-xs uppercase tracking-wider text-amber-400">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <span className="font-bold text-xs uppercase tracking-wider text-black">
                 Official Crew Pass
               </span>
-              <span className="text-[10px] font-mono bg-white/10 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono bg-slate-100 border border-black px-2 py-0.5 rounded-full font-bold">
                 STAGE & LOGISTICS
               </span>
             </div>
 
             <div className="flex items-center gap-4 pt-2">
-              <div className="w-14 h-14 rounded-full bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-lg font-bold">
+              <div className="w-14 h-14 rounded-full bg-[#ffc60a] border border-black flex items-center justify-center text-lg font-bold text-black">
                 {user?.name?.charAt(0).toUpperCase() || 'V'}
               </div>
               <div>
-                <h3 className="font-bold text-base leading-tight">{user?.name}</h3>
-                <p className="text-xs text-slate-300">{user?.email}</p>
-                <p className="text-[11px] font-mono text-amber-300 mt-1">
+                <h3 className="font-bold text-base leading-tight text-black">{user?.name}</h3>
+                <p className="text-xs text-[#555555]">{user?.email}</p>
+                <p className="text-[11px] font-mono text-black font-semibold mt-1">
                   Role: Accredited Event Volunteer
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 space-y-1">
+            <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs text-black space-y-1">
               <div>Includes crew breakfast, lunch, and official Skyline kit.</div>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/10 flex items-center justify-between">
-            <div className="p-2 bg-white rounded-lg">
+          <div className="pt-6 border-t border-black flex items-center justify-between">
+            <div className="p-2 bg-white rounded-lg border border-black">
               <QRCodeSVG value={`VOLUNTEER_PASS:${user?.id}:STAGE_LOGISTICS`} size={64} level="M" />
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 block uppercase">Entrance</span>
-              <span className="text-xs font-bold text-amber-400 flex items-center gap-1 justify-end">
+              <span className="text-[10px] text-[#555555] block uppercase font-medium">Entrance</span>
+              <span className="text-xs font-bold text-[#74ad00] flex items-center gap-1 justify-end">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Crew Pass Valid
               </span>
@@ -116,19 +116,19 @@ export const VolunteerDashboard: React.FC = () => {
         </div>
 
         {/* Right 2 Cols: Assigned Duties Checklist */}
-        <div className="lg:col-span-2 rounded-2xl bg-white border border-campus-border shadow-sm p-6 space-y-4">
+        <div className="lg:col-span-2 rounded-xl bg-white border border-black p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <ListTodo className="w-4 h-4 text-amber-600" />
+            <h3 className="text-sm font-bold text-black flex items-center gap-2">
+              <ListTodo className="w-4 h-4 text-black" />
               Assigned Operational Duties ({completedCount} / {duties.length} Completed)
             </h3>
-            <span className="text-xs text-slate-400">Checked items are verified in real-time</span>
+            <span className="text-xs text-[#555555]">Checked items are verified in real-time</span>
           </div>
 
           {/* Progress bar */}
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-black">
             <div
-              className="h-full bg-amber-500 rounded-full transition-all"
+              className="h-full bg-[#ffc60a] rounded-full transition-all"
               style={{ width: `${(completedCount / duties.length) * 100}%` }}
             />
           </div>
@@ -140,32 +140,32 @@ export const VolunteerDashboard: React.FC = () => {
                 onClick={() => toggleDuty(duty.id)}
                 className={`p-4 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
                   duty.isCompleted
-                    ? 'border-emerald-200 bg-emerald-50/40 text-slate-500'
-                    : 'border-slate-200 bg-white hover:border-slate-300 text-slate-900'
+                    ? 'border-black bg-slate-50 text-[#555555]'
+                    : 'border-black bg-white hover:bg-slate-50 text-black'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={duty.isCompleted}
                   onChange={() => toggleDuty(duty.id)}
-                  className="mt-1 text-amber-600 focus:ring-amber-500 rounded"
+                  className="mt-1 accent-black rounded"
                 />
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <span className={`text-xs font-bold ${duty.isCompleted ? 'line-through text-slate-400' : ''}`}>
+                    <span className={`text-xs font-bold ${duty.isCompleted ? 'line-through text-[#555555]' : 'text-black'}`}>
                       {duty.task}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">{duty.time}</span>
+                    <span className="text-[10px] font-mono text-[#555555]">{duty.time}</span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{duty.event}</p>
+                  <p className="text-[11px] text-[#555555] mt-0.5">{duty.event}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-100 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between">
+          <div className="mt-6 pt-4 border-t border-black p-4 rounded-xl bg-slate-50 border border-black text-xs text-black flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-amber-600 shrink-0" />
+              <Award className="w-5 h-5 text-black shrink-0" />
               <span>Official Certificate of Appreciation will be issued upon 100% duty completion.</span>
             </div>
           </div>

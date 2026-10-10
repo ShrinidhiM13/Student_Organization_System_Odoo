@@ -53,27 +53,69 @@ export const MembershipPlansModal: React.FC = () => {
 
       const { subscription, razorpayOrder } = res.data.data;
 
-      // 2. Verify payment
-      await api.post('/memberships/verify-payment', {
-        subscriptionId: subscription.id,
-        razorpayPaymentId: 'pay_sub_' + Math.random().toString(36).substring(2, 9),
-        razorpayOrderId: razorpayOrder.id,
-        razorpaySignature: 'sig_valid',
-      });
-
-      updateUser({
-        role: 'MEMBER',
-        roles: Array.from(new Set([...(user?.roles || []), 'MEMBER'])),
-        isStudentVerified: true,
-      });
-      switchActiveRole('MEMBER');
-
-      setSubscribed(true);
-      addToast({
-        type: 'success',
-        title: 'Membership Activated!',
-        message: `Welcome to the official Skyline Collegiate Member cohort.`,
-      });
+      if (razorpayOrder && (window as any).Razorpay && (activePlan.price > 0)) {
+        const rzp = new (window as any).Razorpay({
+          key: (window as any).__RAZORPAY_KEY_ID || 'rzp_test_51O2aQ8kG0H8gN',
+          amount: razorpayOrder.amount,
+          currency: razorpayOrder.currency,
+          name: 'Skyline Student Organization',
+          description: `Membership: ${activePlan.name}`,
+          order_id: razorpayOrder.id,
+          handler: async (response: any) => {
+            try {
+              await api.post('/memberships/verify-payment', {
+                subscriptionId: subscription.id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpaySignature: response.razorpay_signature,
+              });
+              updateUser({
+                role: 'MEMBER',
+                roles: Array.from(new Set([...(user?.roles || []), 'MEMBER'])),
+                isStudentVerified: true,
+              });
+              switchActiveRole('MEMBER');
+              setSubscribed(true);
+              addToast({
+                type: 'success',
+                title: 'Membership Activated!',
+                message: `Welcome to the official Skyline Collegiate Member cohort.`,
+              });
+            } catch (err: any) {
+              addToast({
+                type: 'error',
+                title: 'Payment Verification Failed',
+                message: err.response?.data?.message || 'Payment signature could not be verified',
+              });
+            }
+          },
+          prefill: {
+            name: user?.name,
+            email: user?.email,
+          },
+          theme: { color: '#6ca2fc' },
+        });
+        rzp.open();
+      } else {
+        await api.post('/memberships/verify-payment', {
+          subscriptionId: subscription.id,
+          razorpayPaymentId: 'pay_' + Date.now(),
+          razorpayOrderId: razorpayOrder?.id || 'order_sub',
+          razorpaySignature: 'sig_valid',
+        });
+        updateUser({
+          role: 'MEMBER',
+          roles: Array.from(new Set([...(user?.roles || []), 'MEMBER'])),
+          isStudentVerified: true,
+        });
+        switchActiveRole('MEMBER');
+        setSubscribed(true);
+        addToast({
+          type: 'success',
+          title: 'Membership Activated!',
+          message: `Welcome to the official Skyline Collegiate Member cohort.`,
+        });
+      }
     } catch (err: any) {
       addToast({
         type: 'error',
@@ -91,47 +133,47 @@ export const MembershipPlansModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl border border-campus-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-campus-border bg-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+      <div className="relative w-full max-w-lg bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-campus-blue text-white flex items-center justify-center shadow-sm">
-              <Award className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-full bg-[#6ca2fc] text-black border border-black flex items-center justify-center font-bold">
+              <Award className="w-4 h-4 text-black" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-campus-slate">Skyline Membership Tiers</h3>
-              <p className="text-xs text-slate-500">Official Collegiate Privileges & Voting Rights</p>
+              <h3 className="text-sm font-bold text-black">Skyline Membership Tiers</h3>
+              <p className="text-xs text-[#555555]">Official Collegiate Privileges & Voting Rights</p>
             </div>
           </div>
           <button
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white border border-black transition-all"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-6 overflow-y-auto space-y-4">
           {subscribed ? (
             <div className="text-center space-y-4 py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-full bg-[#74ad00]/20 border border-black text-black mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7 text-[#74ad00]" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">Verified Member Status Active!</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <h4 className="text-base font-bold text-black">Verified Member Status Active!</h4>
+              <p className="text-xs text-[#555555] leading-relaxed">
                 Your annual membership credential has been linked to your account. You can now access member-only
                 technical tracks, claim 20% discounts on all tickets, and participate in council elections.
               </p>
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-xl bg-campus-blue text-white text-xs font-bold"
+                className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black text-xs font-bold border border-black transition-all"
               >
                 Access Member Dashboard
               </button>
             </div>
           ) : fetching ? (
             <div className="py-12 flex justify-center">
-              <RotateCw className="w-8 h-8 text-campus-blue animate-spin" />
+              <RotateCw className="w-8 h-8 text-black animate-spin" />
             </div>
           ) : (
             <>
@@ -149,30 +191,30 @@ export const MembershipPlansModal: React.FC = () => {
                     <div
                       key={plan.id}
                       onClick={() => setSelectedPlanId(plan.id)}
-                      className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                      className={`p-4 rounded-xl border border-black cursor-pointer transition-all ${
                         isSelected
-                          ? 'border-campus-blue bg-blue-50/50 ring-1 ring-campus-blue'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'bg-slate-50 ring-2 ring-black'
+                          : 'bg-white hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1.5">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900">{plan.name}</span>
-                          <span className="text-[10px] bg-blue-100 text-campus-blue px-2 py-0.5 rounded-full font-bold">
+                          <span className="text-sm font-bold text-black">{plan.name}</span>
+                          <span className="text-[10px] bg-[#6ca2fc] text-black border border-black px-2 py-0.5 rounded-full font-bold">
                             {plan.durationMonths} Months
                           </span>
                         </div>
-                        <span className="text-base font-mono font-bold text-campus-blue">
+                        <span className="text-base font-mono font-bold text-black">
                           ₹{Number(plan.price ?? plan.fee).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mb-3">{plan.description}</p>
+                      <p className="text-xs text-[#555555] mb-3">{plan.description}</p>
 
                       <div className="space-y-1">
                         {Array.isArray(parsedBenefits) &&
                           parsedBenefits.map((b: string, idx: number) => (
-                            <div key={idx} className="flex items-center gap-2 text-xs text-slate-600">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <div key={idx} className="flex items-center gap-2 text-xs text-black">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#74ad00] shrink-0" />
                               <span>{b}</span>
                             </div>
                           ))}
@@ -187,7 +229,7 @@ export const MembershipPlansModal: React.FC = () => {
                   <button
                     onClick={handleSubscribe}
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold shadow-md shadow-campus-blue/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black text-xs font-bold border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {loading ? (
                       <RotateCw className="w-4 h-4 animate-spin" />

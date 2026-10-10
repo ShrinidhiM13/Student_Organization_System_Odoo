@@ -129,11 +129,11 @@ export const EventHeadDashboard: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-campus-border gap-4">
+    <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black gap-4">
         <div>
-          <h1 className="text-xl font-bold text-campus-slate">Event Head Steering Deck</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-xl font-bold text-black">Event Head Steering Deck</h1>
+          <p className="text-xs text-[#555555] mt-1">
             Real-time event check-ins, volunteer task delegation, and attendee roster management.
           </p>
         </div>
@@ -145,12 +145,12 @@ export const EventHeadDashboard: React.FC = () => {
             value={scanCode}
             onChange={(e) => setScanCode(e.target.value)}
             placeholder="Scan / Type Pass Code (e.g. SKY-2026-X)..."
-            className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:border-campus-blue"
+            className="px-3.5 py-1.5 rounded-full border border-black text-xs font-mono focus:outline-none"
           />
           <button
             type="submit"
             disabled={scanning}
-            className="px-3 py-1.5 rounded-lg bg-campus-blue text-white text-xs font-bold flex items-center gap-1.5 shadow-sm hover:bg-campus-blue-hover"
+            className="px-4 py-1.5 rounded-full bg-[#6ca2fc] text-black border border-black text-xs font-bold flex items-center gap-1.5 hover:bg-black hover:text-white transition-all disabled:opacity-50"
           >
             {scanning ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <QrCode className="w-3.5 h-3.5" />}
             Validate Pass
@@ -171,15 +171,15 @@ export const EventHeadDashboard: React.FC = () => {
                 setSelectedEventId(ev.id);
                 fetchEventDetails(ev.id);
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors border flex items-center gap-2 ${
+              className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all border flex items-center gap-2 ${
                 selectedEventId === ev.id
-                  ? 'bg-campus-blue text-white border-campus-blue shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                  ? 'bg-black text-white border-black'
+                  : 'bg-white text-black border-black hover:bg-slate-50'
               }`}
             >
               <span>{ev.title}</span>
               {isAssigned && (
-                <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded-full font-bold">
+                <span className="text-[10px] bg-[#74ad00] text-black border border-black px-2 py-0.2 rounded-full font-bold">
                   Assigned Head
                 </span>
               )}
@@ -190,19 +190,19 @@ export const EventHeadDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Attendee Roster with Phone Call Buttons */}
-        <div className="lg:col-span-2 rounded-2xl bg-white border border-campus-border shadow-sm p-6 space-y-4">
+        <div className="lg:col-span-2 rounded-xl bg-white border border-black p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-black">
               Verified Attendee Roster ({attendees.length})
             </h3>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-[#555555]">
               Includes phone triggers for emergency arrival coordination
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-400 font-semibold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
                 <tr>
                   <th className="px-3 py-2.5">Pass Ref</th>
                   <th className="px-3 py-2.5">Attendee</th>
@@ -214,31 +214,31 @@ export const EventHeadDashboard: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {attendees.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                    <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
                       No registered attendees for this session yet.
                     </td>
                   </tr>
                 ) : (
                   attendees.map((att, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/60">
-                      <td className="px-3 py-2.5 font-mono font-bold text-campus-blue">
+                    <tr key={idx} className="hover:bg-slate-50">
+                      <td className="px-3 py-2.5 font-mono font-bold text-black">
                         {att.bookingReference || `SKY-REG-${idx + 1}`}
                       </td>
-                      <td className="px-3 py-2.5 font-medium text-slate-900">
+                      <td className="px-3 py-2.5 font-medium text-black">
                         {att.user?.name || 'Delegate'}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                        <span className="text-[10px] font-mono bg-white border border-black px-2 py-0.5 rounded-full text-black font-semibold">
                           {att.isMemberPass ? 'Member Pass' : 'General'}
                         </span>
                       </td>
                       <td className="px-3 py-2.5">
                         {att.checkedIn ? (
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[#74ad00] bg-white border border-[#74ad00] px-2.5 py-0.5 rounded-full">
                             Checked In
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-black bg-[#ffc60a]/20 border border-black px-2.5 py-0.5 rounded-full">
                             Awaiting Arrival
                           </span>
                         )}
@@ -246,7 +246,7 @@ export const EventHeadDashboard: React.FC = () => {
                       <td className="px-3 py-2.5 text-right">
                         <a
                           href={`tel:+919876543210`}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-campus-blue bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-black bg-white hover:bg-black hover:text-white border border-black px-2.5 py-1 rounded-full transition-all"
                         >
                           <Phone className="w-3 h-3" />
                           Call
@@ -261,32 +261,32 @@ export const EventHeadDashboard: React.FC = () => {
         </div>
 
         {/* Right 1 Col: Volunteer Crew Task Board */}
-        <div className="rounded-2xl bg-white border border-campus-border shadow-sm p-6 space-y-4">
+        <div className="rounded-xl bg-white border border-black p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <ListTodo className="w-4 h-4 text-campus-blue" />
+            <h3 className="text-sm font-bold text-black flex items-center gap-1.5">
+              <ListTodo className="w-4 h-4 text-black" />
               Volunteer Crew Tasks
             </h3>
-            <span className="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+            <span className="text-[10px] font-mono bg-white border border-black px-2 py-0.5 rounded-full text-black font-semibold">
               {tasks.length} Active
             </span>
           </div>
 
           {/* Add task form */}
-          <form onSubmit={handleCreateTask} className="space-y-2 pt-2 border-t border-slate-100">
+          <form onSubmit={handleCreateTask} className="space-y-2 pt-2 border-t border-black">
             <input
               type="text"
               required
               value={taskTitle}
               onChange={(e) => setTaskTitle(e.target.value)}
               placeholder="Assign e.g. 'Setup VIP reception podium'..."
-              className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-campus-blue"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-black focus:outline-none"
             />
             <div className="flex gap-2">
               <select
                 value={taskCategory}
                 onChange={(e) => setTaskCategory(e.target.value)}
-                className="flex-1 px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-campus-blue"
+                className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-black focus:outline-none bg-white"
               >
                 <option>Logistics</option>
                 <option>Audio / Visual</option>
@@ -295,7 +295,7 @@ export const EventHeadDashboard: React.FC = () => {
               </select>
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                className="px-3.5 py-1.5 rounded-full bg-black hover:bg-[#6ca2fc] hover:text-black text-white text-xs font-bold border border-black transition-all"
               >
                 + Assign
               </button>
@@ -305,20 +305,20 @@ export const EventHeadDashboard: React.FC = () => {
           {/* Tasks list */}
           <div className="space-y-2 pt-2">
             {tasks.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-4">No tasks assigned yet.</p>
+              <p className="text-xs text-[#555555] text-center py-4">No tasks assigned yet.</p>
             ) : (
               tasks.map((task, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-start justify-between gap-2"
+                  className="p-3 rounded-lg bg-slate-50 border border-black text-xs flex items-start justify-between gap-2"
                 >
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-campus-blue">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-black">
                       {task.category || 'Duty'}
                     </span>
-                    <p className="font-semibold text-slate-800 mt-0.5">{task.title}</p>
+                    <p className="font-semibold text-black mt-0.5">{task.title}</p>
                   </div>
-                  <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-mono">
+                  <span className="text-[10px] bg-white border border-black text-black px-2 py-0.5 rounded-full font-mono font-semibold">
                     {task.status || 'ASSIGNED'}
                   </span>
                 </div>

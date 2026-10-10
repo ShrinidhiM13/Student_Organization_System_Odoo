@@ -74,134 +74,150 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   };
 
   return (
-    <div className="group rounded-2xl bg-white border border-campus-border shadow-sm hover:shadow-xl hover:border-slate-300 transition-all duration-300 overflow-hidden flex flex-col">
+    <div className="group rounded-xl bg-white border border-black/10 hover:border-black/25 shadow-sm transition-all duration-200 overflow-hidden flex flex-col">
       {/* Event Image / Header */}
-      <div className="relative h-48 w-full bg-slate-900 overflow-hidden">
+      <div className="relative h-48 w-full bg-[#fafafa] overflow-hidden border-b border-black/10">
         {displayImage ? (
           <img
             src={displayImage}
             alt={event.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+            className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-tr from-slate-900 via-blue-950 to-slate-800 flex items-center justify-center">
-            <Sparkles className="w-12 h-12 text-blue-400/40" />
+          <div className="w-full h-full bg-[#f5f5f5] flex items-center justify-center">
+            <Sparkles className="w-10 h-10 text-black/20" />
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-
         {/* Top Badges */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/90 backdrop-blur-md text-campus-slate shadow-sm">
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 text-black border border-black/15 shadow-sm">
             {displayCategory}
           </span>
 
           {isMembersOnly && (
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500 text-white flex items-center gap-1 shadow-sm">
-              <Lock className="w-3 h-3" />
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-yellow-light text-black border border-black/15 shadow-sm flex items-center gap-1">
+              <Lock className="w-3 h-3 text-black" />
               Members Only
             </span>
           )}
         </div>
 
-        {/* Urgency Ribbon on Cover */}
-        {isSoldOut ? (
-          <div className="absolute bottom-3 left-3 bg-rose-600 text-white px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md">
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Sold Out • Seat Rescue Waitlist Open
-          </div>
-        ) : isNearlyFull ? (
-          <div className="absolute bottom-3 left-3 bg-amber-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md animate-pulse">
-            ⚡ Only {event.availableSeats} seats left!
-          </div>
-        ) : null}
+        {/* Live Seat Status Banner */}
+        <div className="absolute bottom-3 left-3 right-3">
+          {isSoldOut ? (
+            <div className="px-3 py-1.5 rounded-full bg-black text-white text-xs font-bold flex items-center justify-between border border-black shadow-sm">
+              <span className="flex items-center gap-1.5 text-yellow-light">
+                <ShieldAlert className="w-3.5 h-3.5" />
+                Sold Out
+              </span>
+              <span className="text-[10px] uppercase tracking-wide text-white font-mono">
+                Seat Rescue Waitlist Available
+              </span>
+            </div>
+          ) : isNearlyFull ? (
+            <div className="px-3 py-1.5 rounded-full bg-yellow-light text-black text-xs font-bold flex items-center justify-between border border-black/15 shadow-sm">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-red-mid" />
+                Filling Fast
+              </span>
+              <span className="text-[10px] font-mono font-bold">
+                {event.availableSeats} spots left
+              </span>
+            </div>
+          ) : (
+            <div className="px-3 py-1 rounded-full bg-white/90 text-black text-[11px] font-medium backdrop-blur-sm flex items-center justify-between border border-black/10">
+              <span>Capacity: {event.totalCapacity}</span>
+              <span className="font-mono font-bold text-green-mid">{event.availableSeats} available</span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Body Content */}
-      <div className="p-5 flex-1 flex flex-col justify-between">
+      {/* Card Content Body */}
+      <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
         <div>
-          <h3 className="text-base font-bold text-campus-slate group-hover:text-campus-blue transition-colors line-clamp-1">
+          <h3 className="text-base font-bold text-black group-hover:text-black transition-colors line-clamp-1">
             {event.title}
           </h3>
-          <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
+
+          <p className="text-xs text-[#555555] mt-1.5 line-clamp-2 leading-relaxed">
             {event.description}
           </p>
 
-          {/* Logistics Metadata */}
-          <div className="mt-4 space-y-2 text-xs text-slate-600">
+          {/* Date & Location */}
+          <div className="mt-3 space-y-1.5 text-xs text-[#555555]">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-medium">{formattedDate} • {formattedTime}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="truncate">{displayVenue}</span>
-            </div>
-          </div>
-
-          {/* Capacity Progress Bar */}
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1.5">
-              <span className="flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" />
-                {event.availableSeats} seats available
+              <Calendar className="w-3.5 h-3.5 text-black shrink-0" />
+              <span>
+                {formattedDate} • {formattedTime}
               </span>
-              <span className="font-mono">{occupancyPercentage}% booked</span>
             </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  isSoldOut
-                    ? 'bg-rose-500'
-                    : isNearlyFull
-                    ? 'bg-amber-500'
-                    : 'bg-gradient-to-r from-campus-blue to-campus-cyan'
-                }`}
-                style={{ width: `${occupancyPercentage}%` }}
-              />
+
+            <div className="flex items-center gap-2">
+              <MapPin className="w-3.5 h-3.5 text-black shrink-0" />
+              <span className="truncate">{displayVenue}</span>
             </div>
           </div>
         </div>
 
-        {/* Pricing & Footer Actions */}
-        <div className="mt-5 pt-4 border-t border-slate-100">
-          <div className="flex items-baseline justify-between mb-3">
-            <div>
-              <span className="text-xs text-slate-400">From</span>
-              <span className="text-lg font-bold font-mono text-campus-slate ml-1">
-                ₹{memberPrice.toLocaleString('en-IN')}
+        {/* Occupancy Progress */}
+        <div className="space-y-1.5 pt-2 border-t border-black/5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-[#555555]">Occupancy</span>
+            <span className="font-mono font-bold text-black">{occupancyPercentage}%</span>
+          </div>
+          <div className="w-full h-1.5 bg-black/5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 rounded-full ${
+                isSoldOut
+                  ? 'bg-red-mid'
+                  : isNearlyFull
+                  ? 'bg-yellow-light'
+                  : 'bg-accent'
+              }`}
+              style={{ width: `${occupancyPercentage}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Price & Action Footer */}
+        <div className="pt-2 flex items-center justify-between gap-2">
+          {/* Price Tag */}
+          <div>
+            <div className="text-[10px] text-[#555555] font-medium uppercase tracking-wider">Pass Fee</div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-bold font-mono text-black">
+                {ticketPrice === 0 ? 'Free' : `₹${ticketPrice}`}
               </span>
-              {ticketPrice > memberPrice && (
-                <span className="text-xs text-slate-400 line-through ml-2">
-                  ₹{ticketPrice.toLocaleString('en-IN')}
+              {ticketPrice > 0 && (
+                <span className="text-[10px] text-green-mid font-semibold font-mono">
+                  (₹{memberPrice} Member)
                 </span>
               )}
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-              20% Member Off
-            </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          {/* Buttons: Participate / Volunteer */}
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={handleBookClick}
-              className={`py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm ${
-                isSoldOut
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-campus-blue hover:bg-campus-blue-hover text-white shadow-campus-blue/20'
-              }`}
+              onClick={handleVolunteerClick}
+              className="p-2 rounded-full border border-black/15 bg-white text-black hover:bg-black/5 text-xs font-semibold transition-colors"
+              title="Apply as Volunteer Crew"
             >
-              <Ticket className="w-3.5 h-3.5" />
-              {isSoldOut ? 'Join Waitlist' : 'Get Tickets'}
+              <HeartHandshake className="w-4 h-4 text-black" />
             </button>
 
             <button
-              onClick={handleVolunteerClick}
-              className="py-2 px-3 rounded-xl font-semibold text-xs border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center gap-1.5 transition-colors"
+              onClick={handleBookClick}
+              className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 border border-black/15 ${
+                isSoldOut
+                  ? 'bg-yellow-light hover:bg-yellow-mid text-black shadow-sm'
+                  : 'bg-accent hover:bg-accent/90 text-black shadow-sm'
+              }`}
             >
-              <HeartHandshake className="w-3.5 h-3.5 text-slate-400" />
-              Volunteer
+              <Ticket className="w-3.5 h-3.5 text-black" />
+              {isSoldOut ? 'Join Waitlist' : 'Book Pass'}
             </button>
           </div>
         </div>

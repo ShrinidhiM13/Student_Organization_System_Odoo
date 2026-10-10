@@ -61,6 +61,62 @@ export class AuthController {
     }
   }
 
+  getGoogleAuthUrl(req: Request, res: Response, next: NextFunction) {
+    try {
+      const url = authService.getGoogleAuthUrl({
+        userType: req.query.userType as string,
+        redirectUri: req.query.redirectUri as string,
+      });
+      return sendSuccess({
+        res,
+        statusCode: 200,
+        message: 'Google authorization URL generated.',
+        data: { url },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async googleCallback(req: Request, res: Response, next: NextFunction) {
+    try {
+      const code = req.query.code as string;
+      const state = req.query.state as string;
+      const error = req.query.error as string;
+
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
+
+      if (error) {
+        return res.redirect(`${appUrl}/?error=${encodeURIComponent(error)}`);
+      }
+
+      if (!code) {
+        return res.redirect(`${appUrl}/?error=${encodeURIComponent('No authorization code received from Google')}`);
+      }
+
+      const result = await authService.handleGoogleCallback(code, state);
+      return res.redirect(`${appUrl}/?token=${result.token}&google_auth=success`);
+    } catch (err: any) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
+      return res.redirect(`${appUrl}/?error=${encodeURIComponent(err.message || 'Google OAuth failed')}`);
+    }
+  }
+
+  async verifyGoogleToken(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { idToken, userType } = req.body;
+      const result = await authService.googleAuth({ idToken, userType });
+      return sendSuccess({
+        res,
+        statusCode: 200,
+        message: 'Google token verified successfully.',
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async googleAuth(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.googleAuth(req.body);

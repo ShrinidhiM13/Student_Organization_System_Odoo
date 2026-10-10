@@ -50,57 +50,57 @@ export const VolunteerApplyModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-md bg-white rounded-2xl border border-campus-border shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-campus-border bg-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+      <div className="relative w-full max-w-md bg-white rounded-xl border border-black overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-black bg-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm">
-              <HeartHandshake className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-full bg-[#ffc60a] text-black border border-black flex items-center justify-center font-bold">
+              <HeartHandshake className="w-4 h-4 text-black" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-campus-slate">Volunteer for Event</h3>
-              <p className="text-xs text-slate-500 line-clamp-1">{event.title}</p>
+              <h3 className="text-sm font-bold text-black">Volunteer for Event</h3>
+              <p className="text-xs text-[#555555] line-clamp-1">{event.title}</p>
             </div>
           </div>
           <button
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-1.5 rounded-full text-black hover:bg-black hover:text-white border border-black transition-all"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 overflow-y-auto">
           {applied ? (
             <div className="text-center space-y-4 py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-full bg-[#74ad00]/20 border border-black text-black mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7 text-[#74ad00]" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">Application Submitted!</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <h4 className="text-base font-bold text-black">Application Submitted!</h4>
+              <p className="text-xs text-[#555555] leading-relaxed">
                 The Event Head will review your application. Upon approval, you will receive your crew pass,
                 briefing schedule, and task checklist.
               </p>
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-xl bg-campus-blue text-white text-xs font-bold"
+                className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all"
               >
                 Done
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                <Award className="w-4 h-4 text-amber-600 shrink-0" />
+              <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs text-black flex items-center gap-2">
+                <Award className="w-4 h-4 text-black shrink-0" />
                 <span>Volunteers receive official council certificates, free meals, and event swag.</span>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Preferred Track</label>
+                <label className="block text-xs font-semibold text-black mb-1">Preferred Track</label>
                 <select
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none bg-white"
                 >
                   <option>Logistics & Stage Operations</option>
                   <option>Registration & QR Check-in Desk</option>
@@ -111,7 +111,7 @@ export const VolunteerApplyModal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-black mb-1">
                   Relevant Experience or Skills
                 </label>
                 <textarea
@@ -120,16 +120,16 @@ export const VolunteerApplyModal: React.FC = () => {
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
                   placeholder="e.g. Organized collegiate hackathon 2025, audio console management, crowd control..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Availability Window</label>
+                <label className="block text-xs font-semibold text-black mb-1">Availability Window</label>
                 <select
                   value={availability}
                   onChange={(e) => setAvailability(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none bg-white"
                 >
                   <option>Full Day (Setup + Event + Teardown)</option>
                   <option>Morning Session Only (08:00 - 13:00)</option>
@@ -140,7 +140,7 @@ export const VolunteerApplyModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 transition-all flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-full bg-[#ffc60a] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 Submit Volunteer Application

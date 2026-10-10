@@ -4,8 +4,6 @@ import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import {
   BookOpen,
-  CheckCircle2,
-  Clock,
   Search,
   ShieldCheck,
   RotateCw,
@@ -24,16 +22,11 @@ export const ClubMemorySection: React.FC = () => {
   const [searching, setSearching] = useState(false);
 
   const fetchHandovers = async () => {
-    if (!user) {
-      setHandovers([]);
-      setLoading(false);
-      return;
-    }
     try {
       const res = await api.get('/handover');
-      setHandovers(res.data.data || []);
+      setHandovers(res.data.data);
     } catch (err) {
-      console.error(err);
+      console.error('Error fetching handovers:', err);
     } finally {
       setLoading(false);
     }
@@ -41,12 +34,11 @@ export const ClubMemorySection: React.FC = () => {
 
   useEffect(() => {
     fetchHandovers();
-  }, [user]);
+  }, []);
 
-  const handleToggleChecklist = async (handoverId: string, itemIdx: number) => {
+  const handleToggleChecklist = async (handoverId: string, itemIndex: number) => {
     try {
-      await api.patch(`/handover/${handoverId}/checklist`, {
-        itemIndex: itemIdx,
+      await api.post(`/handover/${handoverId}/checklist/${itemIndex}/toggle`, {
         isCompleted: true,
       });
       fetchHandovers();
@@ -95,65 +87,65 @@ export const ClubMemorySection: React.FC = () => {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
-        <RotateCw className="w-8 h-8 text-campus-blue animate-spin" />
+        <RotateCw className="w-8 h-8 text-black animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    <div className="max-w-[1140px] mx-auto px-4 py-8 space-y-10">
       <div>
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-campus-blue mb-1">
-          <BookOpen className="w-4 h-4" />
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#555555] mb-1">
+          <BookOpen className="w-4 h-4 text-black" />
           Institutional Memory & Transition
         </div>
-        <h2 className="text-2xl font-bold text-campus-slate">Club Memory & Leadership Handovers</h2>
-        <p className="text-xs text-slate-500 mt-1">
+        <h2 className="text-2xl font-bold text-black">Club Memory & Leadership Handovers</h2>
+        <p className="text-xs text-[#555555] mt-1">
           Continuous knowledge repository preserving council resolutions, past budgets, credential checklists, and executive handovers.
         </p>
       </div>
 
       {/* Archive Search Engine */}
-      <div className="p-6 rounded-2xl bg-white border border-campus-border shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 mb-2">Historical Knowledge Archive Query</h3>
-        <p className="text-xs text-slate-500 mb-4">
+      <div className="p-6 rounded-xl bg-white border border-black/10 shadow-sm">
+        <h3 className="text-sm font-bold text-black mb-2">Historical Knowledge Archive Query</h3>
+        <p className="text-xs text-[#555555] mb-4">
           Query past terms, budget balance sheets, vendor contracts, and meeting resolutions across all previous council administrations.
         </p>
         <form onSubmit={handleSearchArchives} className="flex gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#555555] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search e.g. 'Gala 2025 Budget', 'ICICI bank mandate', 'Auditorium booking vendor'..."
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-campus-blue"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-full border border-black/15 text-xs text-black focus:outline-none focus:border-black"
             />
           </div>
           <button
             type="submit"
             disabled={searching}
-            className="px-5 py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-colors flex items-center gap-2"
+            className="px-5 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-black text-xs font-bold border border-black/15 transition-colors flex items-center gap-2"
           >
-            {searching ? <RotateCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            {searching ? <RotateCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4 text-black" />}
             Query Memory
           </button>
         </form>
 
         {/* Results */}
         {searchResults.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <div className="mt-4 pt-4 border-t border-black/10 space-y-2">
+            <span className="text-[11px] font-bold text-[#555555] uppercase tracking-wider">
               {searchResults.length} Relevant Archive Records Found:
             </span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {searchResults.map((rec, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div key={idx} className="p-3 rounded-xl bg-[#fafafa] border border-black/10 text-xs space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800">{rec.title}</span>
-                    <span className="font-mono text-[10px] text-slate-400">{rec.termYear || 'Archive'}</span>
+                    <span className="font-bold text-black">{rec.title}</span>
+                    <span className="font-mono text-[10px] text-[#555555]">{rec.termYear || 'Archive'}</span>
                   </div>
-                  <p className="text-slate-500 text-[11px] line-clamp-2">{rec.content || rec.summary}</p>
+                  <p className="text-[#555555] text-[11px] line-clamp-2">{rec.content || rec.summary}</p>
                 </div>
               ))}
             </div>
@@ -163,105 +155,107 @@ export const ClubMemorySection: React.FC = () => {
 
       {/* Leadership Handover Checklists Grid */}
       <div className="space-y-4">
-        <h3 className="text-base font-bold text-campus-slate">Active Council Leadership Handovers</h3>
+        <h3 className="text-base font-bold text-black">Active Council Leadership Handovers</h3>
         {!user ? (
-          <div className="p-8 rounded-2xl bg-gradient-to-br from-slate-900 to-campus-slate text-white text-center space-y-4 shadow-sm border border-slate-800">
-            <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mx-auto text-campus-accent">
+          <div className="p-8 rounded-xl bg-[#fafafa] text-black text-center space-y-4 border border-black/15">
+            <div className="w-12 h-12 rounded-xl bg-white border border-black/10 flex items-center justify-center mx-auto text-black">
               <FolderArchive className="w-6 h-6" />
             </div>
             <div className="max-w-md mx-auto space-y-1">
-              <h4 className="text-base font-bold">Sign In to Access Institutional Archives</h4>
-              <p className="text-xs text-slate-300">
+              <h4 className="text-base font-bold text-black">Sign In to Access Institutional Archives</h4>
+              <p className="text-xs text-[#555555]">
                 Council resolutions, executive handover checklists, and audit memories are accessible to verified members, volunteers, and officers.
               </p>
             </div>
             <button
               onClick={() => useUIStore.getState().openAuthModal('login')}
-              className="px-6 py-2.5 rounded-xl bg-campus-blue hover:bg-campus-blue-hover text-white text-xs font-bold transition-all shadow-md inline-flex items-center gap-2"
+              className="px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-black text-xs font-bold border border-black/15 transition-all shadow-sm inline-flex items-center gap-2"
             >
               Sign In With Student Account
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 text-black" />
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {handovers.map((h) => {
-            let checklist: any[] = [];
-            try {
-              checklist = typeof h.checklist === 'string' ? JSON.parse(h.checklist) : h.checklist;
-            } catch {
-              checklist = [
-                { task: 'Transfer domain & AWS root credentials', isCompleted: true },
-                { task: 'ICICI Bank signatory resolution to new Treasurer', isCompleted: false },
-                { task: 'Physical inventory count (mics, banners, audio gear)', isCompleted: false },
-              ];
-            }
+            {handovers.map((h) => {
+              let checklist: any[] = [];
+              try {
+                checklist = typeof h.checklist === 'string' ? JSON.parse(h.checklist) : h.checklist;
+              } catch {
+                checklist = [
+                  { task: 'Transfer domain & AWS root credentials', isCompleted: true },
+                  { task: 'ICICI Bank signatory resolution to new Treasurer', isCompleted: false },
+                  { task: 'Physical inventory count (mics, banners, audio gear)', isCompleted: false },
+                ];
+              }
 
-            const completedCount = checklist.filter((i: any) => i.isCompleted).length;
-            const progress = Math.round((completedCount / (checklist.length || 1)) * 100);
+              const completedCount = checklist.filter((i: any) => i.isCompleted).length;
+              const progress = Math.round((completedCount / (checklist.length || 1)) * 100);
 
-            return (
-              <div
-                key={h.id}
-                className="p-6 rounded-2xl bg-white border border-campus-border shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-mono font-bold text-campus-blue bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                      Term: {h.termYear}
-                    </span>
-                    <span className="text-xs font-bold text-slate-500">Role: {(h.role || 'COUNCIL').replace('_', ' ')}</span>
-                  </div>
-
-                  <h4 className="text-base font-bold text-slate-900">{h.title}</h4>
-                  <p className="text-xs text-slate-500 mt-1">{h.notes || 'Official council transition handover.'}</p>
-
-                  {/* Checklist Progress */}
-                  <div className="mt-4 pt-3 border-t border-slate-100">
-                    <div className="flex justify-between text-xs text-slate-600 mb-1.5">
-                      <span>Transition Progress</span>
-                      <span className="font-mono font-bold">{progress}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full transition-all"
-                        style={{ width: `${progress}%` }}
-                      />
+              return (
+                <div
+                  key={h.id}
+                  className="p-6 rounded-xl bg-white border border-black/10 shadow-sm flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-mono font-bold text-black bg-yellow-light/20 px-2.5 py-0.5 rounded-full border border-black/10">
+                        Term: {h.termYear}
+                      </span>
+                      <span className="text-xs font-bold text-[#555555]">
+                        Role: {(h.role || 'COUNCIL').replace('_', ' ')}
+                      </span>
                     </div>
 
-                    {/* Items */}
-                    <div className="space-y-2">
-                      {checklist.map((item: any, idx: number) => (
+                    <h4 className="text-base font-bold text-black">{h.title}</h4>
+                    <p className="text-xs text-[#555555] mt-1">{h.notes || 'Official council transition handover.'}</p>
+
+                    {/* Checklist Progress */}
+                    <div className="mt-4 pt-3 border-t border-black/10">
+                      <div className="flex justify-between text-xs text-[#555555] mb-1.5">
+                        <span>Transition Progress</span>
+                        <span className="font-mono font-bold text-black">{progress}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-black/5 rounded-full overflow-hidden mb-4">
                         <div
-                          key={idx}
-                          className="flex items-start gap-2.5 text-xs text-slate-700 p-2 rounded-lg bg-slate-50 border border-slate-200"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={item.isCompleted}
-                            onChange={() => handleToggleChecklist(h.id, idx)}
-                            className="mt-0.5 text-emerald-600 focus:ring-emerald-500 rounded"
-                          />
-                          <span className={item.isCompleted ? 'line-through text-slate-400' : 'font-medium'}>
-                            {item.task || item}
-                          </span>
-                        </div>
-                      ))}
+                          className="h-full bg-accent rounded-full transition-all"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+
+                      {/* Items */}
+                      <div className="space-y-2">
+                        {checklist.map((item: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="flex items-start gap-2.5 text-xs text-black p-2.5 rounded-xl bg-[#fafafa] border border-black/10"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={item.isCompleted}
+                              onChange={() => handleToggleChecklist(h.id, idx)}
+                              className="mt-0.5 text-black focus:ring-black rounded"
+                            />
+                            <span className={item.isCompleted ? 'line-through text-[#555555]' : 'font-medium'}>
+                              {item.task || item}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="mt-6 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
-                  <span>Authorized by Presidential Council</span>
-                  <span className="flex items-center gap-1 text-emerald-700 font-medium">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Verified Audit Log
-                  </span>
+                  <div className="mt-6 pt-3 border-t border-black/10 text-[11px] text-[#555555] flex items-center justify-between">
+                    <span>Authorized by Presidential Council</span>
+                    <span className="flex items-center gap-1 text-green-mid font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Verified Audit Log
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

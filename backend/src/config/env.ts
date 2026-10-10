@@ -43,6 +43,13 @@ const envSchema = z.object({
   DEEPSEEK_API_KEY: z.string().optional(),
   DEEPSEEK_BASE_URL: z.string().default('https://api.deepseek.com/v1'),
   
+  // Google OAuth
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_CALLBACK_URL: z.string().optional(),
+  GOOGLE_AUTH_URI: z.string().default('https://accounts.google.com/o/oauth2/v2/auth'),
+  GOOGLE_TOKEN_URI: z.string().default('https://oauth2.googleapis.com/token'),
+
   // Business logic
   WAITLIST_MAX_CAPACITY_PERCENTAGE: z.string().default('20').transform((v) => parseInt(v, 10)),
 });
