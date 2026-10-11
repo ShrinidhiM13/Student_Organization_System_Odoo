@@ -12,7 +12,8 @@ export function useExecutiveOverviewQuery(enabled = true) {
       return res.data?.data || {};
     },
     enabled,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 30,
+    refetchOnWindowFocus: true,
   });
 }
 

@@ -620,7 +620,7 @@ export class FinanceService {
 
   // Comprehensive Financial Dashboard & Reporting
   async getFinancialOverview() {
-    return cacheService.remember('cache:finance:overview', 60, async () => {
+    return cacheService.remember('cache:finance:overview', 15, async () => {
       // 1. Membership Dues
       const membershipTotal = await prisma.paymentTransaction.aggregate({
         where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.CAPTURED },
@@ -666,6 +666,18 @@ export class FinanceService {
         _sum: { amount: true },
       });
 
+      // 9. Pending Verifications (Student ID applications + Volunteer applications)
+      const [pendingStudentsCount, pendingVolunteersCount] = await Promise.all([
+        prisma.studentVerificationApplication.count({ where: { status: 'PENDING' } }),
+        prisma.volunteerApplication.count({ where: { status: 'PENDING' } }),
+      ]);
+      const pendingVerifications = pendingStudentsCount + pendingVolunteersCount;
+
+      // 10. Registered Accounts
+      const registeredUsersCount = await prisma.user.count({
+        where: { deletedAt: null },
+      });
+
       const duesRevenue = Number(membershipTotal._sum.amount || 0);
       const ticketRevenue = Number(ticketTotal._sum.amount || 0);
       const merchRevenue = Number(merchTotal._sum.amount || 0);
@@ -689,7 +701,10 @@ export class FinanceService {
         totalRevenue,
         totalExpenses,
         availableBalance,
+        treasuryBalance: availableBalance,
         pendingReimbursements,
+        pendingVerifications,
+        registeredUsersCount,
         revenueBreakdown: {
           membershipDues: duesRevenue,
           ticketSales: ticketRevenue,

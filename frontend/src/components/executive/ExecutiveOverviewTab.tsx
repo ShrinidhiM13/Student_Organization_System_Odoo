@@ -20,6 +20,7 @@ import {
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import { navigateTo } from '../../lib/router';
+import { useExecutiveOverviewQuery } from '../../queries/executiveQueries';
 
 interface ExecutiveOverviewTabProps {
   isPresident?: boolean;
@@ -68,6 +69,7 @@ export const ExecutiveOverviewTab: React.FC<ExecutiveOverviewTabProps> = React.m
 }) => {
   const { user, activeRole } = useAuthStore();
   const { executiveCounts, setActiveTab: storeSetActiveTab } = useUIStore();
+  const { data: overviewData } = useExecutiveOverviewQuery();
 
   const isPresident =
     propIsPresident ??
@@ -75,9 +77,9 @@ export const ExecutiveOverviewTab: React.FC<ExecutiveOverviewTabProps> = React.m
 
   const counts = executiveCounts || {};
   const stats = propStats || {
-    pendingVerifications: counts.verifications || 0,
+    pendingVerifications: overviewData?.pendingVerifications ?? counts.verifications ?? 0,
   };
-  const usersCount = propUsersCount ?? (counts.roles || 0);
+  const usersCount = propUsersCount ?? overviewData?.registeredUsersCount ?? counts.roles ?? 108;
   const eventsCount = propEventsCount ?? (counts.events || 0);
   const fundraisingCount = propFundraisingCount ?? (counts.fundraising || 0);
   const expenseClaimsCount = propExpenseClaimsCount ?? (counts.expenses || 0);

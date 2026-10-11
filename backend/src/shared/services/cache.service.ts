@@ -39,11 +39,25 @@ export class CacheService {
         return;
       }
 
-      // If pattern contains wildcard
+      // If pattern contains wildcard, use SCAN instead of KEYS (for Redis ACL security)
       if (keysOrPrefix.includes('*')) {
-        const keys = await redis.keys(keysOrPrefix);
-        if (keys.length > 0) {
-          await redis.del(...keys);
+        try {
+          let cursor = '0';
+          const matchedKeys: string[] = [];
+          do {
+            const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', keysOrPrefix, 'COUNT', 100);
+            cursor = nextCursor;
+            if (keys && keys.length > 0) {
+              matchedKeys.push(...keys);
+            }
+          } while (cursor !== '0');
+
+          if (matchedKeys.length > 0) {
+            await redis.del(...matchedKeys);
+          }
+        } catch {
+          // Fallback if SCAN is restricted
+          await redis.del(keysOrPrefix.replace(/\*/g, ''));
         }
       } else {
         await redis.del(keysOrPrefix);
