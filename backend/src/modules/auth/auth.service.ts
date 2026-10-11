@@ -11,6 +11,7 @@ import {
 } from '../../shared/errors/AppError';
 import { Role, UserStatus, OtpType, ApplicationStatus } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
+import { otpService } from '../../shared/services/otp.service';
 
 function generateSixDigitOtp(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -189,27 +190,11 @@ export class AuthService {
       });
     }
 
-    // Generate & Save OTP
-    const otp = generateSixDigitOtp();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    // Invalidate old OTPs
-    await prisma.otpCode.updateMany({
-      where: { email: data.email.toLowerCase(), consumed: false },
-      data: { consumed: true },
-    });
-
-    await prisma.otpCode.create({
-      data: {
-        email: data.email.toLowerCase(),
-        code: otp,
-        type: OtpType.SIGNUP,
-        expiresAt,
-      },
-    });
+    // Generate & Store Encrypted OTP in Redis (5-minute TTL, 3 attempts max)
+    const { otp, sessionId } = await otpService.createOtpSession(data.email, 'SIGNUP');
 
     console.log(`\n======================================================`);
-    console.log(`🔑 [SKYLINE SIGNUP OTP CODE]: ${otp} for ${data.email}`);
+    console.log(`🔑 [SKYLINE SIGNUP OTP CODE]: ${otp} for ${data.email} (Session: ${sessionId.slice(0, 8)}...)`);
     console.log(`======================================================\n`);
 
     // Send OTP via SMTP
@@ -223,7 +208,7 @@ export class AuthService {
           <div style="background-color: #f1f5f9; padding: 16px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1e40af; border-radius: 6px; margin: 24px 0;">
             ${otp}
           </div>
-          <p style="color: #64748b; font-size: 13px;">This code will expire in 10 minutes. If you did not register for Skyline, please ignore this email.</p>
+          <p style="color: #64748b; font-size: 13px;">This code will expire in 5 minutes (maximum 3 attempts). If you did not register for Skyline, please ignore this email.</p>
         </div>
       `,
     });
@@ -232,54 +217,21 @@ export class AuthService {
       email: data.email.toLowerCase(),
       userType: effectiveRole,
       otp,
-      message: 'Verification code sent to registered email address.',
+      sessionId,
+      message: 'Verification code sent to registered email address (valid for 5 minutes).',
     };
   }
 
-  async verifyOtp(data: { email: string; code: string; type?: OtpType }) {
-    const email = data.email.toLowerCase();
-    const effectiveType = data.type || OtpType.SIGNUP;
-    const otpRecord = await prisma.otpCode.findFirst({
-      where: {
-        email,
-        type: effectiveType,
-        consumed: false,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+  async verifyOtp(data: { email: string; code: string; type?: OtpType; sessionId?: string }) {
+    const email = data.email.toLowerCase().trim();
+    const sessionType = data.type === OtpType.PASSWORD_RESET ? 'PASSWORD_RESET' : 'SIGNUP';
 
-    if (!otpRecord) {
-      throw new BadRequestError('No active verification code found for this email.');
-    }
-
-    if (otpRecord.expiresAt < new Date()) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { consumed: true },
-      });
-      throw new BadRequestError('Verification code has expired. Please request a new one.');
-    }
-
-    if (otpRecord.attempts >= 3) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { consumed: true },
-      });
-      throw new BadRequestError('Maximum verification attempts exceeded. Please request a new code.');
-    }
-
-    if (otpRecord.code !== data.code) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw new BadRequestError(`Invalid verification code. ${2 - otpRecord.attempts} attempts remaining.`);
-    }
-
-    // Mark consumed
-    await prisma.otpCode.update({
-      where: { id: otpRecord.id },
-      data: { consumed: true },
+    // Verify encrypted OTP and session in Redis (5-minute TTL, 3 attempts limit)
+    await otpService.verifyOtpSession({
+      sessionId: data.sessionId,
+      email,
+      code: data.code,
+      type: sessionType,
     });
 
     // Update user
@@ -324,25 +276,11 @@ export class AuthService {
       throw new NotFoundError('No user account registered with this email.');
     }
 
-    const otp = generateSixDigitOtp();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-    await prisma.otpCode.updateMany({
-      where: { email: email.toLowerCase(), consumed: false },
-      data: { consumed: true },
-    });
-
-    await prisma.otpCode.create({
-      data: {
-        email: email.toLowerCase(),
-        code: otp,
-        type,
-        expiresAt,
-      },
-    });
+    const sessionType = type === OtpType.PASSWORD_RESET ? 'PASSWORD_RESET' : 'SIGNUP';
+    const { otp, sessionId } = await otpService.createOtpSession(email, sessionType);
 
     console.log(`\n======================================================`);
-    console.log(`🔑 [SKYLINE RESENT OTP CODE]: ${otp} for ${email}`);
+    console.log(`🔑 [SKYLINE RESENT OTP CODE]: ${otp} for ${email} (Session: ${sessionId.slice(0, 8)}...)`);
     console.log(`======================================================\n`);
 
     await sendEmail({
@@ -355,12 +293,12 @@ export class AuthService {
           <div style="background-color: #f1f5f9; padding: 16px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1e40af; border-radius: 6px; margin: 24px 0;">
             ${otp}
           </div>
-          <p style="color: #64748b; font-size: 13px;">This code will expire in 10 minutes.</p>
+          <p style="color: #64748b; font-size: 13px;">This code will expire in 5 minutes (maximum 3 attempts).</p>
         </div>
       `,
     });
 
-    return { otp, message: 'A new verification code has been sent to your email.' };
+    return { otp, sessionId, message: 'A new verification code has been sent to your email (valid for 5 minutes).' };
   }
 
   async login(data: { email: string; password: string }) {
@@ -725,27 +663,11 @@ export class AuthService {
       throw new NotFoundError('No user account registered with this email address.');
     }
 
-    const otp = generateSixDigitOtp();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    // Invalidate existing reset OTPs
-    await prisma.otpCode.updateMany({
-      where: { email: normalizedEmail, type: OtpType.PASSWORD_RESET, consumed: false },
-      data: { consumed: true },
-    });
-
-    // Create new OTP
-    await prisma.otpCode.create({
-      data: {
-        email: normalizedEmail,
-        code: otp,
-        type: OtpType.PASSWORD_RESET,
-        expiresAt,
-      },
-    });
+    // Generate & Store Encrypted OTP in Redis (5-minute TTL, 3 attempts max)
+    const { otp, sessionId } = await otpService.createOtpSession(normalizedEmail, 'PASSWORD_RESET');
 
     console.log(`\n======================================================`);
-    console.log(`🔑 [SKYLINE PASSWORD RESET OTP CODE]: ${otp} for ${normalizedEmail}`);
+    console.log(`🔑 [SKYLINE PASSWORD RESET OTP CODE]: ${otp} for ${normalizedEmail} (Session: ${sessionId.slice(0, 8)}...)`);
     console.log(`======================================================\n`);
 
     // Send email with OTP
@@ -759,60 +681,27 @@ export class AuthService {
           <div style="background-color: #f1f5f9; padding: 16px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1e40af; border-radius: 6px; margin: 24px 0;">
             ${otp}
           </div>
-          <p style="color: #64748b; font-size: 13px;">This code will expire in 10 minutes. If you did not request this reset, your account is secure and you can ignore this email.</p>
+          <p style="color: #64748b; font-size: 13px;">This code will expire in 5 minutes (maximum 3 attempts). If you did not request this reset, your account is secure and you can ignore this email.</p>
         </div>
       `,
     });
 
     return {
       email: normalizedEmail,
-      message: 'Password reset code has been sent to your email.',
+      sessionId,
+      message: 'Password reset code has been sent to your email (valid for 5 minutes).',
     };
   }
 
-  async resetPassword(data: { email: string; code: string; password: string }) {
+  async resetPassword(data: { email: string; code: string; password: string; sessionId?: string }) {
     const normalizedEmail = data.email.toLowerCase().trim();
-    const otpRecord = await prisma.otpCode.findFirst({
-      where: {
-        email: normalizedEmail,
-        type: OtpType.PASSWORD_RESET,
-        consumed: false,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
 
-    if (!otpRecord) {
-      throw new BadRequestError('No active password reset code found for this email.');
-    }
-
-    if (otpRecord.expiresAt < new Date()) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { consumed: true },
-      });
-      throw new BadRequestError('Password reset code has expired. Please request a new one.');
-    }
-
-    if (otpRecord.attempts >= 3) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { consumed: true },
-      });
-      throw new BadRequestError('Maximum attempts exceeded. Please request a new password reset code.');
-    }
-
-    if (otpRecord.code !== data.code) {
-      await prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw new BadRequestError(`Invalid verification code. ${2 - otpRecord.attempts} attempts remaining.`);
-    }
-
-    // Mark OTP consumed
-    await prisma.otpCode.update({
-      where: { id: otpRecord.id },
-      data: { consumed: true },
+    // Verify encrypted OTP and session in Redis (5-minute TTL, 3 attempts limit)
+    await otpService.verifyOtpSession({
+      sessionId: data.sessionId,
+      email: normalizedEmail,
+      code: data.code,
+      type: 'PASSWORD_RESET',
     });
 
     // Update password

@@ -19,6 +19,7 @@ import handoverRoutes from './modules/handover/handover.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 
 import path from 'path';
+import cookieParser from 'cookie-parser';
 
 const app = express();
 
@@ -30,10 +31,15 @@ app.use(
 );
 app.use(
   cors({
-    origin: '*',
+    origin: (origin, callback) => {
+      callback(null, origin || true);
+    },
     credentials: true,
   })
 );
+
+// Cookie parser for secure session verification
+app.use(cookieParser());
 
 // Serve uploaded files statically
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));

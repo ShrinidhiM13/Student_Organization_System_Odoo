@@ -5,10 +5,22 @@ import { env } from '../../config/env';
 
 const authService = new AuthService();
 
+const OTP_COOKIE_NAME = 'otp_session';
+const OTP_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  maxAge: 5 * 60 * 1000, // 5 minutes
+  path: '/',
+};
+
 export class AuthController {
   async signup(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.signup(req.body);
+      if (result.sessionId) {
+        res.cookie(OTP_COOKIE_NAME, result.sessionId, OTP_COOKIE_OPTIONS);
+      }
       return sendSuccess({
         res,
         statusCode: 201,
@@ -23,10 +35,20 @@ export class AuthController {
   async verifyOtp(req: Request, res: Response, next: NextFunction) {
     try {
       const code = req.body.code || req.body.otp;
+      const sessionId =
+        req.cookies?.[OTP_COOKIE_NAME] ||
+        (req.headers['x-otp-session'] as string) ||
+        req.body.sessionId;
+
       const result = await authService.verifyOtp({
         ...req.body,
         code,
+        sessionId: typeof sessionId === 'string' ? sessionId : undefined,
       });
+
+      // Clear cookie upon successful verification
+      res.clearCookie(OTP_COOKIE_NAME, { path: '/' });
+
       return sendSuccess({
         res,
         statusCode: 200,
@@ -41,6 +63,9 @@ export class AuthController {
   async resendOtp(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.resendOtp(req.body.email, req.body.type);
+      if (result.sessionId) {
+        res.cookie(OTP_COOKIE_NAME, result.sessionId, OTP_COOKIE_OPTIONS);
+      }
       return sendSuccess({
         res,
         statusCode: 200,
@@ -181,6 +206,9 @@ export class AuthController {
   async forgotPassword(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.forgotPassword(req.body.email);
+      if (result.sessionId) {
+        res.cookie(OTP_COOKIE_NAME, result.sessionId, OTP_COOKIE_OPTIONS);
+      }
       return sendSuccess({
         res,
         statusCode: 200,
@@ -194,7 +222,19 @@ export class AuthController {
 
   async resetPassword(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await authService.resetPassword(req.body);
+      const sessionId =
+        req.cookies?.[OTP_COOKIE_NAME] ||
+        (req.headers['x-otp-session'] as string) ||
+        req.body.sessionId;
+
+      const result = await authService.resetPassword({
+        ...req.body,
+        sessionId: typeof sessionId === 'string' ? sessionId : undefined,
+      });
+
+      // Clear cookie upon successful password reset
+      res.clearCookie(OTP_COOKIE_NAME, { path: '/' });
+
       return sendSuccess({
         res,
         statusCode: 200,

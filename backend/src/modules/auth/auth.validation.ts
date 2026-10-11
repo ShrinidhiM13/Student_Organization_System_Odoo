@@ -31,6 +31,7 @@ export const verifyOtpSchema = z.object({
     code: z.string().length(6, 'OTP must be exactly 6 digits').optional(),
     otp: z.string().length(6, 'OTP must be exactly 6 digits').optional(),
     type: z.enum(['SIGNUP', 'PASSWORD_RESET', 'LOGIN']).default('SIGNUP').optional(),
+    sessionId: z.string().optional(),
   }).refine((data) => !!(data.code || data.otp), {
     message: 'OTP code is required',
     path: ['code'],
@@ -87,6 +88,7 @@ export const resetPasswordSchema = z.object({
     code: z.string().length(6, 'OTP must be exactly 6 digits'),
     password: z.string().min(6, 'Password must be at least 6 characters'),
     confirmPassword: z.string().min(6, 'Confirm password must be at least 6 characters'),
+    sessionId: z.string().optional(),
   }).refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
