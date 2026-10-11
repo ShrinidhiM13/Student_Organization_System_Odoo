@@ -54,6 +54,7 @@ export const Sidebar: React.FC = () => {
     setStudentVerificationOpen,
     setMembershipPlanModalOpen,
     setReceiptUploadOpen,
+    eventHeadStats,
   } = useUIStore();
 
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
@@ -155,24 +156,52 @@ export const Sidebar: React.FC = () => {
       case 'EVENT_HEAD':
         return [
           {
-            title: 'Assigned Operations',
+            title: 'Event Operations',
             items: [
-              { id: 'dashboard', label: 'Event Steering Deck', icon: LayoutDashboard },
-              { id: 'scanner', label: 'QR Pass Validator', icon: QrCode },
-              { id: 'attendees', label: 'Attendee Directory', icon: Users },
-              { id: 'tasks', label: 'Volunteer Crew Tasks', icon: ListTodo },
+              {
+                id: 'checkin',
+                label: 'Attendance & QR Scanner',
+                icon: QrCode,
+              },
+              {
+                id: 'details',
+                label: 'Event Details & Schedule',
+                icon: Calendar,
+              },
+              {
+                id: 'tasks',
+                label: 'Volunteer Crew & Duties',
+                icon: ListTodo,
+                badge:
+                  eventHeadStats?.taskCount !== undefined && eventHeadStats.taskCount !== null
+                    ? String(eventHeadStats.taskCount)
+                    : undefined,
+              },
             ],
           },
           {
-            title: 'Engagement & Claims',
+            title: 'Outreach & Finance',
             items: [
-              { id: 'fundraising', label: 'Assigned Fundraisers', icon: HeartHandshake },
-              { id: 'announcements-view', label: 'Announcements', icon: Megaphone },
               {
-                id: 'submit-expense',
-                label: 'Submit Expense Claim',
+                id: 'fundraising',
+                label: 'Fundraising & Invoices',
+                icon: HeartHandshake,
+              },
+              {
+                id: 'announcements',
+                label: 'Bulletins & Participant Mailer',
+                icon: Megaphone,
+              },
+              {
+                id: 'expenses',
+                label: 'Expense Claims',
                 icon: Receipt,
-                action: () => setReceiptUploadOpen(true),
+                badge:
+                  eventHeadStats?.claimCount !== undefined &&
+                  eventHeadStats.claimCount !== null &&
+                  eventHeadStats.claimCount > 0
+                    ? String(eventHeadStats.claimCount)
+                    : undefined,
               },
             ],
           },
@@ -361,7 +390,11 @@ export const Sidebar: React.FC = () => {
 
                 {sec.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = activeTab === item.id;
+                  const isEhCheckin =
+                    currentRole === 'EVENT_HEAD' &&
+                    item.id === 'checkin' &&
+                    (activeTab === 'dashboard' || activeTab === 'scanner' || activeTab === 'attendees');
+                  const isActive = activeTab === item.id || isEhCheckin;
 
                   if (isCollapsed) {
                     return (
@@ -678,7 +711,11 @@ export const Sidebar: React.FC = () => {
                   )}
                   {sec.items.map((item) => {
                     const Icon = item.icon;
-                    const isActive = activeTab === item.id;
+                    const isEhCheckin =
+                      currentRole === 'EVENT_HEAD' &&
+                      item.id === 'checkin' &&
+                      (activeTab === 'dashboard' || activeTab === 'scanner' || activeTab === 'attendees');
+                    const isActive = activeTab === item.id || isEhCheckin;
                     return (
                       <button
                         key={item.id}
@@ -689,11 +726,17 @@ export const Sidebar: React.FC = () => {
                             : 'text-[#222222] hover:bg-black/5 hover:text-black'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
-                          <span>{item.label}</span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
+                          <span className="truncate">{item.label}</span>
                         </div>
-                        {isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70" />}
+                        {item.badge ? (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-accent/30 text-black">
+                            {item.badge}
+                          </span>
+                        ) : (
+                          isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70 shrink-0" />
+                        )}
                       </button>
                     );
                   })}

@@ -129,12 +129,16 @@ export const AppContent: React.FC = () => {
             {activeTab === 'fundraising' &&
               (isAuthenticated && (activeRole === 'PRESIDENT' || activeRole === 'TREASURER') ? (
                 <ExecutiveDashboard />
+              ) : isAuthenticated && activeRole === 'EVENT_HEAD' ? (
+                <EventHeadDashboard />
               ) : (
                 <FundraisingSection />
               ))}
             {activeTab === 'memory' && <ClubMemorySection />}
             {activeTab === 'announcements-view' && <AnnouncementsFeed />}
             {(activeTab === 'dashboard' ||
+              activeTab === 'checkin' ||
+              activeTab === 'details' ||
               activeTab === 'verifications' ||
               activeTab === 'roles' ||
               activeTab === 'expenses' ||
