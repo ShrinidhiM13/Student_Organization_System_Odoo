@@ -3,7 +3,7 @@
 ## 1. Modular Monolith Architecture
 - **Decision:** Build a single repository with separate `backend` (Node.js + Express + TypeScript) and `frontend` (React + TypeScript + Vite + Tailwind CSS + shadcn/ui) directories.
 - **Rationale:** Aligns with project requirements to avoid premature microservices while maintaining clean domain boundaries (Auth, Memberships, Events, Ticketing, Merchandise, Finance, Content, Handover).
-
+  
 ## 2. Database & ORM   
 - **Decision:** MySQL with Prisma ORM.
 - **Rationale:** Explicit requirement. Provides strong relational schema integrity, foreign keys, transaction support (`prisma.$transaction`), and type safety.
