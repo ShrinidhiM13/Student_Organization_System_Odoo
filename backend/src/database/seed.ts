@@ -9,6 +9,8 @@ import {
   ApplicationStatus,
   PaymentMode,
   FundraisingStatus,
+  PaymentType,
+  PaymentStatus,
 } from '@prisma/client';
 
 async function seed() {
@@ -149,9 +151,9 @@ async function seed() {
     },
   });
 
-  // Deactivate old semester plan if present
+  // Deactivate any other legacy plans so only Monthly (200) and Annual (2000) remain
   await prisma.membershipPlan.updateMany({
-    where: { id: 'plan-semester-student' },
+    where: { id: { notIn: ['plan-monthly-student', 'plan-annual-student'] } },
     data: { isActive: false },
   });
 
@@ -190,8 +192,29 @@ async function seed() {
         status: SubscriptionStatus.ACTIVE,
       },
       update: {
+        planId: annualPlan.id,
         status: SubscriptionStatus.ACTIVE,
         endDate: oneYearLater,
+      },
+    });
+
+    // Seed corresponding verified payment transaction for the membership dues
+    await prisma.paymentTransaction.upsert({
+      where: { transactionReference: `TXN-MEM-${memberUser.id}` },
+      create: {
+        transactionReference: `TXN-MEM-${memberUser.id}`,
+        razorpayOrderId: `order_sub_${memberUser.id.substring(0, 8)}`,
+        razorpayPaymentId: `pay_sub_${memberUser.id.substring(0, 8)}`,
+        amount: 2000.0,
+        currency: 'INR',
+        type: PaymentType.MEMBERSHIP,
+        status: PaymentStatus.CAPTURED,
+        userId: memberUser.id,
+        metadata: { planId: annualPlan.id, planName: 'Annual Membership' },
+      },
+      update: {
+        status: PaymentStatus.CAPTURED,
+        amount: 2000.0,
       },
     });
   }

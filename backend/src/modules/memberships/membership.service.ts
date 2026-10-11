@@ -9,7 +9,12 @@ import { env } from '../../config/env';
 export class MembershipService {
   async getPlans(includeInactive = false) {
     return prisma.membershipPlan.findMany({
-      where: includeInactive ? undefined : { isActive: true },
+      where: includeInactive
+        ? undefined
+        : {
+            isActive: true,
+            id: { in: ['plan-monthly-student', 'plan-annual-student'] },
+          },
       orderBy: { price: 'asc' },
     });
   }
@@ -237,15 +242,38 @@ export class MembershipService {
   }
 
   async getMyMembershipHistory(userId: string) {
-    const subscriptions = await prisma.membershipSubscription.findMany({
-      where: { userId },
-      include: { plan: true },
-      orderBy: { createdAt: 'desc' },
-    });
-    const transactions = await prisma.paymentTransaction.findMany({
-      where: { userId, type: PaymentType.MEMBERSHIP },
-      orderBy: { createdAt: 'desc' },
-    });
-    return { subscriptions, transactions };
+    try {
+      const subscriptions = await prisma.membershipSubscription.findMany({
+        where: { userId },
+        include: { plan: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      const transactions = await prisma.paymentTransaction.findMany({
+        where: { userId, type: PaymentType.MEMBERSHIP },
+        orderBy: { createdAt: 'desc' },
+      });
+      return { subscriptions, transactions };
+    } catch {
+      // Fallback resilience for legacy plan references
+      const subscriptions = await prisma.membershipSubscription.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const allPlans = await prisma.membershipPlan.findMany();
+      const enrichedSubs = subscriptions.map((s) => ({
+        ...s,
+        plan: allPlans.find((p) => p.id === s.planId) || {
+          id: s.planId,
+          name: s.planId.includes('annual') ? 'Annual Membership' : 'Monthly Membership',
+          price: s.planId.includes('annual') ? 2000 : 200,
+          durationMonths: s.planId.includes('annual') ? 12 : 1,
+        },
+      }));
+      const transactions = await prisma.paymentTransaction.findMany({
+        where: { userId, type: PaymentType.MEMBERSHIP },
+        orderBy: { createdAt: 'desc' },
+      });
+      return { subscriptions: enrichedSubs, transactions };
+    }
   }
 }

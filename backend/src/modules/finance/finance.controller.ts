@@ -18,6 +18,13 @@ export class FinanceController {
 
   async submitClaim(req: Request, res: Response, next: NextFunction) {
     try {
+      const rawReceipts = req.body.receipts || [];
+      if (req.body.receiptUrl && rawReceipts.length === 0) {
+        rawReceipts.push({
+          fileUrl: req.body.receiptUrl,
+          extractedAmount: Number(req.body.amount),
+        });
+      }
       const claim = await service.submitExpenseClaim({
         userId: req.user!.id,
         eventId: req.body.eventId,
@@ -25,7 +32,7 @@ export class FinanceController {
         category: req.body.category,
         amount: Number(req.body.amount),
         description: req.body.description,
-        receipts: req.body.receipts,
+        receipts: rawReceipts,
       });
       return sendSuccess({ res, statusCode: 201, data: claim, message: 'Expense claim submitted' });
     } catch (err) {

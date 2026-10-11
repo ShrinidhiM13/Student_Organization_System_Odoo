@@ -109,9 +109,23 @@ export class FinanceService {
     const claimNumber = `CLM-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const claim = await prisma.$transaction(async (tx) => {
-      const resolvedCategory = (category && Object.values(ExpenseCategory).includes(category as any))
-        ? (category as ExpenseCategory)
-        : ExpenseCategory.SUPPLIES;
+      let resolvedCategory: ExpenseCategory = ExpenseCategory.SUPPLIES;
+      if (category) {
+        const catUpper = String(category).toUpperCase().trim();
+        if (Object.values(ExpenseCategory).includes(catUpper as any)) {
+          resolvedCategory = catUpper as ExpenseCategory;
+        } else if (catUpper === 'LOGISTICS' || catUpper === 'VENUE') {
+          resolvedCategory = ExpenseCategory.EQUIPMENT;
+        } else if (catUpper === 'REFRESHMENTS' || catUpper === 'FOOD') {
+          resolvedCategory = ExpenseCategory.FOOD_BEVERAGE;
+        } else if (catUpper === 'TECHNICAL') {
+          resolvedCategory = ExpenseCategory.EQUIPMENT;
+        } else if (catUpper === 'MARKETING' || catUpper === 'BANNERS') {
+          resolvedCategory = ExpenseCategory.MARKETING;
+        } else if (catUpper === 'MISCELLANEOUS') {
+          resolvedCategory = ExpenseCategory.MISC;
+        }
+      }
 
       const newClaim = await tx.expenseClaim.create({
         data: {

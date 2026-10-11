@@ -77,6 +77,7 @@ export const ReceiptOCRModal: React.FC = () => {
         category,
         amount: Number(amount),
         receiptUrl,
+        receipts: [{ fileUrl: receiptUrl, extractedAmount: Number(amount) }],
       });
 
       addToast({
