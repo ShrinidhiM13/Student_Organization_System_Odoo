@@ -247,19 +247,6 @@ model User {
   @@index([status])
 }
 
-model OtpCode {
-  id        String   @id @default(uuid())
-  email     String
-  code      String
-  type      OtpType  @default(SIGNUP)
-  expiresAt DateTime
-  consumed  Boolean  @default(false)
-  attempts  Int      @default(0)
-  createdAt DateTime @default(now())
-
-  @@index([email, type, consumed])
-}
-
 // -----------------------------------------------------------------------------
 // 2. Roles & History
 // -----------------------------------------------------------------------------

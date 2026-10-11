@@ -12,6 +12,7 @@ import {
   PaymentStatus,
   Role,
   EventAccessType,
+  NotificationType,
 } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
 import { sendEmail } from '../../config/mailer';
@@ -19,6 +20,8 @@ import { razorpay } from '../../config/razorpay';
 import { socketEvents } from '../../shared/websocket/socket';
 import { env } from '../../config/env';
 import crypto from 'crypto';
+import { cacheService } from '../../shared/services/cache.service';
+import { queueService } from '../../shared/services/queue.service';
 
 export class TicketingService {
   // Concurrency-safe ticket booking
@@ -142,6 +145,7 @@ export class TicketingService {
     if (updatedEvent) {
       socketEvents.emitEventSeatUpdate(eventId, updatedEvent.availableSeats, updatedEvent.totalCapacity);
     }
+    await cacheService.del('cache:events:*');
 
     // If payment required, create Razorpay order
     if (totalAmount > 0) {
@@ -300,6 +304,15 @@ export class TicketingService {
       `,
     });
 
+    await cacheService.del('cache:events:*');
+
+    await queueService.enqueueNotification({
+      userId: booking.userId,
+      title: 'Ticket Confirmed',
+      message: `Your booking for ${booking.event.title} is confirmed (Ref: ${booking.bookingReference}).`,
+      link: '/dashboard/member',
+    });
+
     return { success: true, booking: confirmedBooking };
   }
 
@@ -367,6 +380,13 @@ export class TicketingService {
           <p>We will automatically notify you by email as soon as a confirmed spot is released.</p>
         </div>
       `,
+    });
+
+    await queueService.enqueueNotification({
+      userId: entry.userId,
+      title: 'Joined Event Waitlist',
+      message: `You are at position #${nextPosition} on the waitlist for ${event.title}.`,
+      link: '/dashboard/member',
     });
 
     return {
@@ -450,7 +470,10 @@ export class TicketingService {
       return { nextWaitlisted: rescuedUser };
     });
 
-    // Notify cancelled user
+    // Invalidate event cache as seat counts shifted
+    await cacheService.del('cache:events:*');
+
+    // Notify cancelled user via email & in-app
     await sendEmail({
       to: booking.user.email,
       subject: `Cancellation Confirmed: ${booking.event.title}`,
@@ -462,6 +485,14 @@ export class TicketingService {
           <p>Your refund of ₹${booking.totalAmount} has been initiated.</p>
         </div>
       `,
+    });
+
+    await queueService.enqueueNotification({
+      userId: booking.userId,
+      title: 'Booking Cancelled',
+      message: `Your booking ${booking.bookingReference} for "${booking.event.title}" has been cancelled.`,
+      type: NotificationType.ALERT,
+      metadata: { bookingId: booking.id, eventId: booking.eventId },
     });
 
     // Seat Rescue: Notify waitlisted user that a seat opened up
@@ -479,6 +510,14 @@ export class TicketingService {
             </p>
           </div>
         `,
+      });
+
+      await queueService.enqueueNotification({
+        userId: result.nextWaitlisted.userId,
+        title: '🎉 Spot Available!',
+        message: `A ticket opened up for "${booking.event.title}". You have 15 minutes to claim it!`,
+        type: NotificationType.SUCCESS,
+        metadata: { eventId: booking.eventId, waitlistId: result.nextWaitlisted.id },
       });
     }
 

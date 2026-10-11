@@ -6,7 +6,7 @@ import { MerchandiseService } from '../modules/merchandise/merchandise.service';
 import { VerificationService } from '../modules/verification/verification.service';
 import { isRateLimitingEnabled, setRateLimitingEnabled } from '../shared/middlewares/rateLimiter';
 import { prisma } from '../config/prisma';
-import { Role, DeliveryType, ApplicationStatus, EventAccessType } from '@prisma/client';
+import { Role, DeliveryType, ApplicationStatus, EventAccessType, OtpType } from '@prisma/client';
 
 async function runTests() {
   console.log('====================================================');
@@ -47,16 +47,13 @@ async function runTests() {
     });
     assert(signupRes.email === testEmail, 'Signup generates pending user and dispatches OTP');
 
-    const otpRecord = await prisma.otpCode.findFirst({
-      where: { email: testEmail, consumed: false },
-      orderBy: { createdAt: 'desc' },
-    });
-    assert(!!otpRecord && otpRecord.code.length === 6, 'Generated 6-digit OTP in database');
+    assert(!!signupRes.otp && signupRes.otp.length === 6, 'Generated 6-digit OTP in Redis session');
 
     const verifyRes = await authService.verifyOtp({
       email: testEmail,
-      code: otpRecord!.code,
-      type: 'SIGNUP',
+      code: signupRes.otp,
+      sessionId: signupRes.sessionId,
+      type: OtpType.SIGNUP,
     });
     assert(verifyRes.user.isEmailVerified === true, 'OTP verification marks user account active & verified');
     assert(!!verifyRes.token, 'JWT access token issued upon OTP verification');

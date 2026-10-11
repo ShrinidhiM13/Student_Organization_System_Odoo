@@ -4,6 +4,8 @@ import { ClaimStatus, ExpenseCategory, Role, AdjustmentType, PaymentType, Paymen
 import { logAudit } from '../../shared/middlewares/audit';
 import crypto from 'crypto';
 import { env } from '../../config/env';
+import { cacheService } from '../../shared/services/cache.service';
+import { queueService } from '../../shared/services/queue.service';
 
 export class FinanceService {
   // OCR processing (DeepSeek API or fallback parser)
@@ -238,6 +240,15 @@ export class FinanceService {
       newState: { status: decision, rejectionReason },
     });
 
+    await cacheService.del('cache:finance:*');
+
+    await queueService.enqueueNotification({
+      userId: claim.userId,
+      title: 'Expense Claim Decision',
+      message: `Your expense claim of ₹${claim.amount} was ${decision.toLowerCase()}.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`,
+      link: '/dashboard/member',
+    });
+
     return updated;
   }
 
@@ -281,6 +292,15 @@ export class FinanceService {
       newState: { status: 'REIMBURSED', reimbursementRef },
     });
 
+    await cacheService.del('cache:finance:*');
+
+    await queueService.enqueueNotification({
+      userId: claim.userId,
+      title: 'Expense Claim Reimbursed',
+      message: `Your approved expense claim of ₹${claim.amount} has been reimbursed (Ref: ${reimbursementRef}).`,
+      link: '/dashboard/member',
+    });
+
     return updated;
   }
 
@@ -321,6 +341,7 @@ export class FinanceService {
       newState: { title: budget.title, allocatedAmount: budget.allocatedAmount },
     });
 
+    await cacheService.del('cache:finance:*');
     return budget;
   }
 
@@ -366,6 +387,7 @@ export class FinanceService {
       newState: data,
     });
 
+    await cacheService.del('cache:finance:*');
     return updated;
   }
 
@@ -401,6 +423,7 @@ export class FinanceService {
       previousState: { title: budget.title, allocatedAmount: budget.allocatedAmount },
     });
 
+    await cacheService.del('cache:finance:*');
     return { success: true, message: 'Budget deleted successfully' };
   }
 
@@ -445,6 +468,7 @@ export class FinanceService {
       newState: { name: sponsor.name, contributionAmount: sponsor.contributionAmount, receiptNumber },
     });
 
+    await cacheService.del('cache:finance:*');
     return sponsor;
   }
 
@@ -494,6 +518,7 @@ export class FinanceService {
       newState: { name: updated.name, contributionAmount: updated.contributionAmount },
     });
 
+    await cacheService.del('cache:finance:*');
     return updated;
   }
 
@@ -511,6 +536,7 @@ export class FinanceService {
       previousState: { name: existing.name, contributionAmount: existing.contributionAmount, receiptNumber: existing.receiptNumber },
     });
 
+    await cacheService.del('cache:finance:*');
     return { success: true, message: 'Sponsor record deleted successfully' };
   }
 
@@ -573,92 +599,95 @@ export class FinanceService {
       newState: { type: resolvedType, amount: data.amount, description: data.description },
     });
 
+    await cacheService.del('cache:finance:*');
     return adjustment;
   }
 
 
   // Comprehensive Financial Dashboard & Reporting
   async getFinancialOverview() {
-    // 1. Membership Dues
-    const membershipTotal = await prisma.paymentTransaction.aggregate({
-      where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.CAPTURED },
-      _sum: { amount: true },
+    return cacheService.remember('cache:finance:overview', 60, async () => {
+      // 1. Membership Dues
+      const membershipTotal = await prisma.paymentTransaction.aggregate({
+        where: { type: PaymentType.MEMBERSHIP, status: PaymentStatus.CAPTURED },
+        _sum: { amount: true },
+      });
+
+      // 2. Ticket Sales
+      const ticketTotal = await prisma.paymentTransaction.aggregate({
+        where: { type: PaymentType.EVENT_TICKET, status: PaymentStatus.CAPTURED },
+        _sum: { amount: true },
+      });
+
+      // 3. Merchandise Sales
+      const merchTotal = await prisma.paymentTransaction.aggregate({
+        where: { type: PaymentType.MERCHANDISE, status: PaymentStatus.CAPTURED },
+        _sum: { amount: true },
+      });
+
+      // 4. Fundraising Collections
+      const fundraisingTotal = await prisma.fundraisingContribution.aggregate({
+        _sum: { amount: true },
+      });
+
+      // 5. Sponsors
+      const sponsorTotal = await prisma.sponsor.aggregate({
+        _sum: { contributionAmount: true },
+      });
+
+      // 6. Manual Adjustments / Incomes
+      const adjustmentsTotal = await prisma.financialAdjustment.aggregate({
+        _sum: { amount: true },
+      });
+
+      // 7. Approved & Reimbursed Expenses
+      const expensesTotal = await prisma.expenseClaim.aggregate({
+        where: { status: { in: [ClaimStatus.APPROVED, ClaimStatus.REIMBURSED] } },
+        _sum: { amount: true },
+      });
+
+      // 8. Pending Claims
+      const pendingClaimsTotal = await prisma.expenseClaim.aggregate({
+        where: { status: ClaimStatus.PENDING },
+        _sum: { amount: true },
+      });
+
+      const duesRevenue = Number(membershipTotal._sum.amount || 0);
+      const ticketRevenue = Number(ticketTotal._sum.amount || 0);
+      const merchRevenue = Number(merchTotal._sum.amount || 0);
+      const fundraisingRevenue = Number(fundraisingTotal._sum.amount || 0);
+      const sponsorRevenue = Number(sponsorTotal._sum.contributionAmount || 0);
+      const manualRevenue = Number(adjustmentsTotal._sum.amount || 0);
+
+      const totalRevenue =
+        duesRevenue + ticketRevenue + merchRevenue + fundraisingRevenue + sponsorRevenue + manualRevenue;
+      const totalExpenses = Number(expensesTotal._sum.amount || 0);
+      const availableBalance = totalRevenue - totalExpenses;
+      const pendingReimbursements = Number(pendingClaimsTotal._sum.amount || 0);
+
+      // Business Rule: If expense > revenue show alert and suggest fundraising!
+      const isDeficit = totalExpenses > totalRevenue;
+      const deficitAlert = isDeficit
+        ? 'Alert: Club expenses exceed total revenue! Arrange fundraising events to balance club finances.'
+        : null;
+
+      return {
+        totalRevenue,
+        totalExpenses,
+        availableBalance,
+        pendingReimbursements,
+        revenueBreakdown: {
+          membershipDues: duesRevenue,
+          ticketSales: ticketRevenue,
+          merchandise: merchRevenue,
+          fundraising: fundraisingRevenue,
+          sponsorships: sponsorRevenue,
+          otherIncome: manualRevenue,
+        },
+        isDeficit,
+        deficitAlert,
+      };
     });
-
-    // 2. Ticket Sales
-    const ticketTotal = await prisma.paymentTransaction.aggregate({
-      where: { type: PaymentType.EVENT_TICKET, status: PaymentStatus.CAPTURED },
-      _sum: { amount: true },
-    });
-
-    // 3. Merchandise Sales
-    const merchTotal = await prisma.paymentTransaction.aggregate({
-      where: { type: PaymentType.MERCHANDISE, status: PaymentStatus.CAPTURED },
-      _sum: { amount: true },
-    });
-
-    // 4. Fundraising Collections
-    const fundraisingTotal = await prisma.fundraisingContribution.aggregate({
-      _sum: { amount: true },
-    });
-
-    // 5. Sponsors
-    const sponsorTotal = await prisma.sponsor.aggregate({
-      _sum: { contributionAmount: true },
-    });
-
-    // 6. Manual Adjustments / Incomes
-    const adjustmentsTotal = await prisma.financialAdjustment.aggregate({
-      _sum: { amount: true },
-    });
-
-    // 7. Approved & Reimbursed Expenses
-    const expensesTotal = await prisma.expenseClaim.aggregate({
-      where: { status: { in: [ClaimStatus.APPROVED, ClaimStatus.REIMBURSED] } },
-      _sum: { amount: true },
-    });
-
-    // 8. Pending Claims
-    const pendingClaimsTotal = await prisma.expenseClaim.aggregate({
-      where: { status: ClaimStatus.PENDING },
-      _sum: { amount: true },
-    });
-
-    const duesRevenue = Number(membershipTotal._sum.amount || 0);
-    const ticketRevenue = Number(ticketTotal._sum.amount || 0);
-    const merchRevenue = Number(merchTotal._sum.amount || 0);
-    const fundraisingRevenue = Number(fundraisingTotal._sum.amount || 0);
-    const sponsorRevenue = Number(sponsorTotal._sum.contributionAmount || 0);
-    const manualRevenue = Number(adjustmentsTotal._sum.amount || 0);
-
-    const totalRevenue =
-      duesRevenue + ticketRevenue + merchRevenue + fundraisingRevenue + sponsorRevenue + manualRevenue;
-    const totalExpenses = Number(expensesTotal._sum.amount || 0);
-    const availableBalance = totalRevenue - totalExpenses;
-    const pendingReimbursements = Number(pendingClaimsTotal._sum.amount || 0);
-
-    // Business Rule: If expense > revenue show alert and suggest fundraising!
-    const isDeficit = totalExpenses > totalRevenue;
-    const deficitAlert = isDeficit
-      ? 'Alert: Club expenses exceed total revenue! Arrange fundraising events to balance club finances.'
-      : null;
-
-    return {
-      totalRevenue,
-      totalExpenses,
-      availableBalance,
-      pendingReimbursements,
-      revenueBreakdown: {
-        membershipDues: duesRevenue,
-        ticketSales: ticketRevenue,
-        merchandise: merchRevenue,
-        fundraising: fundraisingRevenue,
-        sponsorships: sponsorRevenue,
-        otherIncome: manualRevenue,
-      },
-      isDeficit,
-      deficitAlert,
-    };
   }
 
   async listClaims(status?: ClaimStatus, userId?: string) {

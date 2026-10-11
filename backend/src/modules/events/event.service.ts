@@ -3,6 +3,8 @@ import { BadRequestError, NotFoundError, ForbiddenError } from '../../shared/err
 import { EventAccessType, EventStatus, Role, TaskPriority, TaskStatus, AssignmentStatus } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
 import { socketEvents } from '../../shared/websocket/socket';
+import { cacheService } from '../../shared/services/cache.service';
+import { queueService } from '../../shared/services/queue.service';
 
 export class EventService {
   async listEvents(filters?: {
@@ -11,66 +13,74 @@ export class EventService {
     search?: string;
     isArchived?: boolean;
   }) {
-    const where: any = {
-      isArchived: filters?.isArchived ?? false,
-    };
-    if (filters?.status) where.status = filters.status;
-    if (filters?.accessType) where.accessType = filters.accessType;
-    if (filters?.search) {
-      where.OR = [
-        { title: { contains: filters.search } },
-        { description: { contains: filters.search } },
-      ];
-    }
+    const cacheKey = `cache:events:list:${filters?.status || 'all'}:${filters?.accessType || 'all'}:${filters?.search ? encodeURIComponent(filters.search) : ''}:${filters?.isArchived ? '1' : '0'}`;
 
-    return prisma.event.findMany({
-      where,
-      include: {
-        assignedHeads: {
-          include: { user: { select: { id: true, name: true, email: true, phone: true } } },
-        },
-        sponsors: true,
-        _count: {
-          select: {
-            tickets: true,
-            waitlist: { where: { status: 'WAITING' } },
-            assignedVolunteers: true,
+    return cacheService.remember(cacheKey, 180, async () => {
+      const where: any = {
+        isArchived: filters?.isArchived ?? false,
+      };
+      if (filters?.status) where.status = filters.status;
+      if (filters?.accessType) where.accessType = filters.accessType;
+      if (filters?.search) {
+        where.OR = [
+          { title: { contains: filters.search } },
+          { description: { contains: filters.search } },
+        ];
+      }
+
+      return prisma.event.findMany({
+        where,
+        include: {
+          assignedHeads: {
+            include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+          },
+          sponsors: true,
+          _count: {
+            select: {
+              tickets: true,
+              waitlist: { where: { status: 'WAITING' } },
+              assignedVolunteers: true,
+            },
           },
         },
-      },
-      orderBy: { startDate: 'asc' },
+        orderBy: { startDate: 'asc' },
+      });
     });
   }
 
   async getEventById(eventId: string) {
-    const event = await prisma.event.findUnique({
-      where: { id: eventId },
-      include: {
-        assignedHeads: {
-          include: { user: { select: { id: true, name: true, email: true, phone: true } } },
-        },
-        assignedVolunteers: {
-          include: { user: { select: { id: true, name: true, email: true, phone: true } } },
-        },
-        tasks: {
-          include: {
-            assignedTo: { select: { id: true, name: true, email: true } },
-            createdBy: { select: { id: true, name: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-        },
-        sponsors: true,
-        _count: {
-          select: {
-            tickets: true,
-            waitlist: { where: { status: 'WAITING' } },
-          },
-        },
-      },
-    });
+    const cacheKey = `cache:events:detail:${eventId}`;
 
-    if (!event) throw new NotFoundError('Event not found');
-    return event;
+    return cacheService.remember(cacheKey, 180, async () => {
+      const event = await prisma.event.findUnique({
+        where: { id: eventId },
+        include: {
+          assignedHeads: {
+            include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+          },
+          assignedVolunteers: {
+            include: { user: { select: { id: true, name: true, email: true, phone: true } } },
+          },
+          tasks: {
+            include: {
+              assignedTo: { select: { id: true, name: true, email: true } },
+              createdBy: { select: { id: true, name: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+          },
+          sponsors: true,
+          _count: {
+            select: {
+              tickets: true,
+              waitlist: { where: { status: 'WAITING' } },
+            },
+          },
+        },
+      });
+
+      if (!event) throw new NotFoundError('Event not found');
+      return event;
+    });
   }
 
   async createEvent(
@@ -147,6 +157,7 @@ export class EventService {
       newState: { title: event.title, totalCapacity: event.totalCapacity },
     });
 
+    await cacheService.del('cache:events:*');
     socketEvents.emitDashboardRefresh('events');
     return event;
   }
@@ -193,6 +204,7 @@ export class EventService {
       newState: data,
     });
 
+    await cacheService.del('cache:events:*');
     return updated;
   }
 
@@ -230,6 +242,14 @@ export class EventService {
       newState: { targetUserId },
     });
 
+    await queueService.enqueueNotification({
+      userId: targetUserId,
+      title: 'Event Head Assignment',
+      message: `You were assigned as Event Head for ${event.title}`,
+      link: `/dashboard/event-head`,
+    });
+
+    await cacheService.del('cache:events:*');
     return assignment;
   }
 
@@ -403,6 +423,7 @@ export class EventService {
       reason: reason || 'Event cancelled by Club President. Historical audit and bookings preserved.',
     });
 
+    await cacheService.del('cache:events:*');
     return {
       event: updated,
       message: 'Event marked as CANCELLED. Historical details and ticket ledger preserved.',
@@ -427,6 +448,7 @@ export class EventService {
       reason: 'Event archived / soft-deleted by Club President.',
     });
 
+    await cacheService.del('cache:events:*');
     return {
       event: updated,
       message: 'Event archived successfully. Historical reporting data preserved.',

@@ -1,4 +1,4 @@
-import { prisma } from '../../config/prisma';
+import { queueService } from '../services/queue.service';
 
 export async function logAudit({
   actorId,
@@ -19,20 +19,14 @@ export async function logAudit({
   ipAddress?: string;
   reason?: string;
 }) {
-  try {
-    await prisma.auditLog.create({
-      data: {
-        actorId,
-        action,
-        entityType,
-        entityId,
-        previousState: previousState ? JSON.parse(JSON.stringify(previousState)) : undefined,
-        newState: newState ? JSON.parse(JSON.stringify(newState)) : undefined,
-        ipAddress,
-        reason,
-      },
-    });
-  } catch (err: any) {
-    console.error('[Audit Log Error]: Failed to write audit log:', err.message);
-  }
+  await queueService.enqueueAuditLog({
+    actorId,
+    action,
+    entityType,
+    entityId,
+    previousState,
+    newState,
+    ipAddress,
+    reason,
+  });
 }

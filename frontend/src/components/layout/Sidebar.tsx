@@ -30,6 +30,7 @@ import {
   ListTodo,
   Ticket
 } from 'lucide-react';
+import { NotificationBell } from '../common/NotificationBell';
 
 interface NavItem {
   id: string;
@@ -303,14 +304,17 @@ export const Sidebar: React.FC = () => {
                 </div>
               </button>
 
-              {/* Collapse Icon Button */}
-              <button
-                onClick={toggleCollapse}
-                title="Collapse sidebar"
-                className="p-1.5 rounded-lg text-[#555555] hover:text-black hover:bg-black/5 transition-colors border border-transparent hover:border-black/10"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
+              {/* Header Right Actions */}
+              <div className="flex items-center gap-1">
+                <NotificationBell />
+                <button
+                  onClick={toggleCollapse}
+                  title="Collapse sidebar"
+                  className="p-1.5 rounded-lg text-[#555555] hover:text-black hover:bg-black/5 transition-colors border border-transparent hover:border-black/10"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-col items-center pt-5 pb-3 gap-2.5 border-b border-black/5 shrink-0">
@@ -327,6 +331,8 @@ export const Sidebar: React.FC = () => {
                   className="w-full h-full object-contain p-0.5"
                 />
               </button>
+
+              <NotificationBell isCollapsed={true} />
 
               {/* Expand Icon Button */}
               <button
@@ -610,6 +616,7 @@ export const Sidebar: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-2">
+          {isAuthenticated && <NotificationBell />}
           {!isAuthenticated ? (
             <button
               onClick={() => openAuthModal('login')}

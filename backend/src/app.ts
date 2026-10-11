@@ -17,6 +17,7 @@ import financeRoutes from './modules/finance/finance.routes';
 import contentRoutes from './modules/content/content.routes';
 import handoverRoutes from './modules/handover/handover.routes';
 import uploadRoutes from './modules/upload/upload.routes';
+import notificationRoutes from './modules/notifications/notification.routes';
 
 import path from 'path';
 import cookieParser from 'cookie-parser';
@@ -76,6 +77,7 @@ app.use('/api/finance', financeRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api/handover', handoverRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 handler
 app.use((req, res) => {

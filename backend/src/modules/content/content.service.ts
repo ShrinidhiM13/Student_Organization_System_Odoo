@@ -1,8 +1,10 @@
 import { prisma } from '../../config/prisma';
 import { BadRequestError, NotFoundError } from '../../shared/errors/AppError';
-import { AudienceType, BlogStatus, EventAccessType, Role } from '@prisma/client';
+import { AudienceType, BlogStatus, EventAccessType, Role, NotificationType } from '@prisma/client';
 import { logAudit } from '../../shared/middlewares/audit';
 import { sendEmail } from '../../config/mailer';
+import { cacheService } from '../../shared/services/cache.service';
+import { queueService } from '../../shared/services/queue.service';
 
 export class ContentService {
   // --- Announcements ---
@@ -13,22 +15,26 @@ export class ContentService {
       userRoles?.includes('TREASURER') ||
       userRoles?.includes('EVENT_HEAD');
 
-    const allowedAudiences: AudienceType[] = [AudienceType.ALL];
-    if (isMember) allowedAudiences.push(AudienceType.MEMBERS_ONLY);
-    if (isLeader) allowedAudiences.push(AudienceType.INTERNAL_LEADERSHIP);
-    if (eventId) allowedAudiences.push(AudienceType.EVENT_PARTICIPANTS);
+    const cacheKey = `cache:announcements:list:${isLeader ? 'leader' : isMember ? 'member' : 'public'}:${eventId || 'all'}`;
 
-    return prisma.announcement.findMany({
-      where: {
-        ...(isLeader ? {} : { isPublished: true }),
-        targetAudience: isLeader ? undefined : { in: allowedAudiences },
-        eventId: eventId ? eventId : undefined,
-      },
-      include: {
-        createdBy: { select: { id: true, name: true, primaryRole: true } },
-        event: { select: { id: true, title: true } },
-      },
-      orderBy: { createdAt: 'desc' },
+    return cacheService.remember(cacheKey, 180, async () => {
+      const allowedAudiences: AudienceType[] = [AudienceType.ALL];
+      if (isMember) allowedAudiences.push(AudienceType.MEMBERS_ONLY);
+      if (isLeader) allowedAudiences.push(AudienceType.INTERNAL_LEADERSHIP);
+      if (eventId) allowedAudiences.push(AudienceType.EVENT_PARTICIPANTS);
+
+      return prisma.announcement.findMany({
+        where: {
+          ...(isLeader ? {} : { isPublished: true }),
+          targetAudience: isLeader ? undefined : { in: allowedAudiences },
+          eventId: eventId ? eventId : undefined,
+        },
+        include: {
+          createdBy: { select: { id: true, name: true, primaryRole: true } },
+          event: { select: { id: true, title: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
     });
   }
 
@@ -116,6 +122,7 @@ export class ContentService {
       }
     }
 
+    await cacheService.del('cache:announcements:*');
     return announcement;
   }
 
@@ -202,6 +209,7 @@ export class ContentService {
       }
     }
 
+    await cacheService.del('cache:announcements:*');
     return updated;
   }
 
@@ -219,6 +227,7 @@ export class ContentService {
       previousState: { title: existing.title },
     });
 
+    await cacheService.del('cache:announcements:*');
     return { success: true, message: 'Announcement deleted successfully' };
   }
 

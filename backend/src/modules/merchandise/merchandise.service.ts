@@ -16,35 +16,45 @@ import { logAudit } from '../../shared/middlewares/audit';
 import { razorpay } from '../../config/razorpay';
 import { env } from '../../config/env';
 import crypto from 'crypto';
+import { cacheService } from '../../shared/services/cache.service';
+import { queueService } from '../../shared/services/queue.service';
 
 export class MerchandiseService {
   async listProducts(includeArchived = false, isMember = false) {
-    const where: any = {
-      isArchived: includeArchived ? undefined : false,
-    };
-    if (!isMember) {
-      // Non-members only see non-members-only products
-      where.isMembersOnly = false;
-    }
+    const cacheKey = `cache:merchandise:list:${includeArchived ? '1' : '0'}:${isMember ? '1' : '0'}`;
 
-    return prisma.merchandiseProduct.findMany({
-      where,
-      include: {
-        variants: {
-          orderBy: { size: 'asc' },
+    return cacheService.remember(cacheKey, 180, async () => {
+      const where: any = {
+        isArchived: includeArchived ? undefined : false,
+      };
+      if (!isMember) {
+        // Non-members only see non-members-only products
+        where.isMembersOnly = false;
+      }
+
+      return prisma.merchandiseProduct.findMany({
+        where,
+        include: {
+          variants: {
+            orderBy: { size: 'asc' },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'desc' },
+      });
     });
   }
 
   async getProductById(id: string) {
-    const product = await prisma.merchandiseProduct.findUnique({
-      where: { id },
-      include: { variants: true },
+    const cacheKey = `cache:merchandise:item:${id}`;
+
+    return cacheService.remember(cacheKey, 180, async () => {
+      const product = await prisma.merchandiseProduct.findUnique({
+        where: { id },
+        include: { variants: true },
+      });
+      if (!product) throw new NotFoundError('Product not found');
+      return product;
     });
-    if (!product) throw new NotFoundError('Product not found');
-    return product;
   }
 
   async createProduct(data: {
@@ -74,6 +84,7 @@ export class MerchandiseService {
       include: { variants: true },
     });
 
+    await cacheService.del('cache:merchandise:*');
     return product;
   }
 
@@ -104,7 +115,7 @@ export class MerchandiseService {
       });
     }
 
-    return prisma.merchandiseProduct.update({
+    const updated = await prisma.merchandiseProduct.update({
       where: { id },
       data: {
         ...(data.name !== undefined && { name: data.name }),
@@ -115,12 +126,16 @@ export class MerchandiseService {
       },
       include: { variants: true },
     });
+
+    await cacheService.del('cache:merchandise:*');
+    return updated;
   }
 
   async deleteProduct(id: string) {
     const exists = await prisma.merchandiseProduct.findUnique({ where: { id } });
     if (!exists) throw new NotFoundError('Product not found');
     await prisma.merchandiseProduct.update({ where: { id }, data: { isArchived: true } });
+    await cacheService.del('cache:merchandise:*');
   }
 
   // Create Merchandise Order with Concurrency Protection
@@ -387,20 +402,43 @@ export class MerchandiseService {
 
   // Admin / Executive: Update order status for processing & fulfillment
   async updateOrderStatus(orderId: string, status: OrderStatus, updatedById: string) {
-    const updated = await prisma.merchandiseOrder.update({
-      where: { id: orderId },
-      data: {
-        status,
-        ...(status === OrderStatus.COLLECTED ? { collectedAt: new Date() } : {}),
-      },
-      include: {
-        user: { select: { id: true, name: true, email: true } },
-        items: {
-          include: {
-            variant: { include: { product: true } },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.merchandiseOrder.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!existing) throw new NotFoundError('Order not found');
+
+      // Transactional recovery rollback: If order is cancelled or refunded, restore variant stock
+      if (
+        (status === OrderStatus.CANCELLED || status === OrderStatus.REFUNDED) &&
+        existing.status !== OrderStatus.CANCELLED &&
+        existing.status !== OrderStatus.REFUNDED
+      ) {
+        for (const item of existing.items) {
+          await tx.$executeRawUnsafe(
+            'UPDATE `MerchandiseVariant` SET `stockQuantity` = `stockQuantity` + ? WHERE `id` = ?',
+            item.quantity,
+            item.variantId
+          );
+        }
+      }
+
+      return tx.merchandiseOrder.update({
+        where: { id: orderId },
+        data: {
+          status,
+          ...(status === OrderStatus.COLLECTED ? { collectedAt: new Date() } : {}),
+        },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          items: {
+            include: {
+              variant: { include: { product: true } },
+            },
           },
         },
-      },
+      });
     });
 
     await logAudit({
@@ -409,6 +447,16 @@ export class MerchandiseService {
       entityType: 'MerchandiseOrder',
       entityId: orderId,
       newState: { status },
+    });
+
+    await cacheService.del('cache:merchandise:*');
+
+    // Notify user of order progress asynchronously
+    await queueService.enqueueNotification({
+      userId: updated.userId,
+      title: 'Order Status Updated',
+      message: `Your merchandise order ${updated.orderNumber} is now ${status.replace(/_/g, ' ')}.`,
+      link: '/dashboard/member',
     });
 
     return updated;

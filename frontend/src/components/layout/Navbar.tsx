@@ -13,6 +13,7 @@ import {
   UserCheck,
   Award
 } from 'lucide-react';
+import { NotificationBell } from '../common/NotificationBell';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, activeRole, switchActiveRole, logout } = useAuthStore();
@@ -178,6 +179,9 @@ export const Navbar: React.FC = () => {
                 <LayoutDashboard className="w-3.5 h-3.5" />
                 Dashboard
               </button>
+
+              {/* Notification Bell */}
+              <NotificationBell />
 
               {/* User Avatar Menu */}
               <div className="relative">
