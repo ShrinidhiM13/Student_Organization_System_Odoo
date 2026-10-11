@@ -8,6 +8,8 @@ const controller = new EventController();
 
 // Public / Discovery
 router.get('/', optionalAuth, controller.listEvents);
+router.get('/eligible-heads', requirePresident, controller.getEligibleHeads);
+router.get('/eligible-volunteers', requireAuth, requireEventHead('eventId'), controller.getEligibleVolunteers);
 router.get('/:id', optionalAuth, controller.getEvent);
 
 // Protected routes
@@ -30,10 +32,10 @@ router.post('/:id/volunteer', controller.volunteer);
 router.post('/:id/volunteer-apply', controller.volunteer);
 
 // Tasks management
-router.get('/:id/tasks', controller.getTasks);
+router.get('/:id/tasks', requireEventHead('id'), controller.getTasks);
 router.post('/:id/tasks', requireEventHead('id'), controller.createTask);
 router.put('/:id/tasks/:taskId', requireEventHead('id'), controller.updateTask);
-router.patch('/:id/tasks/:taskId/status', controller.updateTaskStatus);
+router.patch('/:id/tasks/:taskId/status', requireEventHead('id'), controller.updateTaskStatus);
 router.delete('/:id/tasks/:taskId', requireEventHead('id'), controller.deleteTask);
 
 // Participant roster with phone numbers for assigned Event Head & President
