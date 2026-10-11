@@ -8,7 +8,7 @@
 - **Decision:** MySQL with Prisma ORM.
 - **Rationale:** Explicit requirement. Provides strong relational schema integrity, foreign keys, transaction support (`prisma.$transaction`), and type safety.
 - **Monetary Storage:** Use `Decimal(10, 2)` for all monetary fields (fees, ticket prices, product prices, expenses, budgets, collections) to prevent floating-point inaccuracies.
-
+   
 ## 3. Role & Identity Separation
 - **Decision:** Split user authentication/identity (`User`) from assigned roles (`RoleAssignment`) and active membership status (`MembershipSubscription`).
 - **Rationale:** A user's identity is permanent. Roles can change (e.g., Member promoted to Event Head or Volunteer) without creating duplicate accounts or erasing historical data (such as past purchases, event registrations, or expense claims).
