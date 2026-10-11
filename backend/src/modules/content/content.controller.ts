@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { ContentService } from './content.service';
 import { sendSuccess } from '../../shared/utils/response';
+import { prisma } from '../../config/prisma';
+import { ForbiddenError, NotFoundError } from '../../shared/errors/AppError';
+import { Role } from '@prisma/client';
 
 const service = new ContentService();
 
@@ -19,6 +22,26 @@ export class ContentController {
 
   async createAnnouncement(req: Request, res: Response, next: NextFunction) {
     try {
+      const isPresident = req.user!.roles.includes(Role.PRESIDENT);
+      const isEventHead = req.user!.roles.includes(Role.EVENT_HEAD);
+
+      if (!isPresident && isEventHead) {
+        if (!req.body.eventId) {
+          throw new ForbiddenError('Event Heads can only publish announcements for assigned events');
+        }
+        const isAssigned = await prisma.eventHeadAssignment.findUnique({
+          where: {
+            eventId_userId: {
+              eventId: req.body.eventId,
+              userId: req.user!.id,
+            },
+          },
+        });
+        if (!isAssigned) {
+          throw new ForbiddenError('You are not assigned as Event Head for this event');
+        }
+      }
+
       const announcement = await service.createAnnouncement({
         ...req.body,
         createdById: req.user!.id,
@@ -31,6 +54,29 @@ export class ContentController {
 
   async updateAnnouncement(req: Request, res: Response, next: NextFunction) {
     try {
+      const isPresident = req.user!.roles.includes(Role.PRESIDENT);
+      const isEventHead = req.user!.roles.includes(Role.EVENT_HEAD);
+
+      if (!isPresident && isEventHead) {
+        const existing = await prisma.announcement.findUnique({
+          where: { id: req.params.id as string },
+        });
+        if (!existing || !existing.eventId) {
+          throw new ForbiddenError('You do not have permission to modify this announcement');
+        }
+        const isAssigned = await prisma.eventHeadAssignment.findUnique({
+          where: {
+            eventId_userId: {
+              eventId: existing.eventId,
+              userId: req.user!.id,
+            },
+          },
+        });
+        if (!isAssigned) {
+          throw new ForbiddenError('You are not assigned as Event Head for this event');
+        }
+      }
+
       const announcement = await service.updateAnnouncement(
         req.params.id as string,
         req.body,
@@ -44,6 +90,29 @@ export class ContentController {
 
   async deleteAnnouncement(req: Request, res: Response, next: NextFunction) {
     try {
+      const isPresident = req.user!.roles.includes(Role.PRESIDENT);
+      const isEventHead = req.user!.roles.includes(Role.EVENT_HEAD);
+
+      if (!isPresident && isEventHead) {
+        const existing = await prisma.announcement.findUnique({
+          where: { id: req.params.id as string },
+        });
+        if (!existing || !existing.eventId) {
+          throw new ForbiddenError('You do not have permission to delete this announcement');
+        }
+        const isAssigned = await prisma.eventHeadAssignment.findUnique({
+          where: {
+            eventId_userId: {
+              eventId: existing.eventId,
+              userId: req.user!.id,
+            },
+          },
+        });
+        if (!isAssigned) {
+          throw new ForbiddenError('You are not assigned as Event Head for this event');
+        }
+      }
+
       const result = await service.deleteAnnouncement(req.params.id as string, req.user!.id);
       return sendSuccess({ res, data: result, message: 'Announcement deleted successfully' });
     } catch (err) {

@@ -92,6 +92,39 @@ export function requireEventHead(eventIdParam = 'eventId') {
   };
 }
 
+export function requireCampaignHead(campaignIdParam = 'id') {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Authentication required');
+      }
+
+      // President has full administrative rights
+      if (req.user.roles.includes(Role.PRESIDENT)) {
+        return next();
+      }
+
+      const campaignId = req.params[campaignIdParam] || req.body.campaignId;
+      if (!campaignId) {
+        throw new ForbiddenError('Campaign ID required to verify permissions');
+      }
+
+      const campaign = await prisma.fundraisingCampaign.findUnique({
+        where: { id: campaignId },
+        select: { headUserId: true },
+      });
+
+      if (!campaign || campaign.headUserId !== req.user.id) {
+        throw new ForbiddenError('You are not assigned as Head for this fundraising campaign');
+      }
+
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 export function requireActiveMember() {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {

@@ -690,11 +690,12 @@ export class FinanceService {
     });
   }
 
-  async listClaims(status?: ClaimStatus, userId?: string) {
+  async listClaims(status?: ClaimStatus, userId?: string, eventId?: string) {
     return prisma.expenseClaim.findMany({
       where: {
         status: status ? status : undefined,
         userId: userId ? userId : undefined,
+        eventId: eventId ? eventId : undefined,
       },
       include: {
         user: { select: { id: true, name: true, email: true } },

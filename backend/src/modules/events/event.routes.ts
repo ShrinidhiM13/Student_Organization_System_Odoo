@@ -24,8 +24,8 @@ router.patch('/:id', requireEventHead('id'), controller.updateEvent);
 router.put('/:id', requireEventHead('id'), controller.updateEvent);
 
 // Volunteer management
-router.post('/:id/volunteers/assign', requirePresident, controller.assignVolunteer);
-router.delete('/:id/volunteers/:userId', requirePresident, controller.removeVolunteer);
+router.post('/:id/volunteers/assign', requireEventHead('id'), controller.assignVolunteer);
+router.delete('/:id/volunteers/:userId', requireEventHead('id'), controller.removeVolunteer);
 router.post('/:id/volunteer', controller.volunteer);
 router.post('/:id/volunteer-apply', controller.volunteer);
 

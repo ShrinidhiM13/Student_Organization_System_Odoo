@@ -78,7 +78,8 @@ export class FinanceController {
     try {
       const status = req.query.status as ClaimStatus | undefined;
       const myOnly = req.query.my === 'true';
-      const claims = await service.listClaims(status, myOnly ? req.user!.id : undefined);
+      const eventId = req.query.eventId as string | undefined;
+      const claims = await service.listClaims(status, myOnly ? req.user!.id : undefined, eventId);
       return sendSuccess({ res, data: claims, message: 'Expense claims retrieved' });
     } catch (err) {
       return next(err);
