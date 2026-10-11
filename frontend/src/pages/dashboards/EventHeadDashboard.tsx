@@ -37,12 +37,21 @@ import {
 
 export const EventHeadDashboard: React.FC = () => {
   const { user } = useAuthStore();
-  const { addToast } = useUIStore();
+  const { activeTab: globalTab, setActiveTab: setGlobalTab, setEventHeadStats, addToast } = useUIStore();
 
-  // Navigation Sub-tab
-  const [activeTab, setActiveTab] = useState<
-    'checkin' | 'details' | 'tasks' | 'fundraising' | 'announcements' | 'expenses'
-  >('checkin');
+  // Navigation Sub-tab synced with sidebar uiStore
+  const activeTab: 'checkin' | 'details' | 'tasks' | 'fundraising' | 'announcements' | 'expenses' = useMemo(() => {
+    if (globalTab === 'details') return 'details';
+    if (globalTab === 'tasks') return 'tasks';
+    if (globalTab === 'fundraising') return 'fundraising';
+    if (globalTab === 'announcements') return 'announcements';
+    if (globalTab === 'expenses') return 'expenses';
+    return 'checkin';
+  }, [globalTab]);
+
+  const setActiveTab = (tab: 'checkin' | 'details' | 'tasks' | 'fundraising' | 'announcements' | 'expenses') => {
+    setGlobalTab(tab);
+  };
 
   // Core Data State
   const [events, setEvents] = useState<any[]>([]);
@@ -224,6 +233,15 @@ export const EventHeadDashboard: React.FC = () => {
     fetchEvents();
     fetchCampaigns();
   }, []);
+
+  useEffect(() => {
+    if (setEventHeadStats) {
+      setEventHeadStats({
+        taskCount: tasks.length,
+        claimCount: eventClaims.length,
+      });
+    }
+  }, [tasks.length, eventClaims.length, setEventHeadStats]);
 
   // Filtered Attendees list
   const filteredAttendees = useMemo(() => {
@@ -730,80 +748,69 @@ export const EventHeadDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* ================= 3. MODULAR SUB-NAVIGATION TABS ================= */}
-      <div className="border-b border-neutral-200 overflow-x-auto scrollbar-none">
-        <div className="flex items-center gap-2 min-w-max pb-1">
-          <button
-            onClick={() => setActiveTab('checkin')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'checkin'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            <QrCode className="w-4 h-4" />
-            Attendance & QR Scanner
-          </button>
+      {/* ================= 3. ACTIVE VIEW HEADER ================= */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-neutral-200 gap-2.5">
+        <div className="flex items-center gap-2 text-xs text-neutral-500 font-medium">
+          <span className="font-semibold text-neutral-400">Event Operations</span>
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-300 shrink-0" />
+          <span className="font-bold text-neutral-900 text-sm flex items-center gap-2">
+            {activeTab === 'checkin' && (
+              <>
+                <QrCode className="w-4 h-4 text-neutral-900" /> Attendance & QR Scanner
+              </>
+            )}
+            {activeTab === 'details' && (
+              <>
+                <Calendar className="w-4 h-4 text-neutral-900" /> Event Details & Schedule
+              </>
+            )}
+            {activeTab === 'tasks' && (
+              <>
+                <ListTodo className="w-4 h-4 text-neutral-900" /> Volunteer Crew & Duties
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-800">
+                  {tasks.length}
+                </span>
+              </>
+            )}
+            {activeTab === 'fundraising' && (
+              <>
+                <HeartHandshake className="w-4 h-4 text-neutral-900" /> Fundraising & Invoices
+              </>
+            )}
+            {activeTab === 'announcements' && (
+              <>
+                <Megaphone className="w-4 h-4 text-neutral-900" /> Bulletins & Participant Mailer
+              </>
+            )}
+            {activeTab === 'expenses' && (
+              <>
+                <Receipt className="w-4 h-4 text-neutral-900" /> Expense Claims
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-800">
+                  {eventClaims.length}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
 
-          <button
-            onClick={() => setActiveTab('details')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'details'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
+        {/* Responsive quick navigation selector */}
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <label htmlFor="eh-quick-nav" className="text-[11px] font-semibold text-neutral-400 hidden sm:inline">
+            Active Module:
+          </label>
+          <select
+            id="eh-quick-nav"
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value as any)}
+            className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-900 transition-colors shadow-2xs"
           >
-            <Calendar className="w-4 h-4" />
-            Event Details & Schedule
-          </button>
-
-          <button
-            onClick={() => setActiveTab('tasks')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'tasks'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            <ListTodo className="w-4 h-4" />
-            Volunteer Crew & Duties ({tasks.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('fundraising')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'fundraising'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            <HeartHandshake className="w-4 h-4" />
-            Fundraising & Invoices
-          </button>
-
-          <button
-            onClick={() => setActiveTab('announcements')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'announcements'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            <Megaphone className="w-4 h-4" />
-            Bulletins & Participant Mailer
-          </button>
-
-          <button
-            onClick={() => setActiveTab('expenses')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'expenses'
-                ? 'bg-neutral-900 text-white shadow-xs'
-                : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            <Receipt className="w-4 h-4" />
-            Expense Claims ({eventClaims.length})
-          </button>
+            <option value="checkin">Attendance & QR Scanner</option>
+            <option value="details">Event Details & Schedule</option>
+            <option value="tasks">Volunteer Crew & Duties ({tasks.length})</option>
+            <option value="fundraising">Fundraising & Invoices</option>
+            <option value="announcements">Bulletins & Participant Mailer</option>
+            <option value="expenses">Expense Claims ({eventClaims.length})</option>
+          </select>
         </div>
       </div>
 

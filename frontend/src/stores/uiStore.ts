@@ -38,6 +38,10 @@ interface UIState {
   membershipPlanModalOpen: boolean;
   setMembershipPlanModalOpen: (open: boolean) => void;
 
+  // Event Head dynamic stats for sidebar
+  eventHeadStats?: { taskCount?: number; claimCount?: number };
+  setEventHeadStats: (stats: { taskCount?: number; claimCount?: number }) => void;
+
   // Toasts
   toasts: ToastMessage[];
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -47,6 +51,9 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   activeTab: 'events',
   setActiveTab: (tab) => set({ activeTab: tab }),
+
+  eventHeadStats: undefined,
+  setEventHeadStats: (stats) => set({ eventHeadStats: stats }),
 
   authModalOpen: false,
   authModalMode: 'login',
