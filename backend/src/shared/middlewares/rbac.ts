@@ -67,7 +67,11 @@ export function requireEventHead(eventIdParam = 'eventId') {
         return next();
       }
 
-      const eventId = req.params[eventIdParam] || req.body.eventId;
+      const eventId =
+        req.params[eventIdParam] ||
+        req.body?.eventId ||
+        (req.query?.[eventIdParam] as string) ||
+        (req.query?.eventId as string);
       if (!eventId) {
         throw new ForbiddenError('Event ID required to verify Event Head permissions');
       }
@@ -104,7 +108,11 @@ export function requireCampaignHead(campaignIdParam = 'id') {
         return next();
       }
 
-      const campaignId = req.params[campaignIdParam] || req.body.campaignId;
+      const campaignId =
+        req.params[campaignIdParam] ||
+        req.body?.campaignId ||
+        (req.query?.[campaignIdParam] as string) ||
+        (req.query?.campaignId as string);
       if (!campaignId) {
         throw new ForbiddenError('Campaign ID required to verify permissions');
       }

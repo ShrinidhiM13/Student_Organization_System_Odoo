@@ -158,4 +158,23 @@ export class EventController {
       return next(err);
     }
   }
+
+  async getEligibleHeads(req: Request, res: Response, next: NextFunction) {
+    try {
+      const heads = await service.getEligibleHeads();
+      return sendSuccess({ res, data: heads, message: 'Eligible heads retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getEligibleVolunteers(req: Request, res: Response, next: NextFunction) {
+    try {
+      const eventId = (req.query.eventId || req.params.id || req.params.eventId) as string | undefined;
+      const volunteers = await service.getEligibleVolunteers(eventId);
+      return sendSuccess({ res, data: volunteers, message: 'Eligible volunteers retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

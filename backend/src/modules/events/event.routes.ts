@@ -8,8 +8,9 @@ const controller = new EventController();
 
 // Public / Discovery
 router.get('/', optionalAuth, controller.listEvents);
-router.get('/eligible-heads', requirePresident, controller.getEligibleHeads);
+router.get('/eligible-heads', requireAuth, requirePresident, controller.getEligibleHeads);
 router.get('/eligible-volunteers', requireAuth, requireEventHead('eventId'), controller.getEligibleVolunteers);
+router.get('/:id/eligible-volunteers', requireAuth, requireEventHead('id'), controller.getEligibleVolunteers);
 router.get('/:id', optionalAuth, controller.getEvent);
 
 // Protected routes

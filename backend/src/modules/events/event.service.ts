@@ -504,4 +504,46 @@ export class EventService {
 
     return { message: 'Volunteer removed from event successfully' };
   }
+
+  // Eligible heads (Active users with EVENT_HEAD, MEMBER, or PRESIDENT roles)
+  async getEligibleHeads() {
+    return prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { primaryRole: { in: [Role.EVENT_HEAD, Role.MEMBER, Role.PRESIDENT] } },
+          { roleAssignments: { some: { role: { in: [Role.EVENT_HEAD, Role.MEMBER, Role.PRESIDENT] }, isActive: true } } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        primaryRole: true,
+        phone: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  // Eligible volunteers (Active users with VOLUNTEER or MEMBER roles)
+  async getEligibleVolunteers(eventId?: string) {
+    return prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { primaryRole: { in: [Role.VOLUNTEER, Role.MEMBER] } },
+          { roleAssignments: { some: { role: { in: [Role.VOLUNTEER, Role.MEMBER] }, isActive: true } } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        primaryRole: true,
+        phone: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
 }

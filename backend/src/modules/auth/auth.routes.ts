@@ -17,6 +17,7 @@ const router = Router();
 const controller = new AuthController();
 
 router.post('/signup', authRateLimiter, validate(signupSchema), controller.signup);
+router.post('/register', authRateLimiter, validate(signupSchema), controller.signup);
 router.post('/verify-otp', authRateLimiter, validate(verifyOtpSchema), controller.verifyOtp);
 router.post('/resend-otp', authRateLimiter, validate(resendOtpSchema), controller.resendOtp);
 router.post('/login', authRateLimiter, validate(loginSchema), controller.login);

@@ -12,8 +12,8 @@ export function errorHandler(
   logger.error(`[Error Handler] ${req.method} ${req.path}:`, err.message || err);
 
   // AppError (operational error)
-  if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
+  if (err instanceof AppError || err?.isOperational || err?.statusCode) {
+    return res.status(err.statusCode || 400).json({
       success: false,
       message: err.message,
       details: err.details,
