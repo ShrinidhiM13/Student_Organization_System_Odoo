@@ -100,45 +100,59 @@ async function seed() {
     console.log(`[USER SEEDED]: ${acc.role} -> ${acc.email}`);
   }
 
-  // 2. Seed Membership Plans
+  // 2. Seed Membership Plans (Monthly: 200, Annually: 2000)
+  const monthlyPlan = await prisma.membershipPlan.upsert({
+    where: { id: 'plan-monthly-student' },
+    create: {
+      id: 'plan-monthly-student',
+      name: 'Monthly Membership',
+      description: '1-month flexible collegiate membership with 20% event discounts and official digital pass.',
+      durationMonths: 1,
+      price: 200.0,
+      ticketDiscountPercent: 20.0,
+      merchDiscountPercent: 15.0,
+      benefits: '20% ticket discount, Digital membership pass, Workshop access, Seat Rescue waitlist priority',
+      isActive: true,
+    },
+    update: {
+      name: 'Monthly Membership',
+      description: '1-month flexible collegiate membership with 20% event discounts and official digital pass.',
+      durationMonths: 1,
+      price: 200.0,
+      ticketDiscountPercent: 20.0,
+      merchDiscountPercent: 15.0,
+      isActive: true,
+    },
+  });
+
   const annualPlan = await prisma.membershipPlan.upsert({
     where: { id: 'plan-annual-student' },
     create: {
       id: 'plan-annual-student',
-      name: 'Annual Club Membership',
-      description: 'Full 1-year club membership with exclusive discounts and voting rights.',
+      name: 'Annual Membership',
+      description: 'Full 1-year comprehensive collegiate membership with exclusive 20% discounts, voting rights, and priority passes.',
       durationMonths: 12,
-      price: 500.0,
+      price: 2000.0,
       ticketDiscountPercent: 20.0,
-      merchDiscountPercent: 15.0,
-      benefits: 'Priority ticket booking, 20% discount on all gala tickets, 15% off hoodies, voting in annual committee elections.',
+      merchDiscountPercent: 20.0,
+      benefits: 'Priority ticket booking, 20% discount on all flagship events, Annual committee voting rights, Official member pass',
       isActive: true,
     },
     update: {
-      price: 500.0,
+      name: 'Annual Membership',
+      description: 'Full 1-year comprehensive collegiate membership with exclusive 20% discounts, voting rights, and priority passes.',
+      durationMonths: 12,
+      price: 2000.0,
       ticketDiscountPercent: 20.0,
-      merchDiscountPercent: 15.0,
+      merchDiscountPercent: 20.0,
+      isActive: true,
     },
   });
 
-  const semesterPlan = await prisma.membershipPlan.upsert({
+  // Deactivate old semester plan if present
+  await prisma.membershipPlan.updateMany({
     where: { id: 'plan-semester-student' },
-    create: {
-      id: 'plan-semester-student',
-      name: 'Semester Club Membership',
-      description: '6-month club membership covering all semester events.',
-      durationMonths: 6,
-      price: 300.0,
-      ticketDiscountPercent: 10.0,
-      merchDiscountPercent: 10.0,
-      benefits: '10% discount on event tickets and merchandise, access to member meetings.',
-      isActive: true,
-    },
-    update: {
-      price: 300.0,
-      ticketDiscountPercent: 10.0,
-      merchDiscountPercent: 10.0,
-    },
+    data: { isActive: false },
   });
 
   // 3. Seed Student Verification Application & Active Subscription for Member

@@ -64,4 +64,13 @@ export class MembershipController {
       return next(err);
     }
   }
+
+  async getMyMembershipHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+      const history = await service.getMyMembershipHistory(req.user!.id);
+      return sendSuccess({ res, data: history, message: 'Membership payment history retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

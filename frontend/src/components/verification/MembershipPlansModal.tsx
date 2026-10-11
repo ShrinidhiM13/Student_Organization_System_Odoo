@@ -7,32 +7,56 @@ import {
   Award,
   CheckCircle2,
   RotateCw,
-  Sparkles,
   CreditCard,
   ShieldCheck
 } from 'lucide-react';
+
+const DEFAULT_PLANS = [
+  {
+    id: 'plan-monthly-student',
+    name: 'Monthly Membership',
+    description: '1-month flexible collegiate membership with 20% event discounts and official digital pass.',
+    durationMonths: 1,
+    price: 200,
+    benefits: ['20% ticket discount', 'Digital membership pass', 'Workshop access', 'Seat Rescue waitlist priority'],
+  },
+  {
+    id: 'plan-annual-student',
+    name: 'Annual Membership',
+    description: 'Full 1-year comprehensive collegiate membership with exclusive 20% discounts, voting rights, and priority passes.',
+    durationMonths: 12,
+    price: 2000,
+    benefits: ['Priority ticket booking', '20% discount on all flagship events', 'Annual committee voting rights', 'Official member pass'],
+  },
+];
 
 export const MembershipPlansModal: React.FC = () => {
   const { membershipPlanModalOpen, setMembershipPlanModalOpen, addToast } = useUIStore();
   const { user, updateUser, switchActiveRole } = useAuthStore();
 
-  const [plans, setPlans] = useState<any[]>([]);
-  const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [plans, setPlans] = useState<any[]>(DEFAULT_PLANS);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('plan-monthly-student');
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
     if (membershipPlanModalOpen) {
+      setFetching(true);
       api
         .get('/memberships/plans')
         .then((res) => {
-          setPlans(res.data.data);
-          if (res.data.data.length > 0) {
+          if (res.data?.data && res.data.data.length > 0) {
+            setPlans(res.data.data);
             setSelectedPlanId(res.data.data[0].id);
+          } else {
+            setPlans(DEFAULT_PLANS);
+            setSelectedPlanId(DEFAULT_PLANS[0].id);
           }
         })
-        .catch(console.error)
+        .catch(() => {
+          setPlans(DEFAULT_PLANS);
+        })
         .finally(() => setFetching(false));
     }
   }, [membershipPlanModalOpen]);

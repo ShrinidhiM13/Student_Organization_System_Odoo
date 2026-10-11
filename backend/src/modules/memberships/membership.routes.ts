@@ -17,6 +17,8 @@ router.patch('/plans/:id', requirePresident, controller.updatePlan);
 router.put('/plans/:id', requirePresident, controller.updatePlan);
 
 router.get('/my-membership', controller.getMyMembership);
+router.get('/history', controller.getMyMembershipHistory);
+router.get('/my-history', controller.getMyMembershipHistory);
 
 router.post('/checkout', controller.createOrder);
 router.post('/subscribe', controller.createOrder);

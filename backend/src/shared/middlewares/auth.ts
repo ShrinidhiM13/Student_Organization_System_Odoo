@@ -91,6 +91,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       roles: Array.from(activeRoles),
       avatarUrl: user.avatarUrl,
       isEmailVerified: user.isEmailVerified,
+      isStudentVerified:
+        user.studentApplication?.status === 'APPROVED' ||
+        user.subscriptions.length > 0 ||
+        user.primaryRole === Role.PRESIDENT ||
+        user.primaryRole === Role.TREASURER,
       status: user.status,
       hasActiveMembership: user.subscriptions.length > 0,
       membershipStatus,

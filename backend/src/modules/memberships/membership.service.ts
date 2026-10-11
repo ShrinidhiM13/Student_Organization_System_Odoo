@@ -235,4 +235,17 @@ export class MembershipService {
     });
     return sub;
   }
+
+  async getMyMembershipHistory(userId: string) {
+    const subscriptions = await prisma.membershipSubscription.findMany({
+      where: { userId },
+      include: { plan: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    const transactions = await prisma.paymentTransaction.findMany({
+      where: { userId, type: PaymentType.MEMBERSHIP },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { subscriptions, transactions };
+  }
 }

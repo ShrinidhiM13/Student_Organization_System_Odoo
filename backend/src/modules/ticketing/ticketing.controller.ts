@@ -38,7 +38,8 @@ export class TicketingController {
 
   async joinWaitlist(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await service.joinWaitlist(req.params.eventId as string, req.user!.id);
+      const eventId = (req.params.eventId || req.body.eventId) as string;
+      const result = await service.joinWaitlist(eventId, req.user!.id);
       return sendSuccess({ res, data: result, message: result.message });
     } catch (err) {
       return next(err);

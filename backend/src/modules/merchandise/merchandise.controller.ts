@@ -104,5 +104,18 @@ export class MerchandiseController {
       return next(err);
     }
   }
+
+  async updateOrderStatus(req: Request, res: Response, next: NextFunction) {
+    try {
+      const order = await service.updateOrderStatus(
+        req.params.id as string,
+        req.body.status as any,
+        req.user!.id
+      );
+      return sendSuccess({ res, data: order, message: 'Order status updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
 

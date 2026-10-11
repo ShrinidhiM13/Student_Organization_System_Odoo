@@ -34,7 +34,7 @@ export const SeatRescueModal: React.FC = () => {
   const isSoldOut = event.availableSeats <= 0;
   const isMember = user?.role === 'MEMBER' || user?.isStudentVerified;
 
-  const generalPrice = Number(event.ticketPrice) || 0;
+  const generalPrice = Number(event.ticketPrice ?? (event as any).price) || 0;
   const memberPrice = Number(event.memberTicketPrice) || Math.round(generalPrice * 0.8);
   const unitPrice = ticketTier === 'MEMBER' && isMember ? memberPrice : generalPrice;
   const displayVenue = event.venue || event.location || 'Campus Auditorium';
@@ -45,30 +45,36 @@ export const SeatRescueModal: React.FC = () => {
   const handleBooking = async () => {
     setLoading(true);
     try {
-      // 1. Create booking / order
+      const isMemberPass = ticketTier === 'MEMBER' && isMember;
       const res = await api.post('/ticketing/book', {
         eventId: event.id,
         quantity,
-        isMemberPass: ticketTier === 'MEMBER' && isMember,
+        isMemberPass,
+        attendeeName: user?.name,
+        attendeeEmail: user?.email,
       });
 
-      const { booking, razorpayOrder } = res.data.data;
+      const data = res.data.data;
+      const booking = data.booking || data;
+      const orderId = data.orderId || data.razorpayOrder?.id;
 
-      if (razorpayOrder && (window as any).Razorpay && (event.price > 0)) {
+      if (data.requiresPayment && orderId && (window as any).Razorpay && unitPrice > 0) {
         const rzp = new (window as any).Razorpay({
-          key: import.meta.env.VITE_RAZORPAY_KEY_ID || (window as any).__RAZORPAY_KEY_ID || 'rzp_test_Tm6wMbn82yxL2r',
-          amount: razorpayOrder.amount,
-          currency: razorpayOrder.currency,
+          key: data.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || (window as any).__RAZORPAY_KEY_ID || 'rzp_test_Tm6wMbn82yxL2r',
+          amount: data.amount || (totalPrice * 100),
+          currency: data.currency || 'INR',
           name: 'Skyline Student Organization',
           description: `Ticket Booking for ${event.title}`,
-          order_id: razorpayOrder.id,
+          order_id: orderId,
           handler: async (response: any) => {
             try {
               const verifyRes = await api.post('/ticketing/verify-payment', {
-                bookingId: booking.id,
+                bookingId: booking.id || data.bookingId,
                 razorpayPaymentId: response.razorpay_payment_id,
                 razorpayOrderId: response.razorpay_order_id,
                 razorpaySignature: response.razorpay_signature,
+                attendeeName: user?.name,
+                attendeeEmail: user?.email,
               });
               setConfirmedBooking(verifyRes.data.data);
               addToast({
@@ -92,14 +98,7 @@ export const SeatRescueModal: React.FC = () => {
         });
         rzp.open();
       } else {
-        const verifyRes = await api.post('/ticketing/verify-payment', {
-          bookingId: booking.id,
-          razorpayPaymentId: 'pay_' + Date.now(),
-          razorpayOrderId: razorpayOrder?.id || 'order_free',
-          razorpaySignature: 'sig_verified',
-        });
-
-        setConfirmedBooking(verifyRes.data.data);
+        setConfirmedBooking(booking);
         addToast({
           type: 'success',
           title: 'Booking Confirmed!',
@@ -115,6 +114,67 @@ export const SeatRescueModal: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDownloadTicket = () => {
+    if (!confirmedBooking) return;
+    const ticketRef = confirmedBooking.bookingReference || 'SKYLINE-PASS';
+    const qrData = confirmedBooking.qrCodeData || confirmedBooking.bookingReference;
+    
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Skyline Pass - ${event.title}</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; margin: 0; padding: 40px; color: #0f172a; display: flex; justify-content: center; }
+            .ticket-card { background: #ffffff; border: 2px solid #000000; border-radius: 16px; max-width: 480px; width: 100%; padding: 32px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+            .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 16px; margin-bottom: 24px; }
+            .logo-text { font-size: 20px; font-weight: 900; letter-spacing: -0.5px; }
+            .badge { background: #e2e8f0; border: 1px solid #000; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+            .title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+            .details { font-size: 13px; color: #475569; margin-bottom: 24px; line-height: 1.6; }
+            .qr-box { background: #fff; border: 2px solid #000; border-radius: 12px; padding: 16px; display: inline-block; margin-bottom: 20px; text-align: center; }
+            .ref-code { font-family: monospace; font-size: 14px; font-weight: bold; letter-spacing: 1px; margin-top: 8px; }
+            .footer { border-top: 1px solid #e2e8f0; padding-top: 16px; font-size: 11px; color: #64748b; text-align: center; }
+          </style>
+        </head>
+        <body>
+          <div class="ticket-card">
+            <div class="header">
+              <div class="logo-text">SKYLINE</div>
+              <div class="badge">OFFICIAL DIGITAL PASS</div>
+            </div>
+            <div class="title">${event.title}</div>
+            <div class="details">
+              <strong>Attendee:</strong> ${user?.name || 'Student'}<br/>
+              <strong>Venue:</strong> ${displayVenue}<br/>
+              <strong>Seats:</strong> ${quantity}<br/>
+              <strong>Total Paid:</strong> ₹${totalPrice}
+            </div>
+            <div style="text-align: center;">
+              <div class="qr-box">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrData)}" alt="QR Code" width="180" height="180" />
+                <div class="ref-code">${ticketRef}</div>
+              </div>
+            </div>
+            <div class="footer">
+              Present this pass at campus entry desk. Verified by Skyline Student Organization.
+            </div>
+          </div>
+          <script>
+            window.onload = function() { window.print(); };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   // Handle Seat Rescue Waitlist Join
@@ -185,8 +245,8 @@ export const SeatRescueModal: React.FC = () => {
               </p>
 
               {/* Digital QR Ticket Pass Card */}
-              <div className="p-5 rounded-xl border border-black bg-white space-y-4">
-                <div className="flex items-center justify-between border-b border-black pb-3">
+              <div className="p-5 rounded-2xl border border-black/15 bg-white space-y-4 shadow-sm">
+                <div className="flex items-center justify-between border-b border-black/10 pb-3">
                   <div className="text-left">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555]">Attendee</span>
                     <p className="text-xs font-bold text-black">{user?.name}</p>
@@ -199,26 +259,41 @@ export const SeatRescueModal: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-center p-3 bg-white rounded-lg border border-black">
+                <div className="flex flex-col items-center justify-center p-5 bg-white rounded-xl border border-black/10 shadow-xs">
                   <QRCodeSVG
                     value={confirmedBooking.qrCodeData || confirmedBooking.bookingReference}
-                    size={160}
+                    size={200}
                     level="H"
+                    includeMargin
                   />
+                  <span className="text-[11px] font-mono text-slate-500 font-semibold mt-2">
+                    {confirmedBooking.bookingReference}
+                  </span>
                 </div>
 
-                <div className="text-xs text-[#555555] flex items-center justify-between pt-1">
+                <div className="text-xs text-[#555555] flex items-center justify-between pt-1 border-t border-black/10">
                   <span>Seats: {quantity}</span>
                   <span className="font-mono font-bold text-black">Paid: ₹{totalPrice}</span>
                 </div>
               </div>
 
-              <button
-                onClick={handleClose}
-                className="w-full py-2.5 rounded-full bg-[#6ca2fc] hover:bg-black hover:text-white text-black font-bold text-xs border border-black transition-all"
-              >
-                Done & View in Dashboard
-              </button>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={handleDownloadTicket}
+                  className="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Pass</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs border border-slate-300 transition-all"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           ) : waitlistResult ? (
             /* ================= WAITLIST CONFIRMATION VIEW ================= */
@@ -313,9 +388,16 @@ export const SeatRescueModal: React.FC = () => {
                             SAVE 20%
                           </span>
                         </div>
-                        <span className="text-sm font-mono font-bold text-black">
-                          ₹{Number(event.memberTicketPrice).toLocaleString('en-IN')}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {generalPrice > 0 && (
+                            <span className="text-xs text-slate-400 line-through font-mono">
+                              ₹{generalPrice.toLocaleString('en-IN')}
+                            </span>
+                          )}
+                          <span className="text-sm font-mono font-bold text-black">
+                            {memberPrice === 0 ? 'Free' : `₹${memberPrice.toLocaleString('en-IN')}`}
+                          </span>
+                        </div>
                       </div>
                       <p className="text-[11px] text-[#555555] mt-1">
                         {isMember
@@ -339,7 +421,7 @@ export const SeatRescueModal: React.FC = () => {
                           <span className="text-xs font-bold text-black">General Delegate</span>
                         </div>
                         <span className="text-sm font-mono font-bold text-black">
-                          ₹{Number(event.ticketPrice).toLocaleString('en-IN')}
+                          {generalPrice === 0 ? 'Free' : `₹${generalPrice.toLocaleString('en-IN')}`}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#555555] mt-1">

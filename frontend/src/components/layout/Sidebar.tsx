@@ -121,6 +121,7 @@ export const Sidebar: React.FC = () => {
               { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake },
               { id: 'announcements', label: 'Announcements & Broadcast', icon: Megaphone },
               { id: 'merchandise', label: 'Merchandise Catalog', icon: ShoppingBag },
+              { id: 'orders', label: 'Merchandise Orders', icon: ShoppingBag },
               { id: 'expenses', label: 'Treasury & Claims', icon: Receipt },
               { id: 'memory', label: 'Leadership Handover', icon: BookOpen },
             ],
@@ -133,6 +134,7 @@ export const Sidebar: React.FC = () => {
             title: 'Treasury & Accounts',
             items: [
               { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutDashboard },
+              { id: 'orders', label: 'Merchandise Orders', icon: ShoppingBag },
               { id: 'expenses', label: 'Receipts & Claims', icon: Receipt },
               { id: 'budgets', label: 'Budget Allocations', icon: Wallet },
               { id: 'sponsors', label: 'Sponsor Partnerships', icon: Building2 },

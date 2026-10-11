@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
@@ -14,7 +14,7 @@ import {
 
 export const ReceiptOCRModal: React.FC = () => {
   const { receiptUploadOpen, setReceiptUploadOpen, addToast } = useUIStore();
-  const { user } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
 
   const [receiptUrl, setReceiptUrl] = useState('');
   const [description, setDescription] = useState('Event Stage Audio Console Rental & Microphones');
@@ -22,12 +22,25 @@ export const ReceiptOCRModal: React.FC = () => {
   const [amount, setAmount] = useState('4500');
   const [submitting, setSubmitting] = useState(false);
 
+  // Sync latest user profile on open
+  useEffect(() => {
+    if (receiptUploadOpen) {
+      api.get('/auth/me').then((res) => {
+        if (res.data?.data) {
+          updateUser(res.data.data);
+        }
+      }).catch(() => {});
+    }
+  }, [receiptUploadOpen]);
+
   if (!receiptUploadOpen) return null;
 
   const isMemberPending =
     (user?.role === 'MEMBER' || user?.primaryRole === 'MEMBER') &&
     user?.membershipStatus !== 'ACTIVE' &&
-    user?.membershipStatus !== 'APPROVED';
+    user?.membershipStatus !== 'APPROVED' &&
+    !user?.isStudentVerified &&
+    user?.studentApplication?.status !== 'APPROVED';
 
   const handleReceiptUploaded = (url: string) => {
     setReceiptUrl(url);

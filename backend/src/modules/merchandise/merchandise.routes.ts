@@ -23,10 +23,20 @@ router.get(
   requireRole(Role.PRESIDENT, Role.TREASURER),
   controller.listAllOrders
 );
+router.patch(
+  '/admin/orders/:id/status',
+  requireRole(Role.PRESIDENT, Role.TREASURER),
+  controller.updateOrderStatus
+);
 router.get(
   '/orders',
   requireRole(Role.PRESIDENT, Role.TREASURER),
   controller.listAllOrders
+);
+router.patch(
+  '/orders/:id/status',
+  requireRole(Role.PRESIDENT, Role.TREASURER),
+  controller.updateOrderStatus
 );
 router.post('/orders', controller.createOrder);
 router.post('/orders/verify-payment', controller.verifyPayment);

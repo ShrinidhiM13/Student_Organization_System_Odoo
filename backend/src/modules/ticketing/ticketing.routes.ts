@@ -14,6 +14,7 @@ router.get('/my-bookings', controller.getMyTickets);
 router.post('/book', controller.bookTicket);
 router.post('/verify-payment', controller.verifyPayment);
 router.post('/events/:eventId/waitlist', controller.joinWaitlist);
+router.post('/waitlist/join', controller.joinWaitlist);
 router.post('/bookings/:bookingId/cancel', controller.cancelBooking);
 
 // QR Ticket check-in (Event Head, Volunteer, President)

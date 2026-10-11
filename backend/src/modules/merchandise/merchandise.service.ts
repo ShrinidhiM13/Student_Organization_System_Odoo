@@ -384,5 +384,34 @@ export class MerchandiseService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  // Admin / Executive: Update order status for processing & fulfillment
+  async updateOrderStatus(orderId: string, status: OrderStatus, updatedById: string) {
+    const updated = await prisma.merchandiseOrder.update({
+      where: { id: orderId },
+      data: {
+        status,
+        ...(status === OrderStatus.COLLECTED ? { collectedAt: new Date() } : {}),
+      },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        items: {
+          include: {
+            variant: { include: { product: true } },
+          },
+        },
+      },
+    });
+
+    await logAudit({
+      userId: updatedById,
+      action: 'UPDATE_ORDER_STATUS',
+      entityType: 'MerchandiseOrder',
+      entityId: orderId,
+      newState: { status },
+    });
+
+    return updated;
+  }
 }
 
