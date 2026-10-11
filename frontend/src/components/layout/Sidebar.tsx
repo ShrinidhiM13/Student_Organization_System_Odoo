@@ -33,6 +33,7 @@ import {
   Package
 } from 'lucide-react';
 import { NotificationBell } from '../common/NotificationBell';
+import { navigateTo } from '../../lib/router';
 
 interface NavItem {
   id: string;
@@ -92,9 +93,16 @@ export const Sidebar: React.FC = () => {
   const currentRole = activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR';
   const currentRoleDisplay = currentRole.replace('_', ' ');
 
-  // Live badge counts sync for President and Treasurer
+  // Live badge counts sync for President and Treasurer (cached for 2 minutes to eliminate duplicate roundtrips)
   useEffect(() => {
     if (isAuthenticated && (currentRole === 'PRESIDENT' || currentRole === 'TREASURER')) {
+      const now = Date.now();
+      const lastSync = Number(sessionStorage.getItem('skyline_counts_synced_at') || '0');
+      if (now - lastSync < 1000 * 60 * 2 && Object.keys(executiveCounts || {}).length > 0) {
+        return; // Fresh within 2 minutes, avoid duplicate network storm
+      }
+      sessionStorage.setItem('skyline_counts_synced_at', String(now));
+
       Promise.all([
         api.get('/verification/pending').catch(() => ({ data: { data: [] } })),
         api.get('/roles/users').catch(() => ({ data: { data: [] } })),
@@ -413,6 +421,7 @@ export const Sidebar: React.FC = () => {
       item.action();
     } else {
       setActiveTab(item.id);
+      navigateTo(item.id);
     }
     setMobileMenuOpen(false);
   };
