@@ -44,14 +44,17 @@ import {
   PackageCheck,
   Truck,
   Clock,
-  Filter
+  Filter,
+  Phone,
+  Target,
+  TrendingUp
 } from 'lucide-react';
 
 import { ImageUpload } from '../../components/common/ImageUpload';
 
 export const ExecutiveDashboard: React.FC = () => {
   const { user, activeRole } = useAuthStore();
-  const { addToast, activeTab, setActiveTab } = useUIStore();
+  const { addToast, activeTab, setActiveTab, setExecutiveCounts } = useUIStore();
 
   const isPresident = (user?.role || (user as any)?.primaryRole || activeRole) === 'PRESIDENT';
   const isTreasurer =
@@ -151,6 +154,8 @@ export const ExecutiveDashboard: React.FC = () => {
 
   // Fundraising State & Lists
   const [fundraisingList, setFundraisingList] = useState<any[]>([]);
+  const [fundraisingSearch, setFundraisingSearch] = useState('');
+  const [fundraisingStatusFilter, setFundraisingStatusFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'>('ALL');
   const [createFundraiserOpen, setCreateFundraiserOpen] = useState(false);
   const [fundraiserTitle, setFundraiserTitle] = useState('');
   const [fundraiserDescription, setFundraiserDescription] = useState('');
@@ -303,16 +308,32 @@ export const ExecutiveDashboard: React.FC = () => {
       setMerchProducts(merchRes);
       setOrdersList(ordResult);
 
+      const pendingVerCount =
+        verRes.filter((v: any) => !v.status || v.status === 'PENDING').length +
+        volRes.filter((v: any) => !v.status || v.status === 'PENDING').length;
+
       setStats({
         treasuryBalance: overviewRes.availableBalance ?? 348250,
         totalExpenses: overviewRes.totalExpenses ?? 0,
         totalRevenue: overviewRes.totalRevenue ?? 348250,
-        pendingVerifications:
-          verRes.filter((v: any) => !v.status || v.status === 'PENDING').length +
-          volRes.filter((v: any) => !v.status || v.status === 'PENDING').length,
+        pendingVerifications: pendingVerCount,
         pendingReimbursements: overviewRes.pendingReimbursements ?? 0,
         isDeficit: !!overviewRes.isDeficit,
         deficitAlert: overviewRes.deficitAlert || null,
+      });
+
+      setExecutiveCounts({
+        verifications: pendingVerCount,
+        roles: usersRes.length,
+        events: evRes.length,
+        fundraising: fundRes.length,
+        announcements: annRes.length,
+        merchandise: merchRes.length,
+        orders: ordResult.length,
+        expenses: (expRes.data?.data || []).length,
+        budgets: budRes.length,
+        sponsors: sponsorsRes.length,
+        manualIncome: manualIncomesRes.length,
       });
     } catch (err) {
       console.error(err);
@@ -1227,59 +1248,6 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Executive Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-black/10 no-scrollbar">
-        {(isPresident
-          ? [
-              { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-              { id: 'verifications', label: 'ID & Volunteers', icon: UserCheck, count: stats.pendingVerifications },
-              { id: 'roles', label: 'Roles & Governance', icon: KeyRound, count: usersList.length },
-              { id: 'events', label: 'Events & Heads', icon: Calendar, count: eventsList.length },
-              { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake, count: fundraisingList.length },
-              { id: 'announcements', label: 'Broadcasts', icon: Megaphone, count: announcementsList.length },
-              { id: 'merchandise', label: 'Merchandise', icon: ShoppingBag, count: merchProducts.length },
-              { id: 'orders', label: 'Merchandise Orders', icon: Package, count: ordersList.length },
-              { id: 'expenses', label: 'Treasury & Claims', icon: Receipt, count: expenseClaims.length },
-            ]
-          : [
-              { id: 'dashboard', label: 'Treasury Overview', icon: LayoutDashboard },
-              { id: 'orders', label: 'Merchandise Orders', icon: Package, count: ordersList.length },
-              { id: 'expenses', label: 'Receipts & Claims', icon: Receipt, count: expenseClaims.length },
-              { id: 'budgets', label: 'Budgets', icon: Wallet, count: budgetsList.length },
-              { id: 'sponsors', label: 'Sponsors', icon: Building2, count: sponsorsList.length },
-              { id: 'manual-income', label: 'Manual Income', icon: DollarSign, count: manualIncomesList.length },
-              { id: 'fundraising', label: 'Fundraising Revenue', icon: HeartHandshake, count: fundraisingList.length },
-              { id: 'reports', label: 'Audit Reports', icon: FileText },
-            ]
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap border shrink-0 ${
-                isActive
-                  ? 'bg-black text-white border-black shadow-xs'
-                  : 'bg-white hover:bg-black/5 text-black border-black/15'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                    isActive ? 'bg-white text-black font-semibold' : 'bg-black/10 text-black'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
       {/* Deficit Alert Warning (as per roles_permissions.md line 51) */}
       {stats.isDeficit && (
         <div className="p-4 rounded-xl bg-[#ee5782]/10 border-2 border-[#ee5782] flex items-start gap-3">
@@ -1825,10 +1793,11 @@ export const ExecutiveDashboard: React.FC = () => {
                             href={v.idDocumentUrl || v.idCardDocumentUrl || v.idCardUrl || '#'}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-black underline hover:text-[#6ca2fc]"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-black hover:text-white text-black border border-black/15 text-[11px] font-semibold transition-all group shadow-2xs"
                           >
-                            <FileText className="w-3.5 h-3.5" />
-                            View ID Card
+                            <FileText className="w-3.5 h-3.5 text-slate-600 group-hover:text-white transition-colors" />
+                            <span>View Document</span>
+                            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-white transition-colors" />
                           </a>
                         </td>
                         <td className="px-3 py-3">
@@ -2741,250 +2710,483 @@ export const ExecutiveDashboard: React.FC = () => {
       )}
 
       {/* ================= TAB 4: FUNDRAISING CAMPAIGNS & DRIVES ================= */}
-      {activeTab === 'fundraising' && (
-        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-black flex items-center gap-2">
-                <HeartHandshake className="w-5 h-5 text-black" />
-                Fundraising Campaigns &amp; Team Leadership
-              </h3>
-              <p className="text-xs text-[#555555] mt-0.5">
-                Create fundraising initiatives, establish targets, appoint Event Heads, and assign volunteer teams.
-              </p>
-            </div>
-            {isPresident && (
-              <button
-                onClick={() => setCreateFundraiserOpen(true)}
-                className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
-              >
-                <PlusCircle className="w-4 h-4" />
-                + Create Fundraising Campaign
-              </button>
-            )}
-          </div>
+      {activeTab === 'fundraising' && (() => {
+        const fndTotalTarget = fundraisingList.reduce((acc, c) => acc + (Number(c.targetAmount) || 0), 0);
+        const fndTotalCollected = fundraisingList.reduce((acc, c) => acc + (Number(c.collectedAmount ?? c.currentAmount) || 0), 0);
+        const fndActiveCount = fundraisingList.filter((c) => c.status === 'ACTIVE').length;
+        const fndCompletedCount = fundraisingList.filter((c) => c.status === 'COMPLETED').length;
+        const fndCancelledCount = fundraisingList.filter((c) => c.status === 'CANCELLED').length;
+        const fndTotalVolunteers = fundraisingList.reduce((acc, c) => acc + (c.volunteers?.length || 0), 0);
+        const fndOverallPercent = fndTotalTarget > 0 ? Math.min(100, Math.round((fndTotalCollected / fndTotalTarget) * 100)) : 0;
 
-          {/* Metric Overview Cards for Fundraising */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
-              <div className="text-[11px] font-semibold text-[#555555]">Total Capital Target</div>
-              <div className="text-xl font-mono font-bold text-black mt-1">
-                ₹{fundraisingList.reduce((acc, c) => acc + (c.targetAmount || 0), 0).toLocaleString('en-IN')}
+        const filteredFundraising = fundraisingList.filter((c) => {
+          if (fundraisingStatusFilter !== 'ALL' && c.status !== fundraisingStatusFilter) return false;
+          if (fundraisingSearch.trim()) {
+            const q = fundraisingSearch.toLowerCase();
+            const titleMatch = (c.title || '').toLowerCase().includes(q);
+            const descMatch = (c.description || '').toLowerCase().includes(q);
+            const headMatch = (c.headUser?.name || c.headUser?.email || '').toLowerCase().includes(q);
+            const crewMatch = (c.volunteers || []).some((v: any) =>
+              (v.user?.name || v.user?.email || v.roleTitle || '').toLowerCase().includes(q)
+            );
+            if (!titleMatch && !descMatch && !headMatch && !crewMatch) return false;
+          }
+          return true;
+        });
+
+        return (
+          <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+            {/* Header & Main Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/10 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <HeartHandshake className="w-5 h-5 text-black" />
+                  <h3 className="text-base font-bold text-black">
+                    Fundraising Campaigns &amp; Campus Drives
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-black text-white">
+                    {fundraisingList.length} Total
+                  </span>
+                </div>
+                <p className="text-xs text-[#555555] mt-0.5">
+                  Establish capital targets, appoint Event Heads, coordinate volunteer teams, and monitor live collections.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <button
+                  onClick={fetchData}
+                  className="py-1.5 px-3 rounded-full border border-black/20 bg-white hover:bg-black/5 text-xs font-semibold text-black flex items-center gap-1.5 transition-all shadow-xs"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  Refresh
+                </button>
+                {isPresident && (
+                  <button
+                    onClick={() => setCreateFundraiserOpen(true)}
+                    className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    + Create Campaign
+                  </button>
+                )}
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
-              <div className="text-[11px] font-semibold text-[#555555]">Total Raised to Date</div>
-              <div className="text-xl font-mono font-bold text-[#74ad00] mt-1">
-                ₹{fundraisingList.reduce((acc, c) => acc + (c.currentAmount || 0), 0).toLocaleString('en-IN')}
+
+            {/* Metric Overview Cards for Fundraising (Consistent & Truncated) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl border border-black/10 bg-slate-50 flex flex-col justify-between overflow-hidden shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+                    <span>Total Capital Target</span>
+                    <Target className="w-4 h-4 text-slate-600" />
+                  </div>
+                  <div className="text-2xl font-mono font-bold text-black truncate tracking-tight">
+                    ₹{fndTotalTarget.toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-[#777777] font-mono truncate">
+                  Across {fundraisingList.length} initiatives
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-black/10 bg-slate-50 flex flex-col justify-between overflow-hidden shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+                    <span>Total Raised to Date</span>
+                    <TrendingUp className="w-4 h-4 text-[#74ad00]" />
+                  </div>
+                  <div className="text-2xl font-mono font-bold text-[#74ad00] truncate tracking-tight">
+                    ₹{fndTotalCollected.toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-[#777777] font-mono truncate">
+                  {fndOverallPercent}% of capital goal achieved
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-black/10 bg-slate-50 flex flex-col justify-between overflow-hidden shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+                    <span>Active Campaigns</span>
+                    <HeartHandshake className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div className="text-2xl font-mono font-bold text-black truncate tracking-tight">
+                    {fndActiveCount} <span className="text-base text-slate-400 font-normal">/ {fundraisingList.length}</span>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-[#777777] font-mono truncate">
+                  {fndCompletedCount} completed · {fndCancelledCount} cancelled
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-black/10 bg-slate-50 flex flex-col justify-between overflow-hidden shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-[#555555] mb-1 font-medium">
+                    <span>Volunteer Crew Assigned</span>
+                    <Users className="w-4 h-4 text-purple-600" />
+                  </div>
+                  <div className="text-2xl font-mono font-bold text-black truncate tracking-tight">
+                    {fndTotalVolunteers} <span className="text-base text-slate-400 font-normal">Members</span>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-[#777777] font-mono truncate">
+                  Engaged across campaign tasks
+                </div>
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
-              <div className="text-[11px] font-semibold text-[#555555]">Active Campaigns</div>
-              <div className="text-xl font-mono font-bold text-black mt-1">
-                {fundraisingList.filter((c) => c.status === 'ACTIVE').length} / {fundraisingList.length}
+
+            {/* Filter Tabs & Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'ALL', label: 'All Drives', count: fundraisingList.length },
+                  { id: 'ACTIVE', label: 'Active', count: fndActiveCount },
+                  { id: 'COMPLETED', label: 'Completed', count: fndCompletedCount },
+                  { id: 'CANCELLED', label: 'Cancelled', count: fndCancelledCount },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setFundraisingStatusFilter(f.id as any)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-all ${
+                      fundraisingStatusFilter === f.id
+                        ? 'bg-black text-white border-black shadow-xs font-bold'
+                        : 'bg-white text-slate-700 border-black/15 hover:border-black hover:bg-slate-50'
+                    }`}
+                  >
+                    {f.label}
+                    <span className={`ml-1.5 text-[10px] font-mono ${fundraisingStatusFilter === f.id ? 'opacity-80' : 'text-slate-500'}`}>
+                      ({f.count})
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative min-w-[240px] sm:w-72">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search campaigns, heads, crew..."
+                  value={fundraisingSearch}
+                  onChange={(e) => setFundraisingSearch(e.target.value)}
+                  className="w-full pl-8 pr-8 py-1.5 text-xs rounded-full border border-black/20 focus:border-black focus:outline-none transition-all shadow-xs"
+                />
+                {fundraisingSearch && (
+                  <button
+                    onClick={() => setFundraisingSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
-              <div className="text-[11px] font-semibold text-[#555555]">Volunteer Crew Assigned</div>
-              <div className="text-xl font-mono font-bold text-black mt-1">
-                {fundraisingList.reduce((acc, c) => acc + (c.volunteers?.length || 0), 0)} Members
-              </div>
-            </div>
-          </div>
 
-          {/* Campaigns List / Table */}
-          <div className="border border-black rounded-lg overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[#fafafa] border-b border-black text-[#555555] font-mono uppercase text-[11px]">
-                <tr>
-                  <th className="px-4 py-3">Campaign &amp; Timeline</th>
-                  <th className="px-4 py-3">Progress / Target</th>
-                  <th className="px-4 py-3">Appointed Team Head</th>
-                  <th className="px-4 py-3">Assigned Crew</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/10">
-                {fundraisingList.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-10 text-center">
-                      <HeartHandshake className="w-10 h-10 text-black/20 mx-auto mb-2" />
-                      <p className="font-bold text-black text-sm">No fundraising campaigns registered</p>
-                      <p className="text-xs text-[#555555] mt-1">
-                        Launch your first campus fundraising cause to begin collecting contributions.
-                      </p>
-                      {isPresident && (
-                        <button
-                          onClick={() => setCreateFundraiserOpen(true)}
-                          className="mt-3 px-4 py-1.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black font-bold text-xs"
-                        >
-                          + Create Campaign
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  fundraisingList.map((c) => {
-                    const percent = Math.min(100, Math.round(((c.currentAmount || 0) / (c.targetAmount || 1)) * 100));
-                    return (
-                      <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-4 py-3.5 space-y-1 max-w-[280px]">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-black text-sm">{c.title}</span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
-                                c.status === 'ACTIVE'
-                                  ? 'bg-[#74ad00]/15 text-[#74ad00] border-[#74ad00]'
-                                  : c.status === 'COMPLETED'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-400'
-                                  : 'bg-neutral-100 text-neutral-600 border-neutral-300'
-                              }`}
-                            >
-                              {c.status}
-                            </span>
-                          </div>
-                          {c.description && (
-                            <p className="text-[#555555] text-[11px] line-clamp-2">{c.description}</p>
-                          )}
-                          <div className="text-[10px] text-[#777777] font-mono">
-                            {c.startDate ? new Date(c.startDate).toLocaleDateString('en-IN') : 'Ongoing'}
-                            {c.endDate ? ` → ${new Date(c.endDate).toLocaleDateString('en-IN')}` : ''}
-                          </div>
-                        </td>
-
-                        <td className="px-4 py-3.5 min-w-[180px]">
-                          <div className="space-y-1.5">
-                            <div className="flex justify-between items-center text-[11px]">
-                              <span className="font-bold text-black font-mono">
-                                ₹{(c.currentAmount || 0).toLocaleString('en-IN')}
-                              </span>
-                              <span className="text-[#555555] font-mono">
-                                of ₹{(c.targetAmount || 0).toLocaleString('en-IN')} ({percent}%)
-                              </span>
-                            </div>
-                            <div className="w-full h-2 rounded-full bg-black/10 overflow-hidden">
-                              <div
-                                className="h-full bg-[#74ad00] rounded-full transition-all duration-500"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          {c.headUser ? (
-                            <div className="space-y-0.5">
-                              <div className="font-bold text-black text-xs flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-[#74ad00]" />
-                                {c.headUser.name || c.headUser.email}
-                              </div>
-                              <div className="text-[10px] text-[#555555] font-mono pl-3.5">
-                                {c.headUser.email}
-                              </div>
-                              {c.headUser.phone && (
-                                <div className="text-[10px] text-[#777777] font-mono pl-3.5">
-                                  📞 {c.headUser.phone}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="space-y-1">
-                              <span className="text-xs text-[#777777] italic block">No Head Appointed</span>
-                              {isPresident && (
-                                <button
-                                  onClick={() => openAssignFndHeadModal(c)}
-                                  className="px-2 py-0.5 rounded text-[10px] font-bold border border-black bg-white hover:bg-black hover:text-white"
-                                >
-                                  + Appoint Head
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <div className="space-y-1.5">
-                            {c.volunteers && c.volunteers.length > 0 ? (
-                              <div className="flex flex-wrap gap-1 max-w-[220px]">
-                                {c.volunteers.map((vol: any) => (
-                                  <span
-                                    key={vol.userId}
-                                    className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-semibold text-black inline-flex items-center gap-1"
-                                    title={`${vol.user?.name || vol.user?.email} (${vol.roleTitle})`}
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                                    {vol.user?.name?.split(' ')[0] || 'Volunteer'}
-                                    <span className="text-[9px] text-[#666666]">({vol.roleTitle})</span>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-[#777777] italic">0 Crew Members</span>
-                            )}
-                            {isPresident && (
-                              <div>
-                                <button
-                                  onClick={() => openManageFndVolunteersModal(c)}
-                                  className="px-2.5 py-0.5 rounded-full border border-black hover:bg-black hover:text-white text-[10px] font-bold transition-all flex items-center gap-1"
-                                >
-                                  <Users className="w-3 h-3" />
-                                  Manage Crew ({c.volunteers?.length || 0})
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+            {/* Campaigns Table Container */}
+            <div className="border border-black/15 rounded-xl overflow-hidden bg-white shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#fafafa] border-b border-black/15 text-[#555555] font-mono uppercase text-[11px] tracking-wider">
+                    <tr>
+                      <th className="px-5 py-3.5 min-w-[280px] w-4/12">Campaign &amp; Timeline</th>
+                      <th className="px-5 py-3.5 min-w-[220px] w-3/12">Progress / Target</th>
+                      <th className="px-5 py-3.5 min-w-[220px] w-2/12">Appointed Team Head</th>
+                      <th className="px-5 py-3.5 min-w-[220px] w-2/12">Assigned Crew</th>
+                      <th className="px-5 py-3.5 min-w-[130px] w-1/12 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/10">
+                    {fundraisingList.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-12 text-center">
+                          <HeartHandshake className="w-10 h-10 text-black/20 mx-auto mb-2" />
+                          <p className="font-bold text-black text-sm">No fundraising campaigns registered</p>
+                          <p className="text-xs text-[#555555] mt-1">
+                            Launch your first campus fundraising cause to begin collecting contributions.
+                          </p>
                           {isPresident && (
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => openEditFundraiser(c)}
-                                title="Edit Campaign"
-                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => openAssignFndHeadModal(c)}
-                                title="Appoint / Change Team Head"
-                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
-                              >
-                                <UserCheck className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => openManageFndVolunteersModal(c)}
-                                title="Assign Crew Members"
-                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
-                              >
-                                <UserPlus className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleCancelFundraiser(c.id)}
-                                title="Cancel Campaign"
-                                className="p-1.5 rounded-full border border-[#ffc60a] hover:bg-[#ffc60a] text-black transition-all"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteFundraiser(c.id)}
-                                title="Delete / Archive Campaign"
-                                className="p-1.5 rounded-full border border-red-300 hover:bg-red-500 hover:text-white text-red-600 transition-all"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                            <button
+                              onClick={() => setCreateFundraiserOpen(true)}
+                              className="mt-3 px-4 py-1.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black font-bold text-xs shadow-xs transition-all"
+                            >
+                              + Create Campaign
+                            </button>
                           )}
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                    ) : filteredFundraising.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-12 text-center">
+                          <Search className="w-8 h-8 text-black/20 mx-auto mb-2" />
+                          <p className="font-bold text-black text-sm">No matching fundraising campaigns</p>
+                          <p className="text-xs text-[#555555] mt-1">
+                            No campaigns match "{fundraisingSearch}" under the "{fundraisingStatusFilter}" filter.
+                          </p>
+                          <button
+                            onClick={() => {
+                              setFundraisingSearch('');
+                              setFundraisingStatusFilter('ALL');
+                            }}
+                            className="mt-3 px-3.5 py-1 rounded-full border border-black text-xs font-semibold hover:bg-black hover:text-white transition-all shadow-xs"
+                          >
+                            Reset Filters
+                          </button>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredFundraising.map((c) => {
+                        const target = Number(c.targetAmount) || 0;
+                        const collected = Number(c.collectedAmount ?? c.currentAmount) || 0;
+                        const percent = target > 0 ? Math.min(100, Math.round((collected / target) * 100)) : 0;
+                        const volunteers = c.volunteers || [];
+                        const remaining = Math.max(0, target - collected);
+
+                        return (
+                          <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
+                            {/* 1. Campaign & Timeline */}
+                            <td className="px-5 py-4 align-top">
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-bold text-black text-sm leading-tight">{c.title}</span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                      c.status === 'ACTIVE'
+                                        ? 'bg-[#74ad00]/15 text-[#74ad00] border-[#74ad00]'
+                                        : c.status === 'COMPLETED'
+                                        ? 'bg-blue-50 text-blue-700 border-blue-400'
+                                        : 'bg-neutral-100 text-neutral-600 border-neutral-300'
+                                    }`}
+                                  >
+                                    {c.status}
+                                  </span>
+                                </div>
+
+                                {c.description && (
+                                  <p className="text-[#555555] text-xs line-clamp-2 leading-relaxed max-w-sm">
+                                    {c.description}
+                                  </p>
+                                )}
+
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#777777] font-mono pt-1">
+                                  <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span>{c.startDate ? new Date(c.startDate).toLocaleDateString('en-IN') : 'Ongoing'}</span>
+                                  {c.endDate && (
+                                    <>
+                                      <span>→</span>
+                                      <span>{new Date(c.endDate).toLocaleDateString('en-IN')}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 2. Progress / Target */}
+                            <td className="px-5 py-4 align-top">
+                              <div className="space-y-2">
+                                <div className="flex items-baseline justify-between gap-1 text-xs">
+                                  <div>
+                                    <span className="font-bold text-black font-mono text-sm">
+                                      ₹{collected.toLocaleString('en-IN')}
+                                    </span>
+                                    <span className="text-[#555555] font-mono text-[11px] ml-1">
+                                      / ₹{target.toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                                      percent >= 100
+                                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                                    }`}
+                                  >
+                                    {percent}%
+                                  </span>
+                                </div>
+
+                                <div className="w-full h-2 rounded-full bg-black/10 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-500"
+                                    style={{
+                                      width: `${percent}%`,
+                                      backgroundColor: percent >= 100 ? '#059669' : '#74ad00',
+                                    }}
+                                  />
+                                </div>
+
+                                <div className="text-[10px] font-mono text-[#777777]">
+                                  {percent >= 100 ? (
+                                    <span className="text-emerald-700 font-bold flex items-center gap-1">
+                                      <CheckCircle2 className="w-3 h-3 inline text-emerald-600" /> Target Met!
+                                    </span>
+                                  ) : (
+                                    <span>₹{remaining.toLocaleString('en-IN')} remaining</span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 3. Appointed Team Head */}
+                            <td className="px-5 py-4 align-top">
+                              {c.headUser ? (
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-1.5 font-bold text-black text-xs">
+                                    <span className="w-2 h-2 rounded-full bg-[#74ad00] shrink-0" />
+                                    <span className="truncate">{c.headUser.name || c.headUser.email}</span>
+                                  </div>
+                                  <div className="text-[10px] text-[#555555] font-mono pl-3.5 truncate">
+                                    {c.headUser.email}
+                                  </div>
+                                  {c.headUser.phone && (
+                                    <div className="text-[10px] text-[#777777] font-mono pl-3.5 flex items-center gap-1">
+                                      <Phone className="w-2.5 h-2.5 text-black shrink-0" />
+                                      <span>{c.headUser.phone}</span>
+                                    </div>
+                                  )}
+                                  {isPresident && (
+                                    <div className="pl-3.5 pt-0.5">
+                                      <button
+                                        onClick={() => openAssignFndHeadModal(c)}
+                                        className="text-[10px] font-bold text-blue-600 hover:text-blue-800 underline underline-offset-2 transition-colors"
+                                      >
+                                        Reassign Head
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 space-y-1.5">
+                                  <span className="text-[11px] text-[#777777] italic block">No Head Appointed</span>
+                                  {isPresident && (
+                                    <button
+                                      onClick={() => openAssignFndHeadModal(c)}
+                                      className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-black bg-white hover:bg-black hover:text-white transition-all shadow-xs"
+                                    >
+                                      + Appoint Head
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+
+                            {/* 4. Assigned Crew */}
+                            <td className="px-5 py-4 align-top">
+                              <div className="space-y-1.5">
+                                {volunteers.length > 0 ? (
+                                  <>
+                                    <div className="flex flex-wrap gap-1 max-w-[220px]">
+                                      {volunteers.slice(0, 2).map((vol: any) => (
+                                        <span
+                                          key={vol.userId}
+                                          className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-semibold text-black inline-flex items-center gap-1 max-w-[200px] truncate"
+                                          title={`${vol.user?.name || vol.user?.email} (${vol.roleTitle})`}
+                                        >
+                                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                                          <span className="truncate">{vol.user?.name?.split(' ')[0] || 'Volunteer'}</span>
+                                          <span className="text-[9px] text-[#666666] font-normal truncate">({vol.roleTitle})</span>
+                                        </span>
+                                      ))}
+                                      {volunteers.length > 2 && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-200/80 text-slate-700">
+                                          +{volunteers.length - 2} more
+                                        </span>
+                                      )}
+                                    </div>
+                                    {isPresident && (
+                                      <div className="pt-0.5">
+                                        <button
+                                          onClick={() => openManageFndVolunteersModal(c)}
+                                          className="px-2.5 py-1 rounded-full border border-black/30 hover:border-black bg-white hover:bg-black hover:text-white text-[10px] font-bold transition-all flex items-center gap-1 shadow-xs"
+                                        >
+                                          <Users className="w-3 h-3" />
+                                          Manage Crew ({volunteers.length})
+                                        </button>
+                                      </div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div className="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 space-y-1.5">
+                                    <span className="text-[11px] text-[#777777] italic block">0 Crew Members</span>
+                                    {isPresident && (
+                                      <button
+                                        onClick={() => openManageFndVolunteersModal(c)}
+                                        className="px-2.5 py-1 rounded-full border border-dashed border-black/40 hover:border-black bg-white hover:bg-black hover:text-white text-[10px] font-semibold transition-all flex items-center gap-1"
+                                      >
+                                        <UserPlus className="w-3 h-3" />
+                                        + Assign Crew
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 5. Actions */}
+                            <td className="px-5 py-4 align-top text-right whitespace-nowrap">
+                              {isPresident && (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => openEditFundraiser(c)}
+                                    title="Edit Campaign Details"
+                                    className="p-1.5 rounded-lg border border-black/20 hover:bg-black hover:text-white text-black transition-all bg-white shadow-xs"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => openAssignFndHeadModal(c)}
+                                    title="Appoint / Reassign Team Head"
+                                    className="p-1.5 rounded-lg border border-black/20 hover:bg-[#6ca2fc] hover:text-black text-black transition-all bg-white shadow-xs"
+                                  >
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => openManageFndVolunteersModal(c)}
+                                    title="Assign Crew Members"
+                                    className="p-1.5 rounded-lg border border-black/20 hover:bg-[#74ad00] hover:text-black text-black transition-all bg-white shadow-xs"
+                                  >
+                                    <UserPlus className="w-3.5 h-3.5" />
+                                  </button>
+                                  {c.status !== 'CANCELLED' && (
+                                    <button
+                                      onClick={() => handleCancelFundraiser(c.id)}
+                                      title="Cancel Campaign"
+                                      className="p-1.5 rounded-lg border border-[#ffc60a] hover:bg-[#ffc60a] text-black transition-all bg-[#ffc60a]/10 shadow-xs"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleDeleteFundraiser(c.id)}
+                                    title="Delete / Archive Campaign"
+                                    className="p-1.5 rounded-lg border border-red-300 hover:bg-red-500 hover:text-white text-red-600 transition-all bg-red-50/50 shadow-xs"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Table Footer Summary Bar */}
+              {fundraisingList.length > 0 && (
+                <div className="px-5 py-3 bg-slate-50 border-t border-black/10 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#666666] font-mono gap-1">
+                  <div>
+                    Showing {filteredFundraising.length} of {fundraisingList.length} campaigns
+                  </div>
+                  <div>
+                    Active: {fndActiveCount} · Completed: {fndCompletedCount} · Cancelled: {fndCancelledCount}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================= TAB 5: ANNOUNCEMENTS & BROADCASTS ================= */}
       {activeTab === 'announcements' && isPresident && (
@@ -4211,7 +4413,10 @@ export const ExecutiveDashboard: React.FC = () => {
               </div>
               <div className="text-right font-mono">
                 <div>Digital Auth Seal</div>
-                <div className="text-emerald-600 font-bold">✓ VERIFIED</div>
+                <div className="text-emerald-700 font-bold inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  VERIFIED
+                </div>
               </div>
             </div>
 
@@ -5016,7 +5221,7 @@ export const ExecutiveDashboard: React.FC = () => {
             <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs space-y-1">
               <div className="font-bold text-black">{selectedFndCampaign.title}</div>
               <div className="text-[#555555]">
-                Target: ₹{(selectedFndCampaign.targetAmount || 0).toLocaleString('en-IN')}
+                Target: ₹{Number(selectedFndCampaign.targetAmount || 0).toLocaleString('en-IN')}
               </div>
               {selectedFndCampaign.headUser && (
                 <div className="text-[11px] text-black font-medium pt-1">
@@ -5118,8 +5323,13 @@ export const ExecutiveDashboard: React.FC = () => {
                             {vol.roleTitle}
                           </span>
                         </div>
-                        <div className="text-[10px] text-[#555555] font-mono pl-3.5">
-                          {vol.user?.email} {vol.user?.phone ? `• 📞 ${vol.user?.phone}` : ''}
+                        <div className="text-[10px] text-[#555555] font-mono pl-3.5 flex items-center gap-1.5 flex-wrap">
+                          <span>{vol.user?.email}</span>
+                          {vol.user?.phone && (
+                            <span className="flex items-center gap-1 text-[#777777]">
+                              • <Phone className="w-2.5 h-2.5 inline text-black" /> {vol.user.phone}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <button

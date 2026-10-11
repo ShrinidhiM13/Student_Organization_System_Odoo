@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
+import { api } from '../../lib/api';
 import {
   Compass,
   ShoppingBag,
@@ -28,7 +29,8 @@ import {
   QrCode,
   Users,
   ListTodo,
-  Ticket
+  Ticket,
+  Package
 } from 'lucide-react';
 import { NotificationBell } from '../common/NotificationBell';
 
@@ -36,7 +38,7 @@ interface NavItem {
   id: string;
   label: string;
   icon: any;
-  badge?: string;
+  badge?: string | number;
   action?: () => void;
 }
 
@@ -55,6 +57,8 @@ export const Sidebar: React.FC = () => {
     setMembershipPlanModalOpen,
     setReceiptUploadOpen,
     eventHeadStats,
+    executiveCounts,
+    setExecutiveCounts,
   } = useUIStore();
 
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
@@ -88,6 +92,46 @@ export const Sidebar: React.FC = () => {
   const currentRole = activeRole || user?.role || (user as any)?.primaryRole || 'VISITOR';
   const currentRoleDisplay = currentRole.replace('_', ' ');
 
+  // Live badge counts sync for President and Treasurer
+  useEffect(() => {
+    if (isAuthenticated && (currentRole === 'PRESIDENT' || currentRole === 'TREASURER')) {
+      Promise.all([
+        api.get('/verification/pending').catch(() => ({ data: { data: [] } })),
+        api.get('/roles/users').catch(() => ({ data: { data: [] } })),
+        api.get('/events').catch(() => ({ data: { data: [] } })),
+        api.get('/fundraising').catch(() => ({ data: { data: [] } })),
+        api.get('/content/announcements').catch(() => ({ data: { data: [] } })),
+        api.get('/merchandise/products').catch(() => ({ data: { data: [] } })),
+        api.get('/merchandise/orders').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/expense-claims').catch(() => ({ data: { data: [] } })),
+        api.get('/verification/volunteer/list').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/budgets').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/sponsors').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/transactions').catch(() => ({ data: { data: { manualAdjustments: [] } } })),
+      ]).then(([verRes, usersRes, evRes, fundRes, annRes, merchRes, ordRes, expRes, volRes, budRes, spRes, txRes]) => {
+        const vers = verRes.data?.data || [];
+        const vols = volRes.data?.data || [];
+        const pendingCount =
+          vers.filter((v: any) => !v.status || v.status === 'PENDING').length +
+          vols.filter((v: any) => !v.status || v.status === 'PENDING').length;
+
+        setExecutiveCounts({
+          verifications: pendingCount,
+          roles: (usersRes.data?.data || []).length,
+          events: (evRes.data?.data || []).length,
+          fundraising: (fundRes.data?.data || []).length,
+          announcements: (annRes.data?.data || []).length,
+          merchandise: (merchRes.data?.data || []).length,
+          orders: (ordRes.data?.data || []).length,
+          expenses: (expRes.data?.data || []).length,
+          budgets: (budRes.data?.data || []).length,
+          sponsors: (spRes.data?.data || []).length,
+          manualIncome: (txRes.data?.data?.manualAdjustments || []).length,
+        });
+      }).catch(() => {});
+    }
+  }, [isAuthenticated, currentRole]);
+
   // Build role-authorized navigation sections
   const getNavSections = (): NavSection[] => {
     if (!isAuthenticated) {
@@ -112,19 +156,59 @@ export const Sidebar: React.FC = () => {
             title: 'Governance & Operations',
             items: [
               { id: 'dashboard', label: 'Executive Overview', icon: LayoutDashboard },
-              { id: 'verifications', label: 'ID & Volunteer Approvals', icon: UserCheck },
-              { id: 'roles', label: 'Roles & Governance', icon: KeyRound },
-              { id: 'events', label: 'Events & Event Heads', icon: Calendar },
+              {
+                id: 'verifications',
+                label: 'ID & Volunteers',
+                icon: UserCheck,
+                badge: executiveCounts.verifications,
+              },
+              {
+                id: 'roles',
+                label: 'Roles & Governance',
+                icon: KeyRound,
+                badge: executiveCounts.roles,
+              },
+              {
+                id: 'events',
+                label: 'Events & Heads',
+                icon: Calendar,
+                badge: executiveCounts.events,
+              },
             ],
           },
           {
             title: 'Programs & Ledger',
             items: [
-              { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake },
-              { id: 'announcements', label: 'Announcements & Broadcast', icon: Megaphone },
-              { id: 'merchandise', label: 'Merchandise Catalog', icon: ShoppingBag },
-              { id: 'orders', label: 'Merchandise Orders', icon: ShoppingBag },
-              { id: 'expenses', label: 'Treasury & Claims', icon: Receipt },
+              {
+                id: 'fundraising',
+                label: 'Fundraising Drives',
+                icon: HeartHandshake,
+                badge: executiveCounts.fundraising,
+              },
+              {
+                id: 'announcements',
+                label: 'Broadcasts',
+                icon: Megaphone,
+                badge: executiveCounts.announcements,
+              },
+              {
+                id: 'merchandise',
+                label: 'Merchandise',
+                icon: ShoppingBag,
+                badge: executiveCounts.merchandise,
+              },
+              {
+                id: 'orders',
+                label: 'Merchandise Orders',
+                icon: Package,
+                badge: executiveCounts.orders,
+              },
+              {
+                id: 'expenses',
+                label: 'Treasury & Claims',
+                icon: Receipt,
+                badge: executiveCounts.expenses,
+              },
               { id: 'memory', label: 'Leadership Handover', icon: BookOpen },
             ],
           },
@@ -135,18 +219,48 @@ export const Sidebar: React.FC = () => {
           {
             title: 'Treasury & Accounts',
             items: [
-              { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutDashboard },
-              { id: 'orders', label: 'Merchandise Orders', icon: ShoppingBag },
-              { id: 'expenses', label: 'Receipts & Claims', icon: Receipt },
-              { id: 'budgets', label: 'Budget Allocations', icon: Wallet },
-              { id: 'sponsors', label: 'Sponsor Partnerships', icon: Building2 },
-              { id: 'manual-income', label: 'Manual Incomes', icon: DollarSign },
+              { id: 'dashboard', label: 'Treasury Overview', icon: LayoutDashboard },
+              {
+                id: 'orders',
+                label: 'Merchandise Orders',
+                icon: Package,
+                badge: executiveCounts.orders,
+              },
+              {
+                id: 'expenses',
+                label: 'Receipts & Claims',
+                icon: Receipt,
+                badge: executiveCounts.expenses,
+              },
+              {
+                id: 'budgets',
+                label: 'Budgets',
+                icon: Wallet,
+                badge: executiveCounts.budgets,
+              },
+              {
+                id: 'sponsors',
+                label: 'Sponsors',
+                icon: Building2,
+                badge: executiveCounts.sponsors,
+              },
+              {
+                id: 'manual-income',
+                label: 'Manual Incomes',
+                icon: DollarSign,
+                badge: executiveCounts.manualIncome,
+              },
             ],
           },
           {
             title: 'Audits & Reporting',
             items: [
-              { id: 'fundraising', label: 'Fundraising Revenue', icon: HeartHandshake },
+              {
+                id: 'fundraising',
+                label: 'Fundraising Revenue',
+                icon: HeartHandshake,
+                badge: executiveCounts.fundraising,
+              },
               { id: 'reports', label: 'Financial Reports', icon: FileText },
               { id: 'memory', label: 'Financial Handover', icon: BookOpen },
             ],
@@ -402,13 +516,24 @@ export const Sidebar: React.FC = () => {
                         key={item.id}
                         onClick={() => handleNavClick(item)}
                         title={item.label}
-                        className={`w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all ${
+                        className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all ${
                           isActive
                             ? 'bg-black text-white shadow-sm'
                             : 'text-[#555555] hover:bg-black/5 hover:text-black'
                         }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
+                        {item.badge !== undefined && item.badge !== null && (
+                          <span
+                            className={`absolute -top-1 -right-1 text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full border shadow-2xs ${
+                              isActive
+                                ? 'bg-white text-black border-black'
+                                : 'bg-black text-white border-white'
+                            }`}
+                          >
+                            {typeof item.badge === 'number' && item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
                       </button>
                     );
                   }
@@ -417,7 +542,7 @@ export const Sidebar: React.FC = () => {
                     <button
                       key={item.id}
                       onClick={() => handleNavClick(item)}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all group ${
                         isActive
                           ? 'bg-black text-white shadow-sm'
                           : 'text-[#222222] hover:bg-black/5 hover:text-black'
@@ -427,8 +552,14 @@ export const Sidebar: React.FC = () => {
                         <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
                         <span className="truncate">{item.label}</span>
                       </div>
-                      {item.badge ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-accent/30 text-black">
+                      {item.badge !== undefined && item.badge !== null ? (
+                        <span
+                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full transition-all shrink-0 ${
+                            isActive
+                              ? 'bg-white text-black shadow-2xs'
+                              : 'bg-black/8 text-black group-hover:bg-black/15'
+                          }`}
+                        >
                           {item.badge}
                         </span>
                       ) : (
@@ -730,8 +861,14 @@ export const Sidebar: React.FC = () => {
                           <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#555555]'}`} />
                           <span className="truncate">{item.label}</span>
                         </div>
-                        {item.badge ? (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-accent/30 text-black">
+                        {item.badge !== undefined && item.badge !== null ? (
+                          <span
+                            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full transition-all shrink-0 ${
+                              isActive
+                                ? 'bg-white text-black shadow-2xs'
+                                : 'bg-black/8 text-black'
+                            }`}
+                          >
                             {item.badge}
                           </span>
                         ) : (
@@ -743,26 +880,36 @@ export const Sidebar: React.FC = () => {
                 </div>
               ))}
 
-              {isAuthenticated && !user?.isStudentVerified && user?.studentApplication?.status !== 'APPROVED' && (
-                <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">
-                  <div className="flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-black" />
-                    <span className="text-xs font-bold text-black">Student Pass</span>
+              {isAuthenticated && (() => {
+                const role = currentRole.toUpperCase();
+                const userRoles = (user?.roles || []).map((r: string) => r.toUpperCase());
+                const isOrgOfficial = ['PRESIDENT', 'TREASURER', 'EVENT_HEAD', 'VOLUNTEER', 'FACULTY', 'ADMIN'].some(
+                  (r) => role === r || userRoles.includes(r)
+                );
+                const isIdVerified = !!(user?.isStudentVerified || user?.studentApplication?.status === 'APPROVED');
+                const showPassCta = !isOrgOfficial && (role === 'BUYER_VISITOR' || role === 'MEMBER' || role === 'VISITOR') && !isIdVerified;
+                if (!showPassCta) return null;
+                return (
+                  <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-black" />
+                      <span className="text-xs font-bold text-black">Student Pass</span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Verify enrollment for 20% member pass discounts.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setStudentVerificationOpen(true);
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-yellow-light text-black border border-black/15 text-center block"
+                    >
+                      Apply for Pass
+                    </button>
                   </div>
-                  <p className="text-[11px] text-[#555555]">
-                    Verify enrollment for 20% member pass discounts.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setStudentVerificationOpen(true);
-                      setMobileMenuOpen(false);
-                    }}
-                    className="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-yellow-light text-black border border-black/15 text-center block"
-                  >
-                    Apply for Pass
-                  </button>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Mobile Drawer Bottom Profile */}

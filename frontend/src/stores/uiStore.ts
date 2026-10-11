@@ -42,6 +42,10 @@ interface UIState {
   eventHeadStats?: { taskCount?: number; claimCount?: number };
   setEventHeadStats: (stats: { taskCount?: number; claimCount?: number }) => void;
 
+  // Executive (President & Treasurer) dynamic counts for sidebar badges
+  executiveCounts: Record<string, number | undefined>;
+  setExecutiveCounts: (counts: Record<string, number | undefined>) => void;
+
   // Toasts
   toasts: ToastMessage[];
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -54,6 +58,10 @@ export const useUIStore = create<UIState>((set) => ({
 
   eventHeadStats: undefined,
   setEventHeadStats: (stats) => set({ eventHeadStats: stats }),
+
+  executiveCounts: {},
+  setExecutiveCounts: (counts) =>
+    set((state) => ({ executiveCounts: { ...state.executiveCounts, ...counts } })),
 
   authModalOpen: false,
   authModalMode: 'login',

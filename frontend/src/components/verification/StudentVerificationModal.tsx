@@ -298,25 +298,29 @@ export const StudentVerificationModal: React.FC = () => {
                     />
 
                     {idCardDocumentUrl ? (
-                      <div className="p-3 rounded-xl border border-black/15 bg-[#fafafa] flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className="w-12 h-12 rounded-lg bg-black/5 overflow-hidden shrink-0 border border-black/10">
-                            <img
-                              src={idCardDocumentUrl}
-                              alt="ID Preview"
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLElement).style.display = 'none';
-                              }}
-                            />
+                      <div className="p-3.5 rounded-xl border border-black/15 bg-slate-50/80 flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-center gap-3 overflow-hidden min-w-0">
+                          <div className="w-12 h-12 rounded-lg bg-white overflow-hidden shrink-0 border border-black/15 flex items-center justify-center shadow-2xs">
+                            {idCardDocumentUrl.includes('.pdf') ? (
+                              <FileText className="w-6 h-6 text-black" />
+                            ) : (
+                              <img
+                                src={idCardDocumentUrl}
+                                alt="ID Preview"
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = 'none';
+                                }}
+                              />
+                            )}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-black truncate">
+                            <p className="text-xs font-bold text-black truncate">
                               {uploadedFileName || 'Photo ID Card Attached'}
                             </p>
-                            <p className="text-[10px] text-green-mid font-medium flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Ready for submission
+                            <p className="text-[10px] text-emerald-700 font-mono font-bold flex items-center gap-1 mt-0.5">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              Ready for Review
                             </p>
                           </div>
                         </div>
@@ -326,7 +330,7 @@ export const StudentVerificationModal: React.FC = () => {
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={uploading}
-                            className="px-2.5 py-1 text-xs font-medium text-black bg-white border border-black/15 rounded-lg hover:bg-black/5 transition-colors"
+                            className="px-2.5 py-1 text-xs font-bold text-black bg-white border border-black/15 rounded-lg hover:bg-black hover:text-white transition-all shadow-2xs"
                           >
                             Replace
                           </button>
@@ -336,9 +340,10 @@ export const StudentVerificationModal: React.FC = () => {
                               setIdCardDocumentUrl('');
                               setUploadedFileName(null);
                             }}
-                            className="p-1 text-red-mid hover:bg-red-mid/10 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-rose-600 border border-black/10 rounded-lg bg-white hover:bg-rose-50 transition-all shadow-2xs"
+                            title="Remove attached file"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -347,26 +352,26 @@ export const StudentVerificationModal: React.FC = () => {
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
-                        className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors ${
+                        className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
                           uploading
-                            ? 'border-accent bg-accent/5'
-                            : 'border-black/20 hover:border-black/40 bg-[#fafafa]'
+                            ? 'border-black bg-slate-100'
+                            : 'border-slate-300 hover:border-black bg-slate-50/50 hover:bg-slate-100/50'
                         }`}
                       >
                         {uploading ? (
                           <div className="flex flex-col items-center gap-2 py-2">
-                            <RotateCw className="w-6 h-6 animate-spin text-black" />
-                            <p className="text-xs font-semibold text-black">Uploading ID Card document...</p>
+                            <RotateCw className="w-5 h-5 animate-spin text-black" />
+                            <p className="text-xs font-bold text-black">Uploading ID Card document...</p>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center gap-1.5 py-1">
-                            <div className="w-9 h-9 rounded-full bg-black/5 flex items-center justify-center">
+                            <div className="w-9 h-9 rounded-xl border border-black/15 bg-white flex items-center justify-center text-black shadow-2xs">
                               <Upload className="w-4 h-4 text-black" />
                             </div>
-                            <p className="text-xs font-semibold text-black">
-                              Click to upload or drag & drop student ID
+                            <p className="text-xs font-bold text-black">
+                              Click to upload or drag &amp; drop student ID
                             </p>
-                            <p className="text-[10px] text-[#555555]">
+                            <p className="text-[10px] text-[#777777] font-mono mt-0.5">
                               PNG, JPG, WebP, or PDF up to 10MB
                             </p>
                           </div>

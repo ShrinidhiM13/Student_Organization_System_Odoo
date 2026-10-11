@@ -112,45 +112,52 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <label className="block text-xs font-semibold text-black">
-        {label} {required && <span className="text-[#ee5782]">*</span>}
-      </label>
+      <div className="flex items-center justify-between">
+        <label className="block text-xs font-bold text-black uppercase tracking-wider">
+          {label} {required && <span className="text-[#ee5782]">*</span>}
+        </label>
+        {value && (
+          <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.2 rounded-full font-bold">
+            Attached
+          </span>
+        )}
+      </div>
 
       {value ? (
-        <div className="relative p-2.5 rounded-lg border border-black bg-white flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 overflow-hidden">
+        <div className="relative p-3 rounded-xl border border-black/15 bg-slate-50/70 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-3 overflow-hidden min-w-0">
             {isPdf ? (
-              <div className="w-12 h-12 rounded border border-black bg-slate-100 flex items-center justify-center text-black flex-shrink-0">
-                <FileText className="w-6 h-6 text-black" />
+              <div className="w-11 h-11 rounded-lg border border-black/15 bg-white flex items-center justify-center text-black shrink-0 shadow-2xs">
+                <FileText className="w-5 h-5 text-black" />
               </div>
             ) : (
-              <div className="w-12 h-12 rounded border border-black bg-slate-50 overflow-hidden flex-shrink-0 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-lg border border-black/15 bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
                 <img src={value} alt="Uploaded preview" className="w-full h-full object-cover" />
               </div>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-bold text-black">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#74ad00]" />
-                <span className="truncate">{isPdf ? 'PDF Document Uploaded' : 'Image Uploaded'}</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">{isPdf ? 'PDF Document Attached' : 'Image File Attached'}</span>
               </div>
-              <p className="text-[11px] text-[#555555] truncate max-w-[200px]">
-                {value.startsWith('data:') ? 'Embedded Document Reference' : value}
+              <p className="text-[10px] font-mono text-[#555555] truncate max-w-[220px]">
+                {value.startsWith('data:') ? 'Embedded Document Data' : value}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-2.5 py-1 text-[11px] font-bold text-black border border-black rounded-full hover:bg-slate-100 transition-all"
+              className="px-2.5 py-1 text-xs font-bold text-black border border-black/15 rounded-lg bg-white hover:bg-black hover:text-white transition-all shadow-2xs"
             >
               Change
             </button>
             <button
               type="button"
               onClick={() => onChange('')}
-              className="p-1 text-black hover:text-[#ee5782] border border-black rounded-full hover:bg-red-50 transition-all"
+              className="p-1.5 text-slate-500 hover:text-rose-600 border border-black/10 rounded-lg bg-white hover:bg-rose-50 transition-all shadow-2xs"
               title="Remove file"
             >
               <X className="w-3.5 h-3.5" />
@@ -166,25 +173,27 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-all ${
-            dragOver ? 'border-[#6ca2fc] bg-blue-50/50' : 'border-slate-300 hover:border-black bg-slate-50/50'
+          className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
+            dragOver
+              ? 'border-black bg-slate-100'
+              : 'border-slate-300 hover:border-black bg-slate-50/50 hover:bg-slate-100/50'
           }`}
         >
           {uploading ? (
             <div className="flex flex-col items-center justify-center py-2 space-y-2">
-              <Loader2 className="w-6 h-6 text-black animate-spin" />
-              <span className="text-xs font-semibold text-black">Uploading document...</span>
+              <Loader2 className="w-5 h-5 text-black animate-spin" />
+              <span className="text-xs font-bold text-black">Uploading document...</span>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-1 space-y-1.5">
-              <div className="w-8 h-8 rounded-full border border-black bg-white flex items-center justify-center text-black">
+              <div className="w-9 h-9 rounded-xl border border-black/15 bg-white flex items-center justify-center text-black shadow-2xs">
                 {isPdfAllowed ? <Upload className="w-4 h-4" /> : <ImageIcon className="w-4 h-4" />}
               </div>
               <div>
                 <p className="text-xs font-bold text-black">
-                  Click to upload or drag &amp; drop
+                  Click to select file or drag &amp; drop
                 </p>
-                <p className="text-[11px] text-[#777777] mt-0.5">{helperText}</p>
+                <p className="text-[10px] text-[#777777] font-mono mt-0.5">{helperText}</p>
               </div>
             </div>
           )}
@@ -200,8 +209,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
       />
 
       {error && (
-        <div className="flex items-center gap-1.5 text-[11px] text-[#ee5782] font-semibold mt-1">
-          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+        <div className="flex items-center gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2 rounded-lg font-medium mt-1">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}

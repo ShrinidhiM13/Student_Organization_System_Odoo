@@ -351,13 +351,20 @@ export const VolunteerDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => toggleTaskStatus(task)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all shrink-0 ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all shrink-0 flex items-center gap-1.5 ${
                           isDone
                             ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-slate-200'
                             : 'bg-black text-white border-black hover:bg-emerald-600'
                         }`}
                       >
-                        {isDone ? '✓ Completed' : 'Mark Complete'}
+                        {isDone ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Completed</span>
+                          </>
+                        ) : (
+                          <span>Mark Complete</span>
+                        )}
                       </button>
                     </div>
                   );
