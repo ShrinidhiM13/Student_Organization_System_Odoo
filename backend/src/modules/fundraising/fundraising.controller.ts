@@ -34,22 +34,6 @@ export class FundraisingController {
     }
   }
 
-  async recordCollection(req: Request, res: Response, next: NextFunction) {
-    try {
-      const result = await service.recordCashCollection({
-        campaignId: req.params.id as string,
-        collectorId: req.user!.id,
-        donorName: req.body.donorName,
-        donorContact: req.body.donorContact,
-        amount: Number(req.body.amount),
-        notes: req.body.notes,
-      });
-      return sendSuccess({ res, statusCode: 201, data: result, message: 'Cash collection recorded' });
-    } catch (err) {
-      return next(err);
-    }
-  }
-
   async updateCampaign(req: Request, res: Response, next: NextFunction) {
     try {
       const campaign = await service.updateCampaign(req.params.id as string, req.body, req.user!.id);
@@ -79,8 +63,52 @@ export class FundraisingController {
 
   async assignHead(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await service.assignHead(req.params.id as string, req.body.headUserId, req.user!.id);
+      const headId = req.body.headUserId || req.body.targetUserId || req.body.userId;
+      const result = await service.assignHead(req.params.id as string, headId, req.user!.id);
       return sendSuccess({ res, data: result, message: 'Fundraising event head assigned successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async assignVolunteer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const targetUserId = req.body.userId || req.body.targetUserId;
+      const roleTitle = req.body.roleTitle || req.body.role || 'Fundraising Crew';
+      const result = await service.assignVolunteer(req.params.id as string, targetUserId, roleTitle, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Volunteer assigned to fundraising campaign successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async removeVolunteer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.removeVolunteer(req.params.id as string, req.params.userId as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Volunteer removed from fundraising campaign' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async listVolunteers(req: Request, res: Response, next: NextFunction) {
+    try {
+      const volunteers = await service.listVolunteers(req.params.id as string);
+      return sendSuccess({ res, data: volunteers, message: 'Fundraising campaign volunteers retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async recordCollection(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.recordCollection(req.params.id as string, req.body, req.user!.id);
+      return sendSuccess({
+        res,
+        statusCode: 201,
+        data: result,
+        message: `Cash donation of ₹${result.amount} recorded. Invoice #${result.invoiceNumber} generated.`,
+      });
     } catch (err) {
       return next(err);
     }

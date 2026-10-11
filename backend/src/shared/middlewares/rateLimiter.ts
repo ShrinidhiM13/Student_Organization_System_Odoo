@@ -59,6 +59,10 @@ export const createRedisRateLimiter = (
       const cleanIp = ip.replace(/[^a-zA-Z0-9_.-]/g, '_');
       const key = `${prefix}${cleanIp}`;
 
+      if (cleanIp === '127_0_0_1' || cleanIp === '__1' || cleanIp === '::1' || ip === '127.0.0.1' || ip === '::1') {
+        return next();
+      }
+
       const hits = await redis.incr(key);
       if (hits === 1) {
         await redis.pexpire(key, windowMs);

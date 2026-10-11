@@ -19,6 +19,8 @@ export const MerchModal: React.FC = () => {
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
+  const [deliveryType, setDeliveryType] = useState<'CAMPUS_COLLECTION' | 'DELIVERY_ADDRESS'>('CAMPUS_COLLECTION');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<any | null>(null);
 
@@ -42,6 +44,11 @@ export const MerchModal: React.FC = () => {
       return;
     }
 
+    if (deliveryType === 'DELIVERY_ADDRESS' && !deliveryAddress.trim()) {
+      addToast({ type: 'warning', title: 'Address Required', message: 'Please enter your shipping delivery address' });
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await api.post('/merchandise/orders', {
@@ -52,6 +59,8 @@ export const MerchModal: React.FC = () => {
           },
         ],
         collectionPoint: item.campusCollectionPoint,
+        deliveryType,
+        deliveryAddress: deliveryType === 'DELIVERY_ADDRESS' ? deliveryAddress.trim() : undefined,
       });
 
       const { order, paymentDetails, orderId } = res.data.data;
@@ -265,15 +274,69 @@ export const MerchModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Campus Collection Point */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-black text-xs space-y-1">
-                <div className="flex items-center gap-2 text-black font-bold">
-                  <MapPin className="w-4 h-4 text-black" />
-                  Campus Collection Point
+              {/* Delivery / Fulfillment Method */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  Fulfillment Option:
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType('CAMPUS_COLLECTION')}
+                    className={`p-2.5 rounded-xl border text-xs text-left font-bold transition-all ${
+                      deliveryType === 'CAMPUS_COLLECTION'
+                        ? 'border-black bg-black text-white'
+                        : 'border-black/20 bg-slate-50 text-black hover:border-black'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Campus Pickup</span>
+                    </div>
+                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Free desk pickup</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType('DELIVERY_ADDRESS')}
+                    className={`p-2.5 rounded-xl border text-xs text-left font-bold transition-all ${
+                      deliveryType === 'DELIVERY_ADDRESS'
+                        ? 'border-black bg-black text-white'
+                        : 'border-black/20 bg-slate-50 text-black hover:border-black'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Home Delivery</span>
+                    </div>
+                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Courier shipping</div>
+                  </button>
                 </div>
-                <p className="text-[#555555] text-[11px] leading-relaxed">
-                  {item.campusCollectionPoint} (Collect in person with digital order QR pass)
-                </p>
+
+                {deliveryType === 'CAMPUS_COLLECTION' ? (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-black/15 text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 text-black font-semibold">
+                      <MapPin className="w-3.5 h-3.5 text-black" />
+                      Desk: {collectionPoint}
+                    </div>
+                    <p className="text-[#555555] text-[11px]">
+                      Collect in person using your digital collection QR pass.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-black">
+                      Enter Complete Shipping Delivery Address:
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Flat/Hostel room, Street name, Landmark, City, PIN code..."
+                      className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none placeholder:text-[#888888]"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Order Total & Checkout */}

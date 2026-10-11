@@ -217,8 +217,8 @@ export class MerchandiseService {
           subtotal,
           discountAmount,
           totalAmount,
-          deliveryType,
-          deliveryAddress,
+          deliveryType: deliveryType || ('CAMPUS_COLLECTION' as any),
+          deliveryAddress: deliveryAddress || null,
           status: OrderStatus.PENDING_PAYMENT,
           items: {
             create: orderItemsData,

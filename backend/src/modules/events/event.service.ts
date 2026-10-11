@@ -316,6 +316,46 @@ export class EventService {
     return task;
   }
 
+  // Update Task details
+  async updateTask(
+    taskId: string,
+    data: {
+      title?: string;
+      description?: string;
+      priority?: TaskPriority;
+      deadline?: Date;
+      assignedToId?: string;
+      status?: TaskStatus;
+    }
+  ) {
+    const task = await prisma.eventTask.update({
+      where: { id: taskId },
+      data: {
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
+        deadline: data.deadline ? new Date(data.deadline) : undefined,
+        assignedToId: data.assignedToId,
+        status: data.status,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true, email: true } },
+      },
+    });
+    if (data.status) {
+      socketEvents.emitTaskStatusUpdate(task.eventId, task.id, data.status);
+    }
+    return task;
+  }
+
+  // Delete Task
+  async deleteTask(taskId: string) {
+    const task = await prisma.eventTask.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundError('Task not found');
+    await prisma.eventTask.delete({ where: { id: taskId } });
+    return { success: true, message: 'Event task deleted successfully' };
+  }
+
   // List participants for an assigned event (with direct phone numbers for Event Head)
   async getEventParticipants(eventId: string) {
     const tickets = await prisma.ticket.findMany({

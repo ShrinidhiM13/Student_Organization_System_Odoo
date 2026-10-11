@@ -32,7 +32,9 @@ router.post('/:id/volunteer-apply', controller.volunteer);
 // Tasks management
 router.get('/:id/tasks', controller.getTasks);
 router.post('/:id/tasks', requireEventHead('id'), controller.createTask);
+router.put('/:id/tasks/:taskId', requireEventHead('id'), controller.updateTask);
 router.patch('/:id/tasks/:taskId/status', controller.updateTaskStatus);
+router.delete('/:id/tasks/:taskId', requireEventHead('id'), controller.deleteTask);
 
 // Participant roster with phone numbers for assigned Event Head & President
 router.get('/:id/participants', requireEventHead('id'), controller.getParticipants);

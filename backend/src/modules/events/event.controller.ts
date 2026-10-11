@@ -49,7 +49,7 @@ export class EventController {
     try {
       const assignment = await service.assignEventHead(
         req.params.id as string,
-        req.body.targetUserId,
+        req.body.targetUserId || req.body.userId || req.body.headUserId,
         req.user!.id
       );
       return sendSuccess({ res, data: assignment, message: 'Event Head assigned' });
@@ -89,6 +89,24 @@ export class EventController {
     try {
       const task = await service.updateTaskStatus(req.params.taskId as string, req.body.status);
       return sendSuccess({ res, data: task, message: 'Task status updated' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async updateTask(req: Request, res: Response, next: NextFunction) {
+    try {
+      const task = await service.updateTask(req.params.taskId as string, req.body);
+      return sendSuccess({ res, data: task, message: 'Task updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteTask(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteTask(req.params.taskId as string);
+      return sendSuccess({ res, data: result, message: 'Task deleted successfully' });
     } catch (err) {
       return next(err);
     }

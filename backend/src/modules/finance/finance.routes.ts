@@ -31,16 +31,18 @@ router.get('/overview', requireRole(Role.TREASURER, Role.PRESIDENT), controller.
 router.get('/budgets', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listBudgets);
 router.get('/budget', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listBudgets);
 
-// Budget creation & modification: Strictly Treasurer only
-router.post('/budgets', requireTreasurerStrict, controller.createBudget);
-router.post('/budget', requireTreasurerStrict, controller.createBudget);
-router.put('/budgets/:id', requireTreasurerStrict, controller.updateBudget);
-router.delete('/budgets/:id', requireTreasurerStrict, controller.deleteBudget);
+// Budget creation & modification: Available to Treasurer & President
+router.post('/budgets', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createBudget);
+router.post('/budget', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createBudget);
+router.put('/budgets/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.updateBudget);
+router.delete('/budgets/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.deleteBudget);
 
-// Sponsor tracking & Manual Income:
+// Sponsor tracking & Receipts CRUD:
 // Sponsors: Partnership coordination between Treasurer & President
 router.post('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.createSponsor);
 router.get('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.listSponsors);
+router.put('/sponsors/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.updateSponsor);
+router.delete('/sponsors/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.deleteSponsor);
 
 // Manual Income: Enter manual incomes like donations/internal selling etc (Treasurer & President)
 router.post('/manual-income', requireRole(Role.TREASURER, Role.PRESIDENT), controller.recordManualIncome);

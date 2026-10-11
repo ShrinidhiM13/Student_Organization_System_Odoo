@@ -36,8 +36,12 @@ import {
   Trash2,
   Upload,
   Loader2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Printer,
+  UserPlus,
+  UserMinus
 } from 'lucide-react';
+
 import { ImageUpload } from '../../components/common/ImageUpload';
 
 export const ExecutiveDashboard: React.FC = () => {
@@ -107,6 +111,21 @@ export const ExecutiveDashboard: React.FC = () => {
   const [budgetAmount, setBudgetAmount] = useState('');
   const [budgetEventId, setBudgetEventId] = useState('');
 
+  // Treasury Sub-tabs & Lists
+  const [treasurySubTab, setTreasurySubTab] = useState<'claims' | 'budgets' | 'sponsors' | 'manual_income'>('claims');
+  const [sponsorsList, setSponsorsList] = useState<any[]>([]);
+  const [manualIncomesList, setManualIncomesList] = useState<any[]>([]);
+  const [viewReceiptSponsor, setViewReceiptSponsor] = useState<any | null>(null);
+
+  // Edit Budget Modal
+  const [editBudgetModalOpen, setEditBudgetModalOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<any | null>(null);
+  const [editBudgetTitle, setEditBudgetTitle] = useState('');
+  const [editBudgetFiscalYear, setEditBudgetFiscalYear] = useState('2025-26');
+  const [editBudgetAmount, setEditBudgetAmount] = useState('');
+  const [editBudgetEventId, setEditBudgetEventId] = useState('');
+
+
   // Event Creation & Head Assignment
   const [createEventOpen, setCreateEventOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState('');
@@ -124,6 +143,34 @@ export const ExecutiveDashboard: React.FC = () => {
   const [assignHeadOpen, setAssignHeadOpen] = useState(false);
   const [headEventId, setHeadEventId] = useState('');
   const [headTargetUserId, setHeadTargetUserId] = useState('');
+
+  // Fundraising State & Lists
+  const [fundraisingList, setFundraisingList] = useState<any[]>([]);
+  const [createFundraiserOpen, setCreateFundraiserOpen] = useState(false);
+  const [fundraiserTitle, setFundraiserTitle] = useState('');
+  const [fundraiserDescription, setFundraiserDescription] = useState('');
+  const [fundraiserTarget, setFundraiserTarget] = useState('50000');
+  const [fundraiserStartDate, setFundraiserStartDate] = useState('');
+  const [fundraiserEndDate, setFundraiserEndDate] = useState('');
+  const [fundraiserHeadUserId, setFundraiserHeadUserId] = useState('');
+
+  const [editFundraiserModalOpen, setEditFundraiserModalOpen] = useState(false);
+  const [editingFundraiser, setEditingFundraiser] = useState<any | null>(null);
+  const [editFundraiserTitle, setEditFundraiserTitle] = useState('');
+  const [editFundraiserDescription, setEditFundraiserDescription] = useState('');
+  const [editFundraiserTarget, setEditFundraiserTarget] = useState('');
+  const [editFundraiserStartDate, setEditFundraiserStartDate] = useState('');
+  const [editFundraiserEndDate, setEditFundraiserEndDate] = useState('');
+  const [editFundraiserStatus, setEditFundraiserStatus] = useState<'ACTIVE' | 'COMPLETED' | 'CANCELLED'>('ACTIVE');
+
+  const [assignFndHeadModalOpen, setAssignFndHeadModalOpen] = useState(false);
+  const [selectedFndCampaign, setSelectedFndCampaign] = useState<any | null>(null);
+  const [selectedFndHeadUserId, setSelectedFndHeadUserId] = useState('');
+
+  const [manageFndVolunteersModalOpen, setManageFndVolunteersModalOpen] = useState(false);
+  const [selectedFndCampaignForVols, setSelectedFndCampaignForVols] = useState<any | null>(null);
+  const [fndVolunteerUserId, setFndVolunteerUserId] = useState('');
+  const [fndVolunteerRoleTitle, setFndVolunteerRoleTitle] = useState('Fundraising Crew');
 
   // Announcements & Broadcasts
   const [announcementsList, setAnnouncementsList] = useState<any[]>([]);
@@ -184,6 +231,9 @@ export const ExecutiveDashboard: React.FC = () => {
         api.get('/finance/overview').catch(() => ({ data: { data: {} } })),
         api.get('/finance/budgets').catch(() => ({ data: { data: [] } })),
         api.get('/events').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/sponsors').catch(() => ({ data: { data: [] } })),
+        api.get('/finance/transactions').catch(() => ({ data: { data: { gatewayTransactions: [], manualAdjustments: [] } } })),
+        api.get('/fundraising').catch(() => ({ data: { data: [] } })),
       ];
 
       if (isPresident) {
@@ -201,13 +251,18 @@ export const ExecutiveDashboard: React.FC = () => {
       const overviewRes = results[1]?.data?.data || {};
       const budRes = results[2]?.data?.data || [];
       const evRes = results[3]?.data?.data || [];
-      const verRes = isPresident && results[4] ? results[4]?.data?.data || [] : [];
-      const usersRes = isPresident && results[5] ? results[5]?.data?.data || [] : [];
-      const histRes = isPresident && results[6] ? results[6]?.data?.data || [] : [];
-      const volRes = isPresident && results[7] ? results[7]?.data?.data || [] : [];
-      const annRes = isPresident && results[8] ? results[8]?.data?.data || [] : [];
-      const merchRes = isPresident && results[9] ? results[9]?.data?.data || [] : [];
-      const rlRes = isPresident && results[10] ? results[10]?.data?.data : null;
+      const sponsorsRes = results[4]?.data?.data || [];
+      const txRes = results[5]?.data?.data || {};
+      const manualIncomesRes = txRes.manualAdjustments || [];
+      const fundRes = results[6]?.data?.data || [];
+
+      const verRes = isPresident && results[7] ? results[7]?.data?.data || [] : [];
+      const usersRes = isPresident && results[8] ? results[8]?.data?.data || [] : [];
+      const histRes = isPresident && results[9] ? results[9]?.data?.data || [] : [];
+      const volRes = isPresident && results[10] ? results[10]?.data?.data || [] : [];
+      const annRes = isPresident && results[11] ? results[11]?.data?.data || [] : [];
+      const merchRes = isPresident && results[12] ? results[12]?.data?.data || [] : [];
+      const rlRes = isPresident && results[13] ? results[13]?.data?.data : null;
 
       if (rlRes && typeof rlRes.enabled === 'boolean') {
         setRateLimitEnabled(rlRes.enabled);
@@ -216,6 +271,9 @@ export const ExecutiveDashboard: React.FC = () => {
       setExpenseClaims(expRes.data?.data || []);
       setBudgetsList(budRes);
       setEventsList(evRes);
+      setSponsorsList(sponsorsRes);
+      setManualIncomesList(manualIncomesRes);
+      setFundraisingList(fundRes);
       if (evRes.length > 0 && !sponsorEventId) {
         setSponsorEventId(evRes[0].id);
       }
@@ -238,6 +296,7 @@ export const ExecutiveDashboard: React.FC = () => {
     } catch (err) {
       console.error(err);
     } finally {
+
       setLoading(false);
     }
   };
@@ -373,6 +432,214 @@ export const ExecutiveDashboard: React.FC = () => {
         type: 'error',
         title: 'Assignment Failed',
         message: err.response?.data?.message || 'Could not assign event head',
+      });
+    }
+  };
+
+  // Fundraising Handlers
+  const handleCreateFundraiser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedTarget = parseFloat(fundraiserTarget);
+    if (!fundraiserTitle.trim() || !parsedTarget || parsedTarget <= 0) {
+      addToast({ type: 'warning', title: 'Invalid Target', message: 'Target amount must be greater than 0' });
+      return;
+    }
+
+    try {
+      await api.post('/fundraising', {
+        title: fundraiserTitle.trim(),
+        description: fundraiserDescription.trim(),
+        targetAmount: parsedTarget,
+        startDate: fundraiserStartDate ? new Date(fundraiserStartDate).toISOString() : new Date().toISOString(),
+        endDate: fundraiserEndDate ? new Date(fundraiserEndDate).toISOString() : undefined,
+        headUserId: fundraiserHeadUserId || undefined,
+      });
+      addToast({
+        type: 'success',
+        title: 'Fundraising Campaign Created',
+        message: `Campaign "${fundraiserTitle}" created with target ₹${parsedTarget.toLocaleString('en-IN')}.`,
+      });
+      setCreateFundraiserOpen(false);
+      setFundraiserTitle('');
+      setFundraiserDescription('');
+      setFundraiserTarget('50000');
+      setFundraiserHeadUserId('');
+      setFundraiserStartDate('');
+      setFundraiserEndDate('');
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Creation Failed',
+        message: err.response?.data?.message || 'Could not create fundraising campaign',
+      });
+    }
+  };
+
+  const openEditFundraiser = (campaign: any) => {
+    setEditingFundraiser(campaign);
+    setEditFundraiserTitle(campaign.title);
+    setEditFundraiserDescription(campaign.description || '');
+    setEditFundraiserTarget(String(campaign.targetAmount));
+    setEditFundraiserStartDate(campaign.startDate ? campaign.startDate.slice(0, 10) : '');
+    setEditFundraiserEndDate(campaign.endDate ? campaign.endDate.slice(0, 10) : '');
+    setEditFundraiserStatus(campaign.status || 'ACTIVE');
+    setEditFundraiserModalOpen(true);
+  };
+
+  const handleEditFundraiserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFundraiser) return;
+    const parsedTarget = parseFloat(editFundraiserTarget);
+    if (!parsedTarget || parsedTarget <= 0) return;
+
+    try {
+      await api.put(`/fundraising/${editingFundraiser.id}`, {
+        title: editFundraiserTitle.trim(),
+        description: editFundraiserDescription.trim(),
+        targetAmount: parsedTarget,
+        startDate: editFundraiserStartDate ? new Date(editFundraiserStartDate).toISOString() : undefined,
+        endDate: editFundraiserEndDate ? new Date(editFundraiserEndDate).toISOString() : undefined,
+        status: editFundraiserStatus,
+      });
+      addToast({
+        type: 'success',
+        title: 'Campaign Updated',
+        message: 'Fundraising campaign amended successfully.',
+      });
+      setEditFundraiserModalOpen(false);
+      setEditingFundraiser(null);
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err.response?.data?.message || 'Could not update campaign',
+      });
+    }
+  };
+
+  const openAssignFndHeadModal = (campaign: any) => {
+    setSelectedFndCampaign(campaign);
+    setSelectedFndHeadUserId(campaign.headUserId || campaign.headUser?.id || '');
+    setAssignFndHeadModalOpen(true);
+  };
+
+  const handleAssignFndHeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFndCampaign || !selectedFndHeadUserId) return;
+    try {
+      await api.post(`/fundraising/${selectedFndCampaign.id}/assign-head`, {
+        headUserId: selectedFndHeadUserId,
+      });
+      addToast({
+        type: 'success',
+        title: 'Team Head Appointed',
+        message: 'Assigned as Event Head for this fundraising campaign.',
+      });
+      setAssignFndHeadModalOpen(false);
+      setSelectedFndCampaign(null);
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Appointment Failed',
+        message: err.response?.data?.message || 'Could not assign team head',
+      });
+    }
+  };
+
+  const openManageFndVolunteersModal = (campaign: any) => {
+    setSelectedFndCampaignForVols(campaign);
+    setFndVolunteerUserId('');
+    setFndVolunteerRoleTitle('Fundraising Crew');
+    setManageFndVolunteersModalOpen(true);
+  };
+
+  const handleAssignFndVolunteerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFndCampaignForVols || !fndVolunteerUserId) return;
+    try {
+      await api.post(`/fundraising/${selectedFndCampaignForVols.id}/volunteers`, {
+        userId: fndVolunteerUserId,
+        roleTitle: fndVolunteerRoleTitle || 'Fundraising Crew',
+      });
+      addToast({
+        type: 'success',
+        title: 'Member / Volunteer Assigned',
+        message: 'Assigned to fundraising campaign team.',
+      });
+      setFndVolunteerUserId('');
+      fetchData();
+      const updatedList = await api.get('/fundraising');
+      const refreshed = (updatedList.data.data || []).find((c: any) => c.id === selectedFndCampaignForVols.id);
+      if (refreshed) setSelectedFndCampaignForVols(refreshed);
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Assignment Failed',
+        message: err.response?.data?.message || 'Could not assign member to campaign',
+      });
+    }
+  };
+
+  const handleRemoveFndVolunteer = async (campaignId: string, userId: string) => {
+    if (!window.confirm('Remove this member/volunteer from the campaign team?')) return;
+    try {
+      await api.delete(`/fundraising/${campaignId}/volunteers/${userId}`);
+      addToast({
+        type: 'success',
+        title: 'Volunteer Removed',
+        message: 'Member removed from campaign team.',
+      });
+      fetchData();
+      const updatedList = await api.get('/fundraising');
+      const refreshed = (updatedList.data.data || []).find((c: any) => c.id === campaignId);
+      if (refreshed) setSelectedFndCampaignForVols(refreshed);
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Removal Failed',
+        message: err.response?.data?.message || 'Could not remove member',
+      });
+    }
+  };
+
+  const handleCancelFundraiser = async (campaignId: string) => {
+    const reason = window.prompt('Please enter cancellation reason for this fundraising campaign:');
+    if (reason === null) return;
+    try {
+      await api.post(`/fundraising/${campaignId}/cancel`, { reason });
+      addToast({
+        type: 'info',
+        title: 'Campaign Cancelled',
+        message: 'Fundraising campaign marked as cancelled. Financial records preserved.',
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Cancellation Failed',
+        message: err.response?.data?.message || 'Could not cancel campaign',
+      });
+    }
+  };
+
+  const handleDeleteFundraiser = async (campaignId: string) => {
+    if (!window.confirm('Are you sure you want to archive this fundraising campaign?')) return;
+    try {
+      await api.delete(`/fundraising/${campaignId}`);
+      addToast({
+        type: 'success',
+        title: 'Campaign Archived',
+        message: 'Fundraising campaign moved to archived records.',
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Archive Failed',
+        message: err.response?.data?.message || 'Could not archive campaign',
       });
     }
   };
@@ -638,6 +905,7 @@ export const ExecutiveDashboard: React.FC = () => {
       });
       setManualIncomeOpen(false);
       setManualAmount('');
+      setTreasurySubTab('manual_income');
       fetchData();
     } catch (err: any) {
       addToast({
@@ -661,7 +929,8 @@ export const ExecutiveDashboard: React.FC = () => {
         contributionAmount: parsedAmount,
         notes: sponsorNotes,
       });
-      const receiptNum = res.data?.data?.receiptNumber || 'SPON-REF';
+      const createdSponsor = res.data?.data;
+      const receiptNum = createdSponsor?.receiptNumber || 'SPON-REF';
       addToast({
         type: 'success',
         title: 'Sponsorship Recorded & Receipt Generated',
@@ -670,6 +939,10 @@ export const ExecutiveDashboard: React.FC = () => {
       setSponsorOpen(false);
       setSponsorName('');
       setSponsorAmount('');
+      setTreasurySubTab('sponsors');
+      if (createdSponsor) {
+        setViewReceiptSponsor(createdSponsor);
+      }
       fetchData();
     } catch (err: any) {
       addToast({
@@ -700,12 +973,93 @@ export const ExecutiveDashboard: React.FC = () => {
       });
       setBudgetOpen(false);
       setBudgetAmount('');
+      setTreasurySubTab('budgets');
       fetchData();
     } catch (err: any) {
       addToast({
         type: 'error',
         title: 'Budget Allocation Failed',
         message: err.response?.data?.message || 'Could not create budget',
+      });
+    }
+  };
+
+  // Budget Delete Action
+  const handleDeleteBudget = async (budgetId: string) => {
+    if (!window.confirm('Are you sure you want to delete this budget allocation?')) return;
+    try {
+      await api.delete(`/finance/budgets/${budgetId}`);
+      addToast({
+        type: 'success',
+        title: 'Budget Allocation Deleted',
+        message: 'Budget removed from treasury ledger.',
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Delete Failed',
+        message: err.response?.data?.message || 'Could not delete budget',
+      });
+    }
+  };
+
+  // Budget Edit Action
+  const openEditBudgetModal = (budget: any) => {
+    setEditingBudget(budget);
+    setEditBudgetTitle(budget.title);
+    setEditBudgetFiscalYear(budget.fiscalYear);
+    setEditBudgetAmount(String(budget.allocatedAmount));
+    setEditBudgetEventId(budget.eventId || '');
+    setEditBudgetModalOpen(true);
+  };
+
+  const handleEditBudgetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBudget) return;
+    const parsedAmount = parseFloat(editBudgetAmount);
+    if (!parsedAmount || parsedAmount <= 0) return;
+
+    try {
+      await api.put(`/finance/budgets/${editingBudget.id}`, {
+        title: editBudgetTitle,
+        fiscalYear: editBudgetFiscalYear,
+        allocatedAmount: parsedAmount,
+        eventId: editBudgetEventId || undefined,
+      });
+      addToast({
+        type: 'success',
+        title: 'Budget Updated',
+        message: `Budget updated to ₹${parsedAmount}.`,
+      });
+      setEditBudgetModalOpen(false);
+      setEditingBudget(null);
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err.response?.data?.message || 'Could not update budget',
+      });
+    }
+  };
+
+  // Sponsor Delete Action
+  const handleDeleteSponsor = async (sponsorId: string) => {
+    if (!window.confirm('Are you sure you want to delete this sponsor record and receipt?')) return;
+    try {
+      await api.delete(`/finance/sponsors/${sponsorId}`);
+      addToast({
+        type: 'success',
+        title: 'Sponsor Record Deleted',
+        message: 'Sponsor record removed from ledger.',
+      });
+      fetchData();
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Delete Failed',
+        message: err.response?.data?.message || 'Could not delete sponsor',
       });
     }
   };
@@ -775,6 +1129,57 @@ export const ExecutiveDashboard: React.FC = () => {
             Refresh Registry
           </button>
         </div>
+      </div>
+
+      {/* Executive Navigation Sub-Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-black/10 no-scrollbar">
+        {(isPresident
+          ? [
+              { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+              { id: 'verifications', label: 'ID & Volunteers', icon: UserCheck, count: stats.pendingVerifications },
+              { id: 'roles', label: 'Roles & Governance', icon: KeyRound, count: usersList.length },
+              { id: 'events', label: 'Events & Heads', icon: Calendar, count: eventsList.length },
+              { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake, count: fundraisingList.length },
+              { id: 'announcements', label: 'Broadcasts', icon: Megaphone, count: announcementsList.length },
+              { id: 'merchandise', label: 'Merchandise', icon: ShoppingBag, count: merchProducts.length },
+              { id: 'expenses', label: 'Treasury & Claims', icon: Receipt, count: expenseClaims.length },
+            ]
+          : [
+              { id: 'dashboard', label: 'Treasury Overview', icon: LayoutDashboard },
+              { id: 'expenses', label: 'Receipts & Claims', icon: Receipt, count: expenseClaims.length },
+              { id: 'budgets', label: 'Budgets', icon: Wallet, count: budgetsList.length },
+              { id: 'sponsors', label: 'Sponsors', icon: Building2, count: sponsorsList.length },
+              { id: 'manual-income', label: 'Manual Income', icon: DollarSign, count: manualIncomesList.length },
+              { id: 'fundraising', label: 'Fundraising Revenue', icon: HeartHandshake, count: fundraisingList.length },
+              { id: 'reports', label: 'Audit Reports', icon: FileText },
+            ]
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap border shrink-0 ${
+                isActive
+                  ? 'bg-black text-white border-black shadow-xs'
+                  : 'bg-white hover:bg-black/5 text-black border-black/15'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                    isActive ? 'bg-white text-black font-semibold' : 'bg-black/10 text-black'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Deficit Alert Warning (as per roles_permissions.md line 51) */}
@@ -901,6 +1306,13 @@ export const ExecutiveDashboard: React.FC = () => {
                       <ShoppingBag className="w-3.5 h-3.5" />
                       + Add Merch
                     </button>
+                    <button
+                      onClick={() => setCreateFundraiserOpen(true)}
+                      className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                    >
+                      <HeartHandshake className="w-3.5 h-3.5" />
+                      + Fundraiser Drive
+                    </button>
                   </>
                 ) : (
                   <>
@@ -994,6 +1406,27 @@ export const ExecutiveDashboard: React.FC = () => {
                     </p>
                     <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
                       Manage Events <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setActiveTab('fundraising')}
+                    className="p-4 rounded-xl border border-black bg-slate-50 hover:bg-white hover:shadow-card cursor-pointer transition-all space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-black flex items-center gap-1.5">
+                        <HeartHandshake className="w-4 h-4 text-black" />
+                        Fundraising Drives &amp; Teams
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-black">
+                        {fundraisingList.length} Drives
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#555555]">
+                      Create fundraising initiatives, appoint Team Heads, assign member crews, and track live collections.
+                    </p>
+                    <div className="text-[11px] font-bold text-black flex items-center gap-1 pt-1">
+                      Manage Fundraisers <ChevronRight className="w-3.5 h-3.5" />
                     </div>
                   </div>
 
@@ -1367,16 +1800,16 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ================= TAB 2: EXPENSES, MANUAL INCOMES & SPONSORS ================= */}
+      {/* ================= TAB 2: EXPENSES, BUDGETS, SPONSORS & MANUAL INCOMES ================= */}
       {activeTab === 'expenses' && (
         <div className="p-6 rounded-xl bg-white border border-black space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-black">
-                Treasury Ledger & Expense Claims
+                Treasury Ledger &amp; Financial Management
               </h3>
               <p className="text-xs text-[#555555] mt-0.5">
-                Dual-authorization disbursement workflow. Self-approvals are strictly blocked.
+                Dual-authorization disbursement workflow. Track claims, budgets, sponsors, and manual incomes.
               </p>
             </div>
 
@@ -1385,7 +1818,7 @@ export const ExecutiveDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setManualIncomeOpen(true)}
-                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
+                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all shadow-xs"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 Record Manual Income
@@ -1393,114 +1826,413 @@ export const ExecutiveDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSponsorOpen(true)}
-                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
+                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all shadow-xs"
               >
                 <Building2 className="w-3.5 h-3.5" />
                 Add Sponsor &amp; Receipt
               </button>
-              <button
-                type="button"
-                onClick={() => setBudgetOpen(true)}
-                className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all"
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                Allocate Budget
-              </button>
+              {isTreasurer && (
+                <button
+                  type="button"
+                  onClick={() => setBudgetOpen(true)}
+                  className="py-1.5 px-3 rounded-full border border-black bg-white hover:bg-black hover:text-white text-xs font-bold text-black flex items-center gap-1.5 transition-all shadow-xs"
+                >
+                  <Wallet className="w-3.5 h-3.5" />
+                  Allocate Budget
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
-                <tr>
-                  <th className="px-3 py-2.5">Claim ID</th>
-                  <th className="px-3 py-2.5">Claimant</th>
-                  <th className="px-3 py-2.5">Category &amp; Event</th>
-                  <th className="px-3 py-2.5">Amount</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5 text-right">Ledger Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {expenseClaims.length === 0 ? (
+          {/* Sub-tabs navigation */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-black/10 pb-3">
+            <button
+              type="button"
+              onClick={() => setTreasurySubTab('claims')}
+              className={`py-1.5 px-3.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
+                treasurySubTab === 'claims'
+                  ? 'bg-black text-white'
+                  : 'bg-slate-50 hover:bg-slate-100 text-[#555555] border border-black/10'
+              }`}
+            >
+              <Receipt className="w-3.5 h-3.5" />
+              Expense Claims ({expenseClaims.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTreasurySubTab('budgets')}
+              className={`py-1.5 px-3.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
+                treasurySubTab === 'budgets'
+                  ? 'bg-black text-white'
+                  : 'bg-slate-50 hover:bg-slate-100 text-[#555555] border border-black/10'
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              Budget Allocations ({budgetsList.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTreasurySubTab('sponsors')}
+              className={`py-1.5 px-3.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
+                treasurySubTab === 'sponsors'
+                  ? 'bg-black text-white'
+                  : 'bg-slate-50 hover:bg-slate-100 text-[#555555] border border-black/10'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              Sponsors &amp; Receipts ({sponsorsList.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTreasurySubTab('manual_income')}
+              className={`py-1.5 px-3.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
+                treasurySubTab === 'manual_income'
+                  ? 'bg-black text-white'
+                  : 'bg-slate-50 hover:bg-slate-100 text-[#555555] border border-black/10'
+              }`}
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              Manual Incomes &amp; Adjustments ({manualIncomesList.length})
+            </button>
+          </div>
+
+          {/* SUB-TAB 1: EXPENSE CLAIMS */}
+          {treasurySubTab === 'claims' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
-                      No expense reimbursement claims currently filed.
-                    </td>
+                    <th className="px-3 py-2.5">Claim ID</th>
+                    <th className="px-3 py-2.5">Claimant</th>
+                    <th className="px-3 py-2.5">Category &amp; Event</th>
+                    <th className="px-3 py-2.5">Amount</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5 text-right">Ledger Actions</th>
                   </tr>
-                ) : (
-                  expenseClaims.map((claim) => {
-                    const isSelfClaim = claim.userId === user?.id;
-                    return (
-                      <tr key={claim.id} className="hover:bg-slate-50">
-                        <td className="px-3 py-3 font-mono font-bold text-black">
-                          {claim.claimNumber || `#CLM-${claim.id.slice(0, 6)}`}
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="font-bold text-black">{claim.user?.name || 'Claimant'}</div>
-                          <div className="text-[11px] text-[#555555]">{claim.user?.email}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="font-medium text-black">{claim.category}</div>
-                          <div className="text-[11px] text-[#555555]">{claim.event?.title || 'General Treasury'}</div>
-                        </td>
-                        <td className="px-3 py-3 font-mono font-bold text-black">
-                          ₹{Number(claim.amount).toLocaleString('en-IN')}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                              claim.status === 'APPROVED'
-                                ? 'bg-[#74ad00]/20 text-black border-[#74ad00]'
-                                : claim.status === 'REJECTED'
-                                ? 'bg-[#ee5782]/20 text-[#ee5782] border-[#ee5782]'
-                                : 'bg-[#ffc60a]/20 text-black border-black'
-                            }`}
-                          >
-                            {claim.status}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 text-right">
-                          {claim.status === 'PENDING' ? (
-                            <div className="flex items-center justify-end gap-1.5">
-                              {isSelfClaim ? (
-                                <span className="text-[11px] text-amber-600 font-medium">
-                                  Self-Approval Blocked
-                                </span>
-                              ) : !isTreasurer ? (
-                                <span className="text-[11px] text-[#777777] font-medium">
-                                  Treasurer Authorization Required
-                                </span>
-                              ) : (
-                                <>
-                                  <button
-                                    onClick={() => handleReviewExpense(claim.id, 'APPROVED')}
-                                    className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    onClick={() => handleReviewExpense(claim.id, 'REJECTED')}
-                                    className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
-                                  >
-                                    Reject
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[#555555] text-[11px] font-medium">Reconciled</span>
-                          )}
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {expenseClaims.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                        No expense reimbursement claims currently filed.
+                      </td>
+                    </tr>
+                  ) : (
+                    expenseClaims.map((claim) => {
+                      const isSelfClaim = claim.userId === user?.id;
+                      return (
+                        <tr key={claim.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-3 font-mono font-bold text-black">
+                            {claim.claimNumber || `#CLM-${claim.id.slice(0, 6)}`}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-bold text-black">{claim.user?.name || 'Claimant'}</div>
+                            <div className="text-[11px] text-[#555555]">{claim.user?.email}</div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-medium text-black">{claim.category}</div>
+                            <div className="text-[11px] text-[#555555]">{claim.event?.title || 'General Treasury'}</div>
+                          </td>
+                          <td className="px-3 py-3 font-mono font-bold text-black">
+                            ₹{Number(claim.amount).toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                claim.status === 'APPROVED'
+                                  ? 'bg-[#74ad00]/20 text-black border-[#74ad00]'
+                                  : claim.status === 'REJECTED'
+                                  ? 'bg-[#ee5782]/20 text-[#ee5782] border-[#ee5782]'
+                                  : 'bg-[#ffc60a]/20 text-black border-black'
+                              }`}
+                            >
+                              {claim.status}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right">
+                            {claim.status === 'PENDING' ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isSelfClaim ? (
+                                  <span className="text-[11px] text-amber-600 font-medium">
+                                    Self-Approval Blocked
+                                  </span>
+                                ) : !isTreasurer ? (
+                                  <span className="text-[11px] text-[#777777] font-medium">
+                                    Treasurer Authorization Required
+                                  </span>
+                                ) : (
+                                  <>
+                                    <button
+                                      onClick={() => handleReviewExpense(claim.id, 'APPROVED')}
+                                      className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      onClick={() => handleReviewExpense(claim.id, 'REJECTED')}
+                                      className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
+                                    >
+                                      Reject
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[#555555] text-[11px] font-medium">Reconciled</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* SUB-TAB 2: BUDGET ALLOCATIONS */}
+          {treasurySubTab === 'budgets' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Allocated</div>
+                  <div className="text-base font-bold font-mono text-black mt-0.5">
+                    ₹{budgetsList.reduce((sum, b) => sum + Number(b.allocatedAmount || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Actual Spent</div>
+                  <div className="text-base font-bold font-mono text-black mt-0.5">
+                    ₹{budgetsList.reduce((sum, b) => sum + Number(b.spentAmount || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Remaining Balance</div>
+                  <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                    ₹{Math.max(0, budgetsList.reduce((sum, b) => sum + (Number(b.allocatedAmount || 0) - Number(b.spentAmount || 0)), 0)).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                    <tr>
+                      <th className="px-3 py-2.5">Budget Title</th>
+                      <th className="px-3 py-2.5">Fiscal Year</th>
+                      <th className="px-3 py-2.5">Attached Event</th>
+                      <th className="px-3 py-2.5">Allocated</th>
+                      <th className="px-3 py-2.5">Spent</th>
+                      <th className="px-3 py-2.5">Utilization</th>
+                      {isTreasurer && <th className="px-3 py-2.5 text-right">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {budgetsList.length === 0 ? (
+                      <tr>
+                        <td colSpan={isTreasurer ? 7 : 6} className="py-8 text-center text-[#555555] text-xs">
+                          No budgets currently allocated. Click &quot;Allocate Budget&quot; to define spending pools.
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : (
+                      budgetsList.map((budget) => {
+                        const allocated = Number(budget.allocatedAmount || 0);
+                        const spent = Number(budget.spentAmount || 0);
+                        const percent = allocated > 0 ? Math.min(100, Math.round((spent / allocated) * 100)) : 0;
+                        return (
+                          <tr key={budget.id} className="hover:bg-slate-50">
+                            <td className="px-3 py-3 font-bold text-black">{budget.title}</td>
+                            <td className="px-3 py-3 font-mono font-medium text-[#555555]">{budget.fiscalYear}</td>
+                            <td className="px-3 py-3 text-black">{budget.event?.title || 'General Operations'}</td>
+                            <td className="px-3 py-3 font-mono font-bold text-black">
+                              ₹{allocated.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-3 py-3 font-mono text-[#555555]">
+                              ₹{spent.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="flex items-center gap-2">
+                                <div className="w-20 bg-slate-100 h-2 rounded-full overflow-hidden border border-black/10">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      percent > 90 ? 'bg-rose-500' : percent > 70 ? 'bg-amber-400' : 'bg-emerald-500'
+                                    }`}
+                                    style={{ width: `${percent}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[11px] font-semibold text-[#555555]">{percent}%</span>
+                              </div>
+                            </td>
+                            {isTreasurer && (
+                              <td className="px-3 py-3 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditBudgetModal(budget)}
+                                    className="p-1 rounded-md border border-black/15 hover:bg-black hover:text-white transition-all text-black"
+                                    title="Edit Budget Allocation"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteBudget(budget.id)}
+                                    className="p-1 rounded-md border border-rose-300 text-rose-600 hover:bg-rose-600 hover:text-white transition-all"
+                                    title="Delete Budget"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 3: SPONSORS & RECEIPTS */}
+          {treasurySubTab === 'sponsors' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Event Sponsors</div>
+                  <div className="text-base font-bold font-mono text-black mt-0.5">{sponsorsList.length} Partners</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Sponsorship Funds Raised</div>
+                  <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                    ₹{sponsorsList.reduce((sum, s) => sum + Number(s.contributionAmount || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                    <tr>
+                      <th className="px-3 py-2.5">Sponsor / Company</th>
+                      <th className="px-3 py-2.5">Event</th>
+                      <th className="px-3 py-2.5">Contribution Amount</th>
+                      <th className="px-3 py-2.5">Receipt #</th>
+                      <th className="px-3 py-2.5">Notes</th>
+                      <th className="px-3 py-2.5 text-right">Receipt Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sponsorsList.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                          No corporate sponsors recorded yet. Click &quot;Add Sponsor &amp; Receipt&quot; to issue receipts.
+                        </td>
+                      </tr>
+                    ) : (
+                      sponsorsList.map((sponsor) => (
+                        <tr key={sponsor.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-3 font-bold text-black">{sponsor.name}</td>
+                          <td className="px-3 py-3 text-black">{sponsor.event?.title || 'General Club'}</td>
+                          <td className="px-3 py-3 font-mono font-bold text-emerald-700">
+                            ₹{Number(sponsor.contributionAmount).toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-3 py-3 font-mono font-bold text-black">
+                            <span className="px-2 py-0.5 bg-slate-100 border border-black/10 rounded-md">
+                              {sponsor.receiptNumber}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-[#555555]">{sponsor.notes || '—'}</td>
+                          <td className="px-3 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setViewReceiptSponsor(sponsor)}
+                              className="px-3 py-1 rounded-full bg-slate-900 text-white hover:bg-[#6ca2fc] hover:text-black text-[11px] font-bold transition-all inline-flex items-center gap-1.5 shadow-xs"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              View &amp; Print Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 4: MANUAL INCOMES & ADJUSTMENTS */}
+          {treasurySubTab === 'manual_income' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Manual Ledger Entries</div>
+                  <div className="text-base font-bold font-mono text-black mt-0.5">{manualIncomesList.length} Transactions</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+                  <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Offline Revenue Logged</div>
+                  <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                    +₹{manualIncomesList.reduce((sum, m) => sum + Number(m.amount || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                    <tr>
+                      <th className="px-3 py-2.5">Entry Type</th>
+                      <th className="px-3 py-2.5">Description / Memo</th>
+                      <th className="px-3 py-2.5">Amount</th>
+                      <th className="px-3 py-2.5">Logged By</th>
+                      <th className="px-3 py-2.5">Date &amp; Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {manualIncomesList.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                          No manual incomes or adjustments logged. Click &quot;Record Manual Income&quot; to log cash donations or internal selling.
+                        </td>
+                      </tr>
+                    ) : (
+                      manualIncomesList.map((entry) => (
+                        <tr key={entry.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-3">
+                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-black/15 bg-white text-black uppercase">
+                              {entry.type?.replace('_', ' ') || 'INTERNAL SALES'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 font-semibold text-black">{entry.description}</td>
+                          <td className="px-3 py-3 font-mono font-bold text-emerald-700">
+                            +₹{Number(entry.amount).toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-bold text-black">{entry.createdBy?.name || 'Administrator'}</div>
+                            <div className="text-[11px] text-[#555555]">{entry.createdBy?.email}</div>
+                          </td>
+                          <td className="px-3 py-3 font-mono text-[#555555]">
+                            {new Date(entry.createdAt).toLocaleString('en-IN', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
+
 
       {/* ================= TAB 3: EXECUTIVE ROLE MANAGEMENT & USERS ================= */}
       {activeTab === 'roles' && isPresident && (
@@ -1844,6 +2576,252 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* ================= TAB 4: FUNDRAISING CAMPAIGNS & DRIVES ================= */}
+      {activeTab === 'fundraising' && (
+        <div className="p-6 rounded-xl bg-white border border-black space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <HeartHandshake className="w-5 h-5 text-black" />
+                Fundraising Campaigns &amp; Team Leadership
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5">
+                Create fundraising initiatives, establish targets, appoint Event Heads, and assign volunteer teams.
+              </p>
+            </div>
+            {isPresident && (
+              <button
+                onClick={() => setCreateFundraiserOpen(true)}
+                className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+              >
+                <PlusCircle className="w-4 h-4" />
+                + Create Fundraising Campaign
+              </button>
+            )}
+          </div>
+
+          {/* Metric Overview Cards for Fundraising */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555]">Total Capital Target</div>
+              <div className="text-xl font-mono font-bold text-black mt-1">
+                ₹{fundraisingList.reduce((acc, c) => acc + (c.targetAmount || 0), 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555]">Total Raised to Date</div>
+              <div className="text-xl font-mono font-bold text-[#74ad00] mt-1">
+                ₹{fundraisingList.reduce((acc, c) => acc + (c.currentAmount || 0), 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555]">Active Campaigns</div>
+              <div className="text-xl font-mono font-bold text-black mt-1">
+                {fundraisingList.filter((c) => c.status === 'ACTIVE').length} / {fundraisingList.length}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555]">Volunteer Crew Assigned</div>
+              <div className="text-xl font-mono font-bold text-black mt-1">
+                {fundraisingList.reduce((acc, c) => acc + (c.volunteers?.length || 0), 0)} Members
+              </div>
+            </div>
+          </div>
+
+          {/* Campaigns List / Table */}
+          <div className="border border-black rounded-lg overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#fafafa] border-b border-black text-[#555555] font-mono uppercase text-[11px]">
+                <tr>
+                  <th className="px-4 py-3">Campaign &amp; Timeline</th>
+                  <th className="px-4 py-3">Progress / Target</th>
+                  <th className="px-4 py-3">Appointed Team Head</th>
+                  <th className="px-4 py-3">Assigned Crew</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/10">
+                {fundraisingList.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-10 text-center">
+                      <HeartHandshake className="w-10 h-10 text-black/20 mx-auto mb-2" />
+                      <p className="font-bold text-black text-sm">No fundraising campaigns registered</p>
+                      <p className="text-xs text-[#555555] mt-1">
+                        Launch your first campus fundraising cause to begin collecting contributions.
+                      </p>
+                      {isPresident && (
+                        <button
+                          onClick={() => setCreateFundraiserOpen(true)}
+                          className="mt-3 px-4 py-1.5 rounded-full bg-black text-white hover:bg-[#6ca2fc] hover:text-black border border-black font-bold text-xs"
+                        >
+                          + Create Campaign
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  fundraisingList.map((c) => {
+                    const percent = Math.min(100, Math.round(((c.currentAmount || 0) / (c.targetAmount || 1)) * 100));
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-4 py-3.5 space-y-1 max-w-[280px]">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-black text-sm">{c.title}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                c.status === 'ACTIVE'
+                                  ? 'bg-[#74ad00]/15 text-[#74ad00] border-[#74ad00]'
+                                  : c.status === 'COMPLETED'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-400'
+                                  : 'bg-neutral-100 text-neutral-600 border-neutral-300'
+                              }`}
+                            >
+                              {c.status}
+                            </span>
+                          </div>
+                          {c.description && (
+                            <p className="text-[#555555] text-[11px] line-clamp-2">{c.description}</p>
+                          )}
+                          <div className="text-[10px] text-[#777777] font-mono">
+                            {c.startDate ? new Date(c.startDate).toLocaleDateString('en-IN') : 'Ongoing'}
+                            {c.endDate ? ` → ${new Date(c.endDate).toLocaleDateString('en-IN')}` : ''}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 min-w-[180px]">
+                          <div className="space-y-1.5">
+                            <div className="flex justify-between items-center text-[11px]">
+                              <span className="font-bold text-black font-mono">
+                                ₹{(c.currentAmount || 0).toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[#555555] font-mono">
+                                of ₹{(c.targetAmount || 0).toLocaleString('en-IN')} ({percent}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-black/10 overflow-hidden">
+                              <div
+                                className="h-full bg-[#74ad00] rounded-full transition-all duration-500"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          {c.headUser ? (
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-black text-xs flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-[#74ad00]" />
+                                {c.headUser.name || c.headUser.email}
+                              </div>
+                              <div className="text-[10px] text-[#555555] font-mono pl-3.5">
+                                {c.headUser.email}
+                              </div>
+                              {c.headUser.phone && (
+                                <div className="text-[10px] text-[#777777] font-mono pl-3.5">
+                                  📞 {c.headUser.phone}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <span className="text-xs text-[#777777] italic block">No Head Appointed</span>
+                              {isPresident && (
+                                <button
+                                  onClick={() => openAssignFndHeadModal(c)}
+                                  className="px-2 py-0.5 rounded text-[10px] font-bold border border-black bg-white hover:bg-black hover:text-white"
+                                >
+                                  + Appoint Head
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <div className="space-y-1.5">
+                            {c.volunteers && c.volunteers.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 max-w-[220px]">
+                                {c.volunteers.map((vol: any) => (
+                                  <span
+                                    key={vol.userId}
+                                    className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-semibold text-black inline-flex items-center gap-1"
+                                    title={`${vol.user?.name || vol.user?.email} (${vol.roleTitle})`}
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                    {vol.user?.name?.split(' ')[0] || 'Volunteer'}
+                                    <span className="text-[9px] text-[#666666]">({vol.roleTitle})</span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-[#777777] italic">0 Crew Members</span>
+                            )}
+                            {isPresident && (
+                              <div>
+                                <button
+                                  onClick={() => openManageFndVolunteersModal(c)}
+                                  className="px-2.5 py-0.5 rounded-full border border-black hover:bg-black hover:text-white text-[10px] font-bold transition-all flex items-center gap-1"
+                                >
+                                  <Users className="w-3 h-3" />
+                                  Manage Crew ({c.volunteers?.length || 0})
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          {isPresident && (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => openEditFundraiser(c)}
+                                title="Edit Campaign"
+                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => openAssignFndHeadModal(c)}
+                                title="Appoint / Change Team Head"
+                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => openManageFndVolunteersModal(c)}
+                                title="Assign Crew Members"
+                                className="p-1.5 rounded-full border border-black/30 hover:bg-black hover:text-white text-black transition-all"
+                              >
+                                <UserPlus className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleCancelFundraiser(c.id)}
+                                title="Cancel Campaign"
+                                className="p-1.5 rounded-full border border-[#ffc60a] hover:bg-[#ffc60a] text-black transition-all"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteFundraiser(c.id)}
+                                title="Delete / Archive Campaign"
+                                className="p-1.5 rounded-full border border-red-300 hover:bg-red-500 hover:text-white text-red-600 transition-all"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* ================= TAB 5: ANNOUNCEMENTS & BROADCASTS ================= */}
       {activeTab === 'announcements' && isPresident && (
         <div className="p-6 rounded-xl bg-white border border-black space-y-6">
@@ -2008,6 +2986,27 @@ export const ExecutiveDashboard: React.FC = () => {
             </button>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Allocated</div>
+              <div className="text-base font-bold font-mono text-black mt-0.5">
+                ₹{budgetsList.reduce((sum, b) => sum + Number(b.allocatedAmount || 0), 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Actual Spent</div>
+              <div className="text-base font-bold font-mono text-black mt-0.5">
+                ₹{budgetsList.reduce((sum, b) => sum + Number(b.spentAmount || 0), 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Remaining Balance</div>
+              <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                ₹{Math.max(0, budgetsList.reduce((sum, b) => sum + (Number(b.allocatedAmount || 0) - Number(b.spentAmount || 0)), 0)).toLocaleString('en-IN')}
+              </div>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
@@ -2016,34 +3015,68 @@ export const ExecutiveDashboard: React.FC = () => {
                   <th className="px-3 py-2.5">Fiscal Year</th>
                   <th className="px-3 py-2.5">Allocated Cap (₹)</th>
                   <th className="px-3 py-2.5">Associated Event</th>
-                  <th className="px-3 py-2.5 text-right">Allocation Status</th>
+                  <th className="px-3 py-2.5">Utilization</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {budgetsList.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
-                      No budgets currently allocated. Click "+ Allocate Activity Budget" to establish spending caps.
+                    <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                      No budgets currently allocated. Click &quot;+ Allocate Activity Budget&quot; to establish spending caps.
                     </td>
                   </tr>
                 ) : (
-                  budgetsList.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-3 font-bold text-black">{b.title}</td>
-                      <td className="px-3 py-3 font-mono text-[11px] text-[#555555]">{b.fiscalYear}</td>
-                      <td className="px-3 py-3 font-mono font-bold text-black">
-                        ₹{Number(b.allocatedAmount).toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-3 py-3 text-black">
-                        {b.event?.title || 'General Club Operations'}
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#74ad00]/20 text-black border border-[#74ad00]">
-                          ACTIVE ALLOCATION
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  budgetsList.map((b) => {
+                    const allocated = Number(b.allocatedAmount || 0);
+                    const spent = Number(b.spentAmount || 0);
+                    const percent = allocated > 0 ? Math.min(100, Math.round((spent / allocated) * 100)) : 0;
+                    return (
+                      <tr key={b.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3 font-bold text-black">{b.title}</td>
+                        <td className="px-3 py-3 font-mono text-[11px] text-[#555555]">{b.fiscalYear}</td>
+                        <td className="px-3 py-3 font-mono font-bold text-black">
+                          ₹{allocated.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-3 py-3 text-black">
+                          {b.event?.title || 'General Club Operations'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-20 bg-slate-100 h-2 rounded-full overflow-hidden border border-black/10">
+                              <div
+                                className={`h-full rounded-full ${
+                                  percent > 90 ? 'bg-rose-500' : percent > 70 ? 'bg-amber-400' : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[11px] font-semibold text-[#555555]">{percent}%</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditBudgetModal(b)}
+                              className="p-1 rounded-md border border-black/15 hover:bg-black hover:text-white transition-all text-black"
+                              title="Edit Budget Allocation"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBudget(b.id)}
+                              className="p-1 rounded-md border border-rose-300 text-rose-600 hover:bg-rose-600 hover:text-white transition-all"
+                              title="Delete Budget"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -2061,7 +3094,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 Event Sponsors &amp; Official Contribution Receipts
               </h3>
               <p className="text-xs text-[#555555] mt-0.5">
-                Record corporate partnership funds, highlight event sponsors, and issue verified receipts.
+                Record corporate partnership funds, issue verified digital receipts, and track event sponsorships.
               </p>
             </div>
             <button
@@ -2073,28 +3106,77 @@ export const ExecutiveDashboard: React.FC = () => {
             </button>
           </div>
 
-          <div className="p-4 rounded-xl border border-black bg-slate-50 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-black">
-              Corporate Sponsor Directory &amp; Receipts Log
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-lg bg-white border border-black space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-black">TechVision Labs Inc.</span>
-                  <span className="text-xs font-mono font-bold text-[#74ad00]">₹50,000</span>
-                </div>
-                <p className="text-[11px] text-[#555555]">Title Partner • Skyline Annual Tech Gala 2026</p>
-                <div className="text-[10px] font-mono text-[#777777] pt-1">Receipt Ref: #SPON-2026-001 (Verified)</div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-white border border-black space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-black">CloudScale Systems</span>
-                  <span className="text-xs font-mono font-bold text-[#74ad00]">₹25,000</span>
-                </div>
-                <p className="text-[11px] text-[#555555]">Associate Sponsor • Spring Hackathon 2026</p>
-                <div className="text-[10px] font-mono text-[#777777] pt-1">Receipt Ref: #SPON-2026-002 (Verified)</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Event Sponsors</div>
+              <div className="text-base font-bold font-mono text-black mt-0.5">{sponsorsList.length} Partners</div>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Sponsorship Funds Raised</div>
+              <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                ₹{sponsorsList.reduce((sum, s) => sum + Number(s.contributionAmount || 0), 0).toLocaleString('en-IN')}
               </div>
             </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                <tr>
+                  <th className="px-3 py-2.5">Sponsor / Company</th>
+                  <th className="px-3 py-2.5">Event</th>
+                  <th className="px-3 py-2.5">Contribution Amount</th>
+                  <th className="px-3 py-2.5">Receipt #</th>
+                  <th className="px-3 py-2.5">Notes</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sponsorsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
+                      No corporate sponsors recorded yet. Click &quot;+ Add Sponsor &amp; Receipt&quot; to issue receipts.
+                    </td>
+                  </tr>
+                ) : (
+                  sponsorsList.map((sponsor) => (
+                    <tr key={sponsor.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3 font-bold text-black">{sponsor.name}</td>
+                      <td className="px-3 py-3 text-black">{sponsor.event?.title || 'General Club'}</td>
+                      <td className="px-3 py-3 font-mono font-bold text-emerald-700">
+                        ₹{Number(sponsor.contributionAmount).toLocaleString('en-IN')}
+                      </td>
+                      <td className="px-3 py-3 font-mono font-bold text-black">
+                        <span className="px-2 py-0.5 bg-slate-100 border border-black/10 rounded-md">
+                          {sponsor.receiptNumber}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-[#555555]">{sponsor.notes || '—'}</td>
+                      <td className="px-3 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setViewReceiptSponsor(sponsor)}
+                            className="px-2.5 py-1 rounded-full bg-slate-900 text-white hover:bg-[#6ca2fc] hover:text-black text-[11px] font-bold transition-all inline-flex items-center gap-1 shadow-xs"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            View Receipt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSponsor(sponsor.id)}
+                            className="p-1 rounded-md border border-rose-300 text-rose-600 hover:bg-rose-600 hover:text-white transition-all"
+                            title="Delete Sponsor"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -2112,43 +3194,73 @@ export const ExecutiveDashboard: React.FC = () => {
                 Record internal selling, campus merchandise booths, offline member dues, and charitable donations.
               </p>
             </div>
-            {isTreasurer && (
-              <button
-                onClick={() => setManualIncomeOpen(true)}
-                className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
-              >
-                <PlusCircle className="w-4 h-4" />
-                + Record Manual Income
-              </button>
-            )}
+            <button
+              onClick={() => setManualIncomeOpen(true)}
+              className="py-1.5 px-3.5 rounded-full bg-black text-white hover:bg-[#74ad00] hover:text-black border border-black text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <PlusCircle className="w-4 h-4" />
+              + Record Manual Income
+            </button>
           </div>
 
-          <div className="p-4 rounded-xl border border-black bg-slate-50 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-black">
-              Offline Cash &amp; Internal Selling Registry
-            </h4>
-            <div className="space-y-2">
-              <div className="p-3 rounded-lg bg-white border border-black flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-bold text-black block">Campus Bake Sale Cash Register</span>
-                  <span className="text-[11px] text-[#555555]">Student Center booth fundraising drive</span>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono font-bold text-[#74ad00] block">₹8,450</span>
-                  <span className="text-[10px] font-mono text-[#777777]">INTERNAL_SALE</span>
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-white border border-black flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-bold text-black block">Alumni Association Patron Gift</span>
-                  <span className="text-[11px] text-[#555555]">Discretionary leadership donation</span>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono font-bold text-[#74ad00] block">₹15,000</span>
-                  <span className="text-[10px] font-mono text-[#777777]">DONATION</span>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Manual Ledger Entries</div>
+              <div className="text-base font-bold font-mono text-black mt-0.5">{manualIncomesList.length} Transactions</div>
+            </div>
+            <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50">
+              <div className="text-[11px] font-semibold text-[#555555] uppercase">Total Offline Revenue Logged</div>
+              <div className="text-base font-bold font-mono text-emerald-700 mt-0.5">
+                +₹{manualIncomesList.reduce((sum, m) => sum + Number(m.amount || 0), 0).toLocaleString('en-IN')}
               </div>
             </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-black text-black font-semibold uppercase text-[10px]">
+                <tr>
+                  <th className="px-3 py-2.5">Entry Type</th>
+                  <th className="px-3 py-2.5">Description / Memo</th>
+                  <th className="px-3 py-2.5">Amount</th>
+                  <th className="px-3 py-2.5">Logged By</th>
+                  <th className="px-3 py-2.5">Date &amp; Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {manualIncomesList.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                      No manual incomes or adjustments logged. Click &quot;+ Record Manual Income&quot; to log cash donations or internal selling.
+                    </td>
+                  </tr>
+                ) : (
+                  manualIncomesList.map((entry) => (
+                    <tr key={entry.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3">
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-black/15 bg-white text-black uppercase">
+                          {entry.type?.replace('_', ' ') || 'INTERNAL SALES'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 font-semibold text-black">{entry.description}</td>
+                      <td className="px-3 py-3 font-mono font-bold text-emerald-700">
+                        +₹{Number(entry.amount).toLocaleString('en-IN')}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-bold text-black">{entry.createdBy?.name || 'Administrator'}</div>
+                        <div className="text-[11px] text-[#555555]">{entry.createdBy?.email}</div>
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[#555555]">
+                        {new Date(entry.createdAt).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -2553,6 +3665,182 @@ export const ExecutiveDashboard: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: EDIT BUDGET ================= */}
+      {editBudgetModalOpen && editingBudget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 border border-black">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h4 className="text-sm font-bold text-black">Edit Budget Allocation</h4>
+              <button onClick={() => { setEditBudgetModalOpen(false); setEditingBudget(null); }}>
+                <X className="w-4 h-4 text-black" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditBudgetSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-black mb-1">Budget Title</label>
+                <input
+                  type="text"
+                  required
+                  value={editBudgetTitle}
+                  onChange={(e) => setEditBudgetTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Fiscal Year</label>
+                <input
+                  type="text"
+                  required
+                  value={editBudgetFiscalYear}
+                  onChange={(e) => setEditBudgetFiscalYear(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Allocated Amount (₹)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="0.01"
+                  value={editBudgetAmount}
+                  onChange={(e) => setEditBudgetAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-black mb-1">Event (Optional)</label>
+                <select
+                  value={editBudgetEventId}
+                  onChange={(e) => setEditBudgetEventId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs text-black focus:outline-none"
+                >
+                  <option value="">General Club Budget</option>
+                  {eventsList.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setEditBudgetModalOpen(false); setEditingBudget(null); }}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-slate-800 transition-all"
+                >
+                  Update Budget
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: SPONSOR DIGITAL RECEIPT ================= */}
+      {viewReceiptSponsor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 sm:p-8 space-y-6 border-2 border-black shadow-2xl relative">
+            <div className="flex items-start justify-between border-b-2 border-dashed border-black/20 pb-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#6ca2fc]/20 text-blue-900 border border-blue-400 mb-1.5">
+                  Official Sponsorship Receipt
+                </div>
+                <h3 className="text-xl font-black text-black tracking-tight">STUDENT ORGANIZATION TREASURY</h3>
+                <p className="text-[11px] font-mono text-[#555555]">Dual-Authorized Official Financial Document</p>
+              </div>
+              <button 
+                onClick={() => setViewReceiptSponsor(null)}
+                className="p-1 rounded-full hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-5 h-5 text-black" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl p-4 border border-black/10 space-y-3 font-mono text-xs">
+              <div className="flex justify-between items-center pb-2 border-b border-black/10">
+                <span className="text-[#555555]">Receipt Serial:</span>
+                <span className="font-bold text-black text-sm bg-white px-2 py-0.5 rounded border border-black/15">
+                  {viewReceiptSponsor.receiptNumber || ('SPON-' + (viewReceiptSponsor.id ? viewReceiptSponsor.id.slice(0, 8).toUpperCase() : 'VALID'))}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[#555555]">Date Issued:</span>
+                <span className="font-bold text-black">
+                  {new Date(viewReceiptSponsor.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                  })}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[#555555]">Received From:</span>
+                <span className="font-bold text-black text-sm">{viewReceiptSponsor.name}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[#555555]">Designated Event:</span>
+                <span className="font-bold text-black">{viewReceiptSponsor.event?.title || 'General Student Org Treasury'}</span>
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t border-black/10">
+                <span className="text-sm font-bold text-black">Total Contribution:</span>
+                <span className="text-lg font-black text-emerald-700">
+                  ₹{Number(viewReceiptSponsor.contributionAmount || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              {viewReceiptSponsor.notes && (
+                <div className="pt-2 border-t border-black/10">
+                  <span className="text-[#555555] block mb-1">Partnership Memo:</span>
+                  <p className="text-[11px] italic text-slate-700 bg-white p-2 rounded border border-black/10">
+                    &quot;{viewReceiptSponsor.notes}&quot;
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-dashed border-black/20 text-[10px] text-[#555555]">
+              <div className="space-y-0.5">
+                <div className="font-bold text-black">Authorized Treasury Signatory</div>
+                <div>Status: Verified &amp; Ledger Audited</div>
+              </div>
+              <div className="text-right font-mono">
+                <div>Digital Auth Seal</div>
+                <div className="text-emerald-600 font-bold">✓ VERIFIED</div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewReceiptSponsor(null)}
+                className="flex-1 py-2.5 rounded-full border border-black text-xs font-semibold text-black hover:bg-slate-100 transition-all"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2.5 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-slate-800 transition-all inline-flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                Print / Save PDF
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -3052,6 +4340,470 @@ export const ExecutiveDashboard: React.FC = () => {
                   className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all disabled:opacity-50"
                 >
                   {editingMerchId ? 'Update Product' : 'Save to Catalog'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Fundraising Campaign Modal */}
+      {createFundraiserOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border-2 border-black rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-modal">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <HeartHandshake className="w-5 h-5 text-black" />
+                Launch Fundraising Campaign
+              </h3>
+              <button
+                onClick={() => setCreateFundraiserOpen(false)}
+                className="p-1 rounded-full hover:bg-slate-100 text-[#555555] hover:text-black"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateFundraiser} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-black mb-1">
+                  Campaign Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Annual Campus Tech Fest Drive, Charity Marathon"
+                  value={fundraiserTitle}
+                  onChange={(e) => setFundraiserTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1">
+                  Description / Purpose *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Describe the cause, budget utilization plan, and community goals..."
+                  value={fundraiserDescription}
+                  onChange={(e) => setFundraiserDescription(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Target Collection (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="100"
+                    step="50"
+                    required
+                    placeholder="50000"
+                    value={fundraiserTarget}
+                    onChange={(e) => setFundraiserTarget(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Appoint Team Head (Optional)
+                  </label>
+                  <select
+                    value={fundraiserHeadUserId}
+                    onChange={(e) => setFundraiserHeadUserId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-black"
+                  >
+                    <option value="">-- Appoint Later --</option>
+                    {usersList.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name || u.email} ({u.primaryRole})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Drive Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={fundraiserStartDate}
+                    onChange={(e) => setFundraiserStartDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Drive End Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={fundraiserEndDate}
+                    onChange={(e) => setFundraiserEndDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => setCreateFundraiserOpen(false)}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                >
+                  Launch Campaign
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Fundraising Campaign Modal */}
+      {editFundraiserModalOpen && editingFundraiser && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border-2 border-black rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-modal">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <Edit2 className="w-5 h-5 text-black" />
+                Amend Fundraising Campaign
+              </h3>
+              <button
+                onClick={() => {
+                  setEditFundraiserModalOpen(false);
+                  setEditingFundraiser(null);
+                }}
+                className="p-1 rounded-full hover:bg-slate-100 text-[#555555] hover:text-black"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditFundraiserSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-black mb-1">
+                  Campaign Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editFundraiserTitle}
+                  onChange={(e) => setEditFundraiserTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1">
+                  Description / Purpose
+                </label>
+                <textarea
+                  rows={3}
+                  value={editFundraiserDescription}
+                  onChange={(e) => setEditFundraiserDescription(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Target Collection (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="100"
+                    step="50"
+                    required
+                    value={editFundraiserTarget}
+                    onChange={(e) => setEditFundraiserTarget(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Campaign Status
+                  </label>
+                  <select
+                    value={editFundraiserStatus}
+                    onChange={(e) => setEditFundraiserStatus(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-black"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editFundraiserStartDate}
+                    onChange={(e) => setEditFundraiserStartDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    End Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editFundraiserEndDate}
+                    onChange={(e) => setEditFundraiserEndDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditFundraiserModalOpen(false);
+                    setEditingFundraiser(null);
+                  }}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Appoint Team Head Modal */}
+      {assignFndHeadModalOpen && selectedFndCampaign && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border-2 border-black rounded-2xl w-full max-w-md p-6 space-y-4 shadow-modal">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-black" />
+                Appoint Campaign Head
+              </h3>
+              <button
+                onClick={() => {
+                  setAssignFndHeadModalOpen(false);
+                  setSelectedFndCampaign(null);
+                }}
+                className="p-1 rounded-full hover:bg-slate-100 text-[#555555] hover:text-black"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 border border-black text-xs space-y-1">
+              <div className="font-bold text-black">{selectedFndCampaign.title}</div>
+              <div className="text-[#555555]">
+                Target: ₹{(selectedFndCampaign.targetAmount || 0).toLocaleString('en-IN')}
+              </div>
+              {selectedFndCampaign.headUser && (
+                <div className="text-[11px] text-black font-medium pt-1">
+                  Current Head:{' '}
+                  <span className="font-bold">
+                    {selectedFndCampaign.headUser.name || selectedFndCampaign.headUser.email}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleAssignFndHeadSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-black mb-1">
+                  Select Team Head *
+                </label>
+                <select
+                  required
+                  value={selectedFndHeadUserId}
+                  onChange={(e) => setSelectedFndHeadUserId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-black"
+                >
+                  <option value="">-- Choose Member or Event Head --</option>
+                  {usersList.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name || u.email} ({u.primaryRole})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-[#555555] mt-1">
+                  The appointed head will be empowered to steer fundraising drives, register collections, and coordinate volunteers.
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-black">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignFndHeadModalOpen(false);
+                    setSelectedFndCampaign(null);
+                  }}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all"
+                >
+                  Confirm Appointment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Fundraising Crew / Volunteers Modal */}
+      {manageFndVolunteersModalOpen && selectedFndCampaignForVols && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border-2 border-black rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-modal">
+            <div className="flex items-center justify-between border-b border-black pb-3">
+              <h3 className="text-base font-bold text-black flex items-center gap-2">
+                <Users className="w-5 h-5 text-black" />
+                Manage Campaign Crew: {selectedFndCampaignForVols.title}
+              </h3>
+              <button
+                onClick={() => {
+                  setManageFndVolunteersModalOpen(false);
+                  setSelectedFndCampaignForVols(null);
+                }}
+                className="p-1 rounded-full hover:bg-slate-100 text-[#555555] hover:text-black"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Currently Assigned Volunteers */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-black uppercase tracking-wider">
+                Assigned Team Members ({selectedFndCampaignForVols.volunteers?.length || 0})
+              </h4>
+              <div className="max-h-48 overflow-y-auto space-y-1.5 border border-black rounded-lg p-2 bg-slate-50">
+                {!selectedFndCampaignForVols.volunteers || selectedFndCampaignForVols.volunteers.length === 0 ? (
+                  <p className="text-xs text-[#555555] text-center py-4 italic">
+                    No volunteers or team members assigned to this campaign yet.
+                  </p>
+                ) : (
+                  selectedFndCampaignForVols.volunteers.map((vol: any) => (
+                    <div
+                      key={vol.userId}
+                      className="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-black flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-blue-500" />
+                          {vol.user?.name || vol.user?.email}
+                          <span className="px-1.5 py-0.2 rounded bg-slate-100 text-[10px] text-[#555555] font-normal">
+                            {vol.roleTitle}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#555555] font-mono pl-3.5">
+                          {vol.user?.email} {vol.user?.phone ? `• 📞 ${vol.user?.phone}` : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFndVolunteer(selectedFndCampaignForVols.id, vol.userId)}
+                        className="p-1 rounded hover:bg-red-50 text-red-600 hover:text-red-700 transition-colors"
+                        title="Remove member from crew"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Assign New Member Section */}
+            <form onSubmit={handleAssignFndVolunteerSubmit} className="space-y-3 pt-2 border-t border-black">
+              <h4 className="text-xs font-bold text-black uppercase tracking-wider flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4 text-black" />
+                Assign Member / Volunteer
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Select User *
+                  </label>
+                  <select
+                    required
+                    value={fndVolunteerUserId}
+                    onChange={(e) => setFndVolunteerUserId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium bg-white focus:outline-none focus:ring-1 focus:ring-black"
+                  >
+                    <option value="">-- Choose Member --</option>
+                    {usersList
+                      .filter((u) => !selectedFndCampaignForVols.volunteers?.some((v: any) => v.userId === u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name || u.email} ({u.primaryRole})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Role / Crew Duty
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Donation Desk, Campus Outreach"
+                    value={fndVolunteerRoleTitle}
+                    onChange={(e) => setFndVolunteerRoleTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-black text-xs font-medium focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManageFndVolunteersModalOpen(false);
+                    setSelectedFndCampaignForVols(null);
+                  }}
+                  className="flex-1 py-2 rounded-full border border-black text-xs font-semibold text-black hover:bg-black hover:text-white transition-all"
+                >
+                  Done / Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={!fndVolunteerUserId}
+                  className="flex-1 py-2 rounded-full bg-black text-white border border-black text-xs font-bold hover:bg-[#6ca2fc] hover:text-black transition-all disabled:opacity-50"
+                >
+                  + Assign to Campaign
                 </button>
               </div>
             </form>

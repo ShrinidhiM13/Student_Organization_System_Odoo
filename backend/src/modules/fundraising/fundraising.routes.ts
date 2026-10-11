@@ -18,6 +18,11 @@ router.post('/:id/cancel', requirePresident, controller.cancelCampaign);
 router.delete('/:id', requirePresident, controller.deleteCampaign);
 router.post('/:id/assign-head', requirePresident, controller.assignHead);
 
+// President assigning/removing fundraising crew members
+router.get('/:id/volunteers', controller.listVolunteers);
+router.post('/:id/volunteers', requirePresident, controller.assignVolunteer);
+router.delete('/:id/volunteers/:userId', requirePresident, controller.removeVolunteer);
+
 // Event Heads, Volunteers, and President can record table cash collections
 router.post(
   '/:id/collections',

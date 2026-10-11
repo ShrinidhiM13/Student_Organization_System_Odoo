@@ -126,7 +126,12 @@ export const AppContent: React.FC = () => {
               ) : (
                 <LandingPage />
               ))}
-            {activeTab === 'fundraising' && <FundraisingSection />}
+            {activeTab === 'fundraising' &&
+              (isAuthenticated && (activeRole === 'PRESIDENT' || activeRole === 'TREASURER') ? (
+                <ExecutiveDashboard />
+              ) : (
+                <FundraisingSection />
+              ))}
             {activeTab === 'memory' && <ClubMemorySection />}
             {activeTab === 'announcements-view' && <AnnouncementsFeed />}
             {(activeTab === 'dashboard' ||

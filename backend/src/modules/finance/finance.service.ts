@@ -107,13 +107,17 @@ export class FinanceService {
     const claimNumber = `CLM-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const claim = await prisma.$transaction(async (tx) => {
+      const resolvedCategory = (category && Object.values(ExpenseCategory).includes(category as any))
+        ? (category as ExpenseCategory)
+        : ExpenseCategory.SUPPLIES;
+
       const newClaim = await tx.expenseClaim.create({
         data: {
           claimNumber,
           userId,
           eventId,
           budgetId,
-          category: category || ExpenseCategory.SUPPLIES,
+          category: resolvedCategory,
           amount,
           description,
           status: ClaimStatus.PENDING,
@@ -293,9 +297,9 @@ export class FinanceService {
       include: { roleAssignments: { where: { isActive: true } } },
     });
     const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
-    if (!roles.includes(Role.TREASURER)) {
+    if (!roles.includes(Role.TREASURER) && !roles.includes(Role.PRESIDENT)) {
       throw new ForbiddenError(
-        'The Club President is strictly prohibited from creating or modifying budget allocations. Only the Treasurer holds budget authorization.'
+        'Only the Treasurer and President hold authorization to create budget allocations.'
       );
     }
 
@@ -335,9 +339,9 @@ export class FinanceService {
       include: { roleAssignments: { where: { isActive: true } } },
     });
     const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
-    if (!roles.includes(Role.TREASURER)) {
+    if (!roles.includes(Role.TREASURER) && !roles.includes(Role.PRESIDENT)) {
       throw new ForbiddenError(
-        'The Club President is strictly prohibited from modifying budget allocations. Only the Treasurer holds budget authorization.'
+        'Only the Treasurer and President hold authorization to modify budget allocations.'
       );
     }
 
@@ -371,9 +375,9 @@ export class FinanceService {
       include: { roleAssignments: { where: { isActive: true } } },
     });
     const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
-    if (!roles.includes(Role.TREASURER)) {
+    if (!roles.includes(Role.TREASURER) && !roles.includes(Role.PRESIDENT)) {
       throw new ForbiddenError(
-        'The Club President is strictly prohibited from deleting budget allocations. Only the Treasurer holds budget authorization.'
+        'Only the Treasurer and President hold authorization to delete budget allocations.'
       );
     }
 
@@ -453,6 +457,61 @@ export class FinanceService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async updateSponsor(
+    id: string,
+    data: {
+      name?: string;
+      contributionAmount?: number;
+      notes?: string;
+      logoUrl?: string;
+      eventId?: string;
+    },
+    adminId: string
+  ) {
+    const existing = await prisma.sponsor.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Sponsor not found');
+
+    const updated = await prisma.sponsor.update({
+      where: { id },
+      data: {
+        name: data.name,
+        contributionAmount: data.contributionAmount,
+        notes: data.notes,
+        logoUrl: data.logoUrl,
+        eventId: data.eventId,
+      },
+      include: { event: { select: { id: true, title: true } } },
+    });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'UPDATE_SPONSOR',
+      entityType: 'SPONSOR',
+      entityId: id,
+      previousState: { name: existing.name, contributionAmount: existing.contributionAmount },
+      newState: { name: updated.name, contributionAmount: updated.contributionAmount },
+    });
+
+    return updated;
+  }
+
+  async deleteSponsor(id: string, adminId: string) {
+    const existing = await prisma.sponsor.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Sponsor not found');
+
+    await prisma.sponsor.delete({ where: { id } });
+
+    await logAudit({
+      actorId: adminId,
+      action: 'DELETE_SPONSOR',
+      entityType: 'SPONSOR',
+      entityId: id,
+      previousState: { name: existing.name, contributionAmount: existing.contributionAmount, receiptNumber: existing.receiptNumber },
+    });
+
+    return { success: true, message: 'Sponsor record deleted successfully' };
   }
 
   // Manual Income Entry (Allowed for both President and Treasurer)

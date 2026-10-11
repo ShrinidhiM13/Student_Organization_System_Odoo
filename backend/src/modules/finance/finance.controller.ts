@@ -146,6 +146,24 @@ export class FinanceController {
     }
   }
 
+  async updateSponsor(req: Request, res: Response, next: NextFunction) {
+    try {
+      const sponsor = await service.updateSponsor(req.params.id as string, req.body, req.user!.id);
+      return sendSuccess({ res, data: sponsor, message: 'Sponsor record updated successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async deleteSponsor(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteSponsor(req.params.id as string, req.user!.id);
+      return sendSuccess({ res, data: result, message: 'Sponsor record deleted successfully' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async recordManualIncome(req: Request, res: Response, next: NextFunction) {
     try {
       const adjustment = await service.recordManualIncome({
