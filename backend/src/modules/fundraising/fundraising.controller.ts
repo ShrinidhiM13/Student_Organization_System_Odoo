@@ -34,6 +34,32 @@ export class FundraisingController {
     }
   }
 
+  async listInvoices(req: Request, res: Response, next: NextFunction) {
+    try {
+      const invoices = await service.listInvoices(req.params.id as string);
+      return sendSuccess({ res, data: invoices, message: 'Invoices retrieved' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async recordCollection(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.recordCashCollection({
+        campaignId: req.params.id as string,
+        collectorId: req.user!.id,
+        customerName: req.body.customerName || req.body.donorName,
+        customerContact: req.body.customerContact || req.body.donorContact,
+        amount: Number(req.body.amount),
+        paymentMode: req.body.paymentMode || req.body.paymentMethod,
+        itemsPurchased: req.body.itemsPurchased || req.body.notes,
+      });
+      return sendSuccess({ res, statusCode: 201, data: result, message: 'Customer invoice generated and revenue booked' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async updateCampaign(req: Request, res: Response, next: NextFunction) {
     try {
       const campaign = await service.updateCampaign(req.params.id as string, req.body, req.user!.id);
@@ -95,20 +121,6 @@ export class FundraisingController {
     try {
       const volunteers = await service.listVolunteers(req.params.id as string);
       return sendSuccess({ res, data: volunteers, message: 'Fundraising campaign volunteers retrieved' });
-    } catch (err) {
-      return next(err);
-    }
-  }
-
-  async recordCollection(req: Request, res: Response, next: NextFunction) {
-    try {
-      const result = await service.recordCollection(req.params.id as string, req.body, req.user!.id);
-      return sendSuccess({
-        res,
-        statusCode: 201,
-        data: result,
-        message: `Cash donation of ₹${result.amount} recorded. Invoice #${result.invoiceNumber} generated.`,
-      });
     } catch (err) {
       return next(err);
     }

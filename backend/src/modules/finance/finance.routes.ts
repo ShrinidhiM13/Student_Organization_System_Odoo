@@ -44,8 +44,8 @@ router.get('/sponsors', requireRole(Role.TREASURER, Role.PRESIDENT), controller.
 router.put('/sponsors/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.updateSponsor);
 router.delete('/sponsors/:id', requireRole(Role.TREASURER, Role.PRESIDENT), controller.deleteSponsor);
 
-// Manual Income: Enter manual incomes like donations/internal selling etc (Treasurer & President)
-router.post('/manual-income', requireRole(Role.TREASURER, Role.PRESIDENT), controller.recordManualIncome);
+// Manual Income: Enter manual incomes like internal sales / sponsorships (Strictly Treasurer only)
+router.post('/manual-income', requireTreasurerStrict, controller.recordManualIncome);
 
 // Comprehensive Financial Analytics & Reconciliation (Treasurer & President)
 router.get('/dues', requireRole(Role.TREASURER, Role.PRESIDENT), controller.getMembershipDues);

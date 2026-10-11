@@ -286,9 +286,11 @@ export const Sidebar: React.FC = () => {
                 }}
                 className="flex items-center gap-3 text-left group"
               >
-                <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-black border border-black/10 shadow-sm transition-transform group-hover:scale-105 shrink-0">
-                  <ShieldCheck className="w-5 h-5 text-black" />
-                </div>
+                <img
+                  src="/Skyline Student Organization System Logo.png"
+                  alt="Skyline Logo"
+                  className="w-9 h-9 rounded-xl object-contain border border-black/10 shadow-sm transition-transform group-hover:scale-105 shrink-0 bg-white"
+                />
                 <div className="min-w-0">
                   <span className="font-bold text-base text-black tracking-tight leading-none block">
                     SKYLINE
@@ -315,9 +317,13 @@ export const Sidebar: React.FC = () => {
                   setActiveTab(isAuthenticated ? 'dashboard' : 'events');
                 }}
                 title="Skyline Student Org"
-                className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-black border border-black/10 shadow-sm transition-transform hover:scale-105"
+                className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center border border-black/10 shadow-sm transition-transform hover:scale-105 bg-white"
               >
-                <ShieldCheck className="w-5 h-5 text-black" />
+                <img
+                  src="/Skyline Student Organization System Logo.png"
+                  alt="Skyline Logo"
+                  className="w-full h-full object-contain p-0.5"
+                />
               </button>
 
               {/* Expand Icon Button */}
@@ -593,9 +599,11 @@ export const Sidebar: React.FC = () => {
           }}
           className="flex items-center gap-2"
         >
-          <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-black border border-black/10">
-            <ShieldCheck className="w-4 h-4 text-black" />
-          </div>
+          <img
+            src="/Skyline Student Organization System Logo.png"
+            alt="Skyline Logo"
+            className="w-7 h-7 rounded-lg object-contain border border-black/10 bg-white"
+          />
           <span className="font-bold text-sm text-black tracking-tight">SKYLINE</span>
         </button>
 
@@ -632,9 +640,11 @@ export const Sidebar: React.FC = () => {
           <div className="w-72 max-w-[85vw] h-full bg-white border-r border-black/10 flex flex-col animate-fade-in">
             <div className="p-3 flex items-center justify-between border-b border-black/10">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-black">
-                  <ShieldCheck className="w-4 h-4 text-black" />
-                </div>
+                <img
+                  src="/Skyline Student Organization System Logo.png"
+                  alt="Skyline Logo"
+                  className="w-7 h-7 rounded-lg object-contain border border-black/10 bg-white"
+                />
                 <span className="font-bold text-sm text-black">SKYLINE</span>
               </div>
               <button

@@ -29,7 +29,7 @@ export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
 
   const totalStock = item.variants?.reduce((sum, v: any) => sum + (v.stockQuantity ?? v.stock ?? 0), 0) ?? 0;
   const isOutOfStock = totalStock <= 0;
-  const collectionPoint = item.campusCollectionPoint || 'SAC Student Store Desk';
+  const collectionPoint = item.campusCollectionPoint || 'Student Store Desk, Central Quadrangle';
   const categoryName = item.category || 'Official Swag';
 
   return (

@@ -532,9 +532,14 @@ export class FinanceService {
       include: { roleAssignments: { where: { isActive: true } } },
     });
     const roles = Array.from(new Set([creator?.primaryRole, ...(creator?.roleAssignments.map((r) => r.role) || [])]));
-    if (!roles.includes(Role.TREASURER) && !roles.includes(Role.PRESIDENT)) {
+    if (roles.includes(Role.PRESIDENT)) {
       throw new ForbiddenError(
-        'Only the Treasurer and President hold authorization to record manual income entries.'
+        'Club President is strictly prohibited from creating manual income ledger entries. Only the Treasurer holds authorization.'
+      );
+    }
+    if (!roles.includes(Role.TREASURER)) {
+      throw new ForbiddenError(
+        'Only the Treasurer holds authorization to record manual income entries.'
       );
     }
 

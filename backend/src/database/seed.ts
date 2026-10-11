@@ -204,66 +204,93 @@ async function seed() {
     });
   }
 
-  // 5. Seed Events
+  // 5. Seed Events (Indian Collegiate Fests & Symposia)
   const galaDate = new Date();
   galaDate.setDate(galaDate.getDate() + 14); // 2 weeks ahead
-  const galaEndDate = new Date(galaDate.getTime() + 5 * 3600 * 1000);
+  const galaEndDate = new Date(galaDate.getTime() + 6 * 3600 * 1000);
 
   const galaEvent = await prisma.event.upsert({
-    where: { id: 'event-spring-gala-2026' },
+    where: { id: 'event-tarang-fest-2026' },
     create: {
-      id: 'event-spring-gala-2026',
-      title: 'Skyline Annual Spring Gala & Awards Night',
+      id: 'event-tarang-fest-2026',
+      title: 'Tarang 2026: Annual Inter-Collegiate Cultural Festival',
       description:
-        'The biggest and most prestigious gathering of the year! Enjoy live performances, club achievements awards, dinner buffet, and networking.',
-      location: 'Grand Ballroom, Campus Activity Center',
+        'Skyline flagship 3-day cultural fest! Battle of the Bands, Classical & Western Dance face-offs, Choreo Night, Street Play, and Celebrity Musical Pro-Night.',
+      location: 'Central Campus Grounds & Main Auditorium, Bengaluru',
       startDate: galaDate,
       endDate: galaEndDate,
       accessType: EventAccessType.OPEN_TO_ALL,
-      ticketPrice: 250.0,
-      totalCapacity: 100,
-      availableSeats: 98,
-      maxVolunteers: 15,
+      ticketPrice: 299.0,
+      totalCapacity: 500,
+      availableSeats: 485,
+      maxVolunteers: 25,
       status: EventStatus.PUBLISHED,
-      imageUrl: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622',
+      imageUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=1200',
       createdById: createdUsers[Role.PRESIDENT]?.id || memberUser.id,
     },
     update: {
-      title: 'Skyline Annual Spring Gala & Awards Night',
-      ticketPrice: 250.0,
-      imageUrl: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=1200',
+      title: 'Tarang 2026: Annual Inter-Collegiate Cultural Festival',
+      ticketPrice: 299.0,
+      imageUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=1200',
+    },
+  });
+
+  const hackathonDate = new Date();
+  hackathonDate.setDate(hackathonDate.getDate() + 5);
+  await prisma.event.upsert({
+    where: { id: 'event-daksh-hackathon-2026' },
+    create: {
+      id: 'event-daksh-hackathon-2026',
+      title: 'Daksh 2026: 36-Hour National Collegiate AI & Web3 Hackathon',
+      description:
+        'National dev sprint with ₹2,00,000 in bounties! Mentorship from top tech founders, cloud credits, midnight pizza, and rapid prototype demos.',
+      location: 'Dr. APJ Abdul Kalam Innovation Concourse',
+      startDate: hackathonDate,
+      endDate: new Date(hackathonDate.getTime() + 36 * 3600 * 1000),
+      accessType: EventAccessType.OPEN_TO_ALL,
+      ticketPrice: 149.0,
+      totalCapacity: 200,
+      availableSeats: 178,
+      maxVolunteers: 12,
+      status: EventStatus.PUBLISHED,
+      imageUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1200',
+      createdById: createdUsers[Role.PRESIDENT]?.id || memberUser.id,
+    },
+    update: {
+      title: 'Daksh 2026: 36-Hour National Collegiate AI & Web3 Hackathon',
+      imageUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1200',
     },
   });
 
   const membersEventDate = new Date();
-  membersEventDate.setDate(membersEventDate.getDate() + 7);
+  membersEventDate.setDate(membersEventDate.getDate() + 9);
 
   await prisma.event.upsert({
-    where: { id: 'event-leadership-summit-2026' },
+    where: { id: 'event-milan-alumni-gala-2026' },
     create: {
-      id: 'event-leadership-summit-2026',
-      title: 'Exclusive Members Leadership & Mentorship Roundtables',
+      id: 'event-milan-alumni-gala-2026',
+      title: 'Milan 2026: Heritage Alumni Banquet & Mentorship Honors',
       description:
-        'Members-only strategic session with alumni founders, resume reviews, and closed-door leadership workshop.',
-      location: 'Seminar Hall 3B, Innovation Wing',
+        'Members-exclusive leadership evening featuring startup alumni panels, career sponsorships, and dinner banquet with senior faculty.',
+      location: 'Royal Senate Banquet Hall, Skyline Towers',
       startDate: membersEventDate,
-      endDate: new Date(membersEventDate.getTime() + 3 * 3600 * 1000),
+      endDate: new Date(membersEventDate.getTime() + 4 * 3600 * 1000),
       accessType: EventAccessType.MEMBERS_ONLY,
-      ticketPrice: 50.0,
-      totalCapacity: 40,
-      availableSeats: 40,
-      maxVolunteers: 5,
+      ticketPrice: 199.0,
+      totalCapacity: 80,
+      availableSeats: 72,
+      maxVolunteers: 8,
       status: EventStatus.PUBLISHED,
-      imageUrl: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80&w=1200',
+      imageUrl: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=1200',
       createdById: createdUsers[Role.PRESIDENT]?.id || memberUser.id,
     },
     update: {
       accessType: EventAccessType.MEMBERS_ONLY,
-      imageUrl: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80&w=1200',
+      imageUrl: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=1200',
     },
   });
 
-  // Assign Event Head to Gala
+  // Assign Event Head to Tarang Fest
   const eventHeadUser = createdUsers[Role.EVENT_HEAD];
   if (eventHeadUser) {
     await prisma.eventHeadAssignment.upsert({
@@ -280,8 +307,8 @@ async function seed() {
     await prisma.eventTask.create({
       data: {
         eventId: galaEvent.id,
-        title: 'Setup Entrance Registration Desk & QR Check-in Tablets',
-        description: 'Verify badge printing, charge tablets, and test scanner connection with attendees.',
+        title: 'Setup Central Registration Deck & Fast-Track QR Scanner Gates',
+        description: 'Verify badge printing, charge scanners, and test entrance validation tablets.',
         priority: 'HIGH',
         deadline: galaDate,
         status: 'TODO',
@@ -291,107 +318,183 @@ async function seed() {
     });
   }
 
-  // 6. Seed Merchandise
+  // 6. Seed Indian Collegiate Merchandise
   const hoodie = await prisma.merchandiseProduct.upsert({
-    where: { id: 'prod-skyline-hoodie' },
+    where: { id: 'prod-skyline-varsity-hoodie' },
     create: {
-      id: 'prod-skyline-hoodie',
-      name: 'Skyline Heavyweight Collegiate Hoodie',
+      id: 'prod-skyline-varsity-hoodie',
+      name: 'Skyline Heavyweight Varsity Hoodie',
       description:
-        'Premium 380 GSM combed cotton fleece hoodie with embroidered Skyline crest and double-layered warm hood.',
-      basePrice: 899.0,
+        'Official 420 GSM Indian organic combed cotton fleece. Features high-density gold Skyline crest embroidery, brass eyelets, and kangaroo pocket.',
+      basePrice: 1299.0,
       isMembersOnly: false,
       imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
-      variants: {
-        create: [
-          { size: 'S', color: 'Midnight Navy', stockQuantity: 25, sku: 'HOOD-NVY-S' },
-          { size: 'M', color: 'Midnight Navy', stockQuantity: 30, sku: 'HOOD-NVY-M' },
-          { size: 'L', color: 'Midnight Navy', stockQuantity: 20, sku: 'HOOD-NVY-L' },
-          { size: 'XL', color: 'Midnight Navy', stockQuantity: 15, sku: 'HOOD-NVY-XL' },
-        ],
-      },
     },
     update: {
-      basePrice: 899.0,
+      name: 'Skyline Heavyweight Varsity Hoodie',
+      basePrice: 1299.0,
       imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80&w=800',
     },
   });
 
-  await prisma.merchandiseProduct.upsert({
-    where: { id: 'prod-skyline-tshirt' },
+  const hoodieVariants = [
+    { size: 'S', color: 'Midnight Navy', stockQuantity: 25, sku: 'HOOD-NVY-S' },
+    { size: 'M', color: 'Midnight Navy', stockQuantity: 35, sku: 'HOOD-NVY-M' },
+    { size: 'L', color: 'Midnight Navy', stockQuantity: 30, sku: 'HOOD-NVY-L' },
+    { size: 'XL', color: 'Midnight Navy', stockQuantity: 15, sku: 'HOOD-NVY-XL' },
+  ];
+  for (const v of hoodieVariants) {
+    await prisma.merchandiseVariant.upsert({
+      where: { sku: v.sku },
+      create: { ...v, productId: hoodie.id },
+      update: { size: v.size, color: v.color, stockQuantity: v.stockQuantity, productId: hoodie.id },
+    });
+  }
+
+  const tee = await prisma.merchandiseProduct.upsert({
+    where: { id: 'prod-skyline-heritage-tee' },
     create: {
-      id: 'prod-skyline-tshirt',
-      name: 'Skyline Minimalist Club T-Shirt',
-      description: '100% organic breathable cotton t-shirt with screen-printed chest logo.',
-      basePrice: 449.0,
+      id: 'prod-skyline-heritage-tee',
+      name: 'Skyline Heritage Oversized Collegiate Tee',
+      description: '240 GSM bio-washed pure cotton. Minimalist collegiate typography on chest and bold crest artwork on back.',
+      basePrice: 599.0,
       isMembersOnly: false,
       imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
-      variants: {
-        create: [
-          { size: 'M', color: 'Jet Black', stockQuantity: 40, sku: 'TSH-BLK-M' },
-          { size: 'L', color: 'Jet Black', stockQuantity: 35, sku: 'TSH-BLK-L' },
-        ],
-      },
     },
     update: {
-      basePrice: 449.0,
+      name: 'Skyline Heritage Oversized Collegiate Tee',
+      basePrice: 599.0,
       imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=800',
     },
   });
 
-  await prisma.merchandiseProduct.upsert({
-    where: { id: 'prod-skyline-exec-kit' },
+  const teeVariants = [
+    { size: 'M', color: 'Carbon Black', stockQuantity: 45, sku: 'TSH-BLK-M' },
+    { size: 'L', color: 'Carbon Black', stockQuantity: 40, sku: 'TSH-BLK-L' },
+    { size: 'XL', color: 'Carbon Black', stockQuantity: 20, sku: 'TSH-BLK-XL' },
+  ];
+  for (const v of teeVariants) {
+    await prisma.merchandiseVariant.upsert({
+      where: { sku: v.sku },
+      create: { ...v, productId: tee.id },
+      update: { size: v.size, color: v.color, stockQuantity: v.stockQuantity, productId: tee.id },
+    });
+  }
+
+  const tote = await prisma.merchandiseProduct.upsert({
+    where: { id: 'prod-skyline-canvas-tote' },
     create: {
-      id: 'prod-skyline-exec-kit',
-      name: 'Members-Exclusive Executive Leather Journal & Pen',
-      description: 'Handcrafted vegan leather journal with embossed monogram, gold gilt pages, and metal ballpoint pen.',
-      basePrice: 299.0,
+      id: 'prod-skyline-canvas-tote',
+      name: 'Handloom Canvas Tote Bag with Inner Zip',
+      description: 'Heavyweight unbleached Indian cotton canvas with screen-printed campus map art and reinforced webbing straps. Fits 15-inch laptop.',
+      basePrice: 349.0,
+      isMembersOnly: false,
+      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
+    },
+    update: {
+      name: 'Handloom Canvas Tote Bag with Inner Zip',
+      basePrice: 349.0,
+      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
+    },
+  });
+
+  await prisma.merchandiseVariant.upsert({
+    where: { sku: 'TOTE-ECRU' },
+    create: { size: 'Free Size', color: 'Natural Ecru', stockQuantity: 60, sku: 'TOTE-ECRU', productId: tote.id },
+    update: { size: 'Free Size', color: 'Natural Ecru', stockQuantity: 60, productId: tote.id },
+  });
+
+  const flask = await prisma.merchandiseProduct.upsert({
+    where: { id: 'prod-skyline-copper-flask' },
+    create: {
+      id: 'prod-skyline-copper-flask',
+      name: 'Matte Thermal Hydro Flask (750ml)',
+      description: 'Double-wall vacuum insulation keeps chai hot for 12 hours. Food-grade stainless steel with laser-etched insignia.',
+      basePrice: 699.0,
       isMembersOnly: true, // Members-only item!
-      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
-      variants: {
-        create: [{ size: 'Free Size', color: 'Cognac Brown', stockQuantity: 50, sku: 'EXEC-KIT-BRN' }],
-      },
+      imageUrl: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&q=80&w=800',
     },
     update: {
+      name: 'Matte Thermal Hydro Flask (750ml)',
       isMembersOnly: true,
-      basePrice: 299.0,
-      imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&q=80&w=800',
+      basePrice: 699.0,
+      imageUrl: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&q=80&w=800',
     },
   });
 
-  // 7. Seed Fundraising Campaign
-  const fundraiser = await prisma.fundraisingCampaign.upsert({
-    where: { id: 'fund-spring-bake-sale' },
+  await prisma.merchandiseVariant.upsert({
+    where: { sku: 'FLASK-BLK' },
+    create: { size: '750ml', color: 'Matte Black', stockQuantity: 50, sku: 'FLASK-BLK', productId: flask.id },
+    update: { size: '750ml', color: 'Matte Black', stockQuantity: 50, productId: flask.id },
+  });
+
+  // 7. Seed Fundraising Craft Exhibition Program & Customer Invoices
+  const craftExhibition = await prisma.fundraisingCampaign.upsert({
+    where: { id: 'fund-craft-exhibition-2026' },
     create: {
-      id: 'fund-spring-bake-sale',
-      title: 'Spring Campus Charity Bake Sale & Club Fund',
+      id: 'fund-craft-exhibition-2026',
+      title: 'Pratibha 2026: Campus Artisan Craft Exhibition & Sale',
       description:
-        'Raising funds to sponsor student travel grants for national hackathon finalists and purchase new AV gear for the club.',
-      targetAmount: 20000.0,
-      collectedAmount: 8500.0,
+        'Organized by Skyline Activities Council. Student artisans and craft clubs conduct live sales of handmade pottery, Warli paintings, macrame accessories, and bookmarks. All customer purchases receive verified invoices that directly credit the student equipment fund.',
+      targetAmount: 50000.0,
+      collectedAmount: 22450.0,
       startDate: new Date(),
       status: FundraisingStatus.ACTIVE,
       headUserId: eventHeadUser?.id,
       createdById: createdUsers[Role.PRESIDENT]?.id || memberUser.id,
     },
     update: {
-      targetAmount: 20000.0,
+      title: 'Pratibha 2026: Campus Artisan Craft Exhibition & Sale',
+      targetAmount: 50000.0,
+      headUserId: eventHeadUser?.id,
     },
   });
 
-  // Sample Cash Contribution
+  // Seed Verified Customer Invoices generated by Event Head
   await prisma.fundraisingContribution.upsert({
-    where: { receiptNumber: 'FND-INIT-001' },
+    where: { receiptNumber: 'INV-CRAFT-2026-001' },
     create: {
-      campaignId: fundraiser.id,
-      collectorId: volunteerUser?.id || memberUser.id,
-      donorName: 'Prof. Ramesh K. (Faculty Advisor)',
-      donorContact: '+91 9900112233',
-      amount: 2500.0,
+      campaignId: craftExhibition.id,
+      collectorId: eventHeadUser?.id || memberUser.id,
+      donorName: 'Dr. Meenakshi Sundaram (HOD Physics)',
+      donorContact: '+91 9845012345',
+      amount: 2400.0,
       paymentMode: PaymentMode.CASH,
-      receiptNumber: 'FND-INIT-001',
-      notes: 'Generous faculty donation at lunch table',
-      collectedAt: new Date(),
+      receiptNumber: 'INV-CRAFT-2026-001',
+      notes: '2x Handcrafted Terracotta Vases, 3x Warli Bookmarks',
+      collectedAt: new Date(Date.now() - 2 * 3600 * 1000),
+    },
+    update: {},
+  });
+
+  await prisma.fundraisingContribution.upsert({
+    where: { receiptNumber: 'INV-CRAFT-2026-002' },
+    create: {
+      campaignId: craftExhibition.id,
+      collectorId: eventHeadUser?.id || memberUser.id,
+      donorName: 'Rohan Varma (Mechanical Engineering)',
+      donorContact: '+91 9886123456',
+      amount: 1150.0,
+      paymentMode: PaymentMode.CASH,
+      receiptNumber: 'INV-CRAFT-2026-002',
+      notes: '1x Macrame Laptop Sleeve, 1x Clay Desk Planter',
+      collectedAt: new Date(Date.now() - 5 * 3600 * 1000),
+    },
+    update: {},
+  });
+
+  await prisma.fundraisingContribution.upsert({
+    where: { receiptNumber: 'INV-CRAFT-2026-003' },
+    create: {
+      campaignId: craftExhibition.id,
+      collectorId: eventHeadUser?.id || memberUser.id,
+      donorName: 'Sneha Patil (Alumni, Batch 2023)',
+      donorContact: '+91 9741234567',
+      amount: 1800.0,
+      paymentMode: PaymentMode.CASH,
+      receiptNumber: 'INV-CRAFT-2026-003',
+      notes: '4x Hand-painted Ceramic Tea Coasters, 2x Bamboo Bookmarks',
+      collectedAt: new Date(Date.now() - 24 * 3600 * 1000),
     },
     update: {},
   });
