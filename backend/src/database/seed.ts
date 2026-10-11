@@ -513,26 +513,35 @@ async function seed() {
     },
   });
 
-  // Assign Event Head to Tarang
+  // Helper to assign Event Heads
+  const assignEventHead = async (eventId: string, userId: string, reasonTitle: string) => {
+    await prisma.eventHeadAssignment.create({
+      data: {
+        eventId,
+        userId,
+        assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
+      },
+    });
+
+    await prisma.roleAssignment.create({
+      data: {
+        id: `role-head-${userId}-${eventId}`,
+        userId,
+        role: Role.EVENT_HEAD,
+        scope: `EVENT:${eventId}`,
+        reason: `Appointed as Event Head for ${reasonTitle}`,
+        isActive: true,
+        assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
+      },
+    });
+  };
+
   const culturalHead = userMap['shrinidhim9168@gmail.com'];
-  await prisma.eventHeadAssignment.create({
-    data: {
-      eventId: tarangEvent.id,
-      userId: culturalHead.id,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
-  await prisma.roleAssignment.create({
-    data: {
-      id: `role-head-${culturalHead.id}-${tarangEvent.id}`,
-      userId: culturalHead.id,
-      role: Role.EVENT_HEAD,
-      scope: `EVENT:${tarangEvent.id}`,
-      reason: 'Appointed as Cultural Fest Lead for Tarang 2026',
-      isActive: true,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
+  const techHead = userMap['shrinidhimbrazil@gmail.com'];
+
+  // Assign Event Heads to Tarang (Both cultural head & tech head)
+  await assignEventHead(tarangEvent.id, culturalHead.id, 'Tarang 2026 Cultural Fest');
+  await assignEventHead(tarangEvent.id, techHead.id, 'Tarang 2026 Cultural Fest');
 
   // Assign Volunteers to Tarang
   const tarangVolunteers = [
@@ -628,7 +637,7 @@ async function seed() {
       accessType: EventAccessType.OPEN_TO_ALL,
       ticketPrice: 149.0,
       totalCapacity: 200,
-      availableSeats: 182,
+      availableSeats: 186,
       maxVolunteers: 15,
       status: EventStatus.PUBLISHED,
       imageUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1200',
@@ -636,53 +645,34 @@ async function seed() {
     },
   });
 
-  // Assign Tech Head to Hackathon
-  const techHead = userMap['shrinidhimbrazil@gmail.com'];
-  await prisma.eventHeadAssignment.create({
-    data: {
-      eventId: hackEvent.id,
-      userId: techHead.id,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
-  await prisma.roleAssignment.create({
-    data: {
-      id: `role-head-${techHead.id}-${hackEvent.id}`,
-      userId: techHead.id,
-      role: Role.EVENT_HEAD,
-      scope: `EVENT:${hackEvent.id}`,
-      reason: 'Appointed as Technical Lead for Daksh Hackathon 2026',
-      isActive: true,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
+  // Assign Event Heads to Daksh (Both shrinidhim9168@gmail.com and shrinidhimbrazil@gmail.com)
+  await assignEventHead(hackEvent.id, culturalHead.id, 'Daksh Hackathon 2026');
+  await assignEventHead(hackEvent.id, techHead.id, 'Daksh Hackathon 2026');
+  await assignEventHead(hackEvent.id, userMap['karthik.nair@skyline.org'].id, 'Daksh Hackathon 2026');
 
-  // Assign Hackathon Volunteers & Tasks
-  await prisma.eventVolunteerAssignment.create({
-    data: {
-      eventId: hackEvent.id,
-      userId: userMap['arkatva.in@gmail.com'].id,
-      roleTitle: 'Network Wi-Fi & Power Distribution Engineer',
-      assignedById: techHead.id,
-    },
-  });
-  await prisma.eventVolunteerAssignment.create({
-    data: {
-      eventId: hackEvent.id,
-      userId: userMap['varun.kamath@skyline.org'].id,
-      roleTitle: 'Midnight Refreshments & Logistics Lead',
-      assignedById: techHead.id,
-    },
-  });
-  await prisma.eventVolunteerAssignment.create({
-    data: {
-      eventId: hackEvent.id,
-      userId: userMap['divya.bhat@skyline.org'].id,
-      roleTitle: 'Hacker Mentorship & Slack Helpdesk Desk',
-      assignedById: techHead.id,
-    },
-  });
+  // Assign Hackathon Volunteers
+  const hackVolunteers = [
+    { email: 'arkatva.in@gmail.com', role: 'Lead Network & Cloud Infrastructure Coordinator' },
+    { email: 'varun.kamath@skyline.org', role: 'Midnight Refreshments & Logistics Lead' },
+    { email: 'divya.bhat@skyline.org', role: 'Hacker Mentorship & Helpdesk Desk' },
+    { email: 'rohan.varma@skyline.org', role: 'Hardware Lab & Sensor Component Lead' },
+    { email: 'pooja.hegde@skyline.org', role: 'Livestreaming & Reel Production Crew' },
+  ];
 
+  for (const vol of hackVolunteers) {
+    const volUser = userMap[vol.email];
+    await prisma.eventVolunteerAssignment.create({
+      data: {
+        eventId: hackEvent.id,
+        userId: volUser.id,
+        roleTitle: vol.role,
+        status: AssignmentStatus.ASSIGNED,
+        assignedById: culturalHead.id,
+      },
+    });
+  }
+
+  // Assign 6 Duties for Daksh Hackathon (2 completed, 2 in-progress, 2 todo)
   await prisma.eventTask.createMany({
     data: [
       {
@@ -693,7 +683,7 @@ async function seed() {
         deadline: hackStartDate,
         status: TaskStatus.COMPLETED,
         assignedToId: userMap['arkatva.in@gmail.com'].id,
-        createdById: techHead.id,
+        createdById: culturalHead.id,
       },
       {
         eventId: hackEvent.id,
@@ -703,7 +693,7 @@ async function seed() {
         deadline: hackStartDate,
         status: TaskStatus.IN_PROGRESS,
         assignedToId: userMap['varun.kamath@skyline.org'].id,
-        createdById: techHead.id,
+        createdById: culturalHead.id,
       },
       {
         eventId: hackEvent.id,
@@ -713,7 +703,37 @@ async function seed() {
         deadline: hackStartDate,
         status: TaskStatus.TODO,
         assignedToId: userMap['divya.bhat@skyline.org'].id,
-        createdById: techHead.id,
+        createdById: culturalHead.id,
+      },
+      {
+        eventId: hackEvent.id,
+        title: 'Hardware Lab Arduino & Raspberry Pi Sensor Kits Issuance',
+        description: 'Inventory and disburse 25 Raspberry Pi 5 starter kits, 50 ESP32 boards, soldering irons, and breadboards with student ID tracking.',
+        priority: TaskPriority.HIGH,
+        deadline: hackStartDate,
+        status: TaskStatus.COMPLETED,
+        assignedToId: userMap['rohan.varma@skyline.org'].id,
+        createdById: culturalHead.id,
+      },
+      {
+        eventId: hackEvent.id,
+        title: 'Live Demo Projector Calibration & Stream Deck Setup',
+        description: 'Connect dual 4K laser projectors, calibrate HDMI splitters for stage laptops, and test YouTube livestream overlays.',
+        priority: TaskPriority.MEDIUM,
+        deadline: hackStartDate,
+        status: TaskStatus.IN_PROGRESS,
+        assignedToId: userMap['pooja.hegde@skyline.org'].id,
+        createdById: culturalHead.id,
+      },
+      {
+        eventId: hackEvent.id,
+        title: 'Certificates Printing & Cash Bounty Cheque Vouchers',
+        description: 'Prepare ₹2,00,000 ceremonial giant prize cheques for winners, sponsor mementos, and 200 participant merit certificates.',
+        priority: TaskPriority.LOW,
+        deadline: hackStartDate,
+        status: TaskStatus.TODO,
+        assignedToId: userMap['arkatva.in@gmail.com'].id,
+        createdById: culturalHead.id,
       },
     ],
   });
@@ -731,7 +751,7 @@ async function seed() {
       accessType: EventAccessType.OPEN_TO_ALL,
       ticketPrice: 99.0,
       totalCapacity: 300,
-      availableSeats: 290,
+      availableSeats: 292,
       maxVolunteers: 20,
       status: EventStatus.PUBLISHED,
       imageUrl: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&q=80&w=1200',
@@ -740,44 +760,74 @@ async function seed() {
   });
 
   const sportsHead = userMap['priya.sharma@skyline.org'];
-  await prisma.eventHeadAssignment.create({
-    data: {
-      eventId: sportsEvent.id,
-      userId: sportsHead.id,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
-  await prisma.roleAssignment.create({
-    data: {
-      id: `role-head-${sportsHead.id}-${sportsEvent.id}`,
-      userId: sportsHead.id,
-      role: Role.EVENT_HEAD,
-      scope: `EVENT:${sportsEvent.id}`,
-      reason: 'Appointed as Sports Head for Spardha 2026',
-      isActive: true,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
+  await assignEventHead(sportsEvent.id, culturalHead.id, 'Spardha Sports Meet 2026');
+  await assignEventHead(sportsEvent.id, techHead.id, 'Spardha Sports Meet 2026');
+  await assignEventHead(sportsEvent.id, sportsHead.id, 'Spardha Sports Meet 2026');
 
-  await prisma.eventVolunteerAssignment.create({
-    data: {
-      eventId: sportsEvent.id,
-      userId: userMap['vikram.joshi@skyline.org'].id,
-      roleTitle: 'Emergency Medical & Hydration Station Incharge',
-      assignedById: sportsHead.id,
-    },
-  });
-  await prisma.eventTask.create({
-    data: {
-      eventId: sportsEvent.id,
-      title: 'Setup Emergency First-Aid Tent & Glucose Hydration Dispensers',
-      description: 'Stock 10 ice packs, crepe bandages, pain relief sprays, and coordinate standby campus ambulance driver.',
-      priority: TaskPriority.URGENT,
-      deadline: sportsStartDate,
-      status: TaskStatus.COMPLETED,
-      assignedToId: userMap['vikram.joshi@skyline.org'].id,
-      createdById: sportsHead.id,
-    },
+  // Assign Sports Volunteers
+  const sportsVolunteers = [
+    { email: 'vikram.joshi@skyline.org', role: 'Emergency Medical & Hydration Station Incharge' },
+    { email: 'rajesh.kumar@skyline.org', role: 'Ground Security & Track Marshall' },
+    { email: 'aditi.rao@skyline.org', role: 'Hospitality & VIP Dignitary Liaison' },
+    { email: 'varun.kamath@skyline.org', role: 'Sports Equipment & Kit Marshall' },
+  ];
+
+  for (const vol of sportsVolunteers) {
+    const volUser = userMap[vol.email];
+    await prisma.eventVolunteerAssignment.create({
+      data: {
+        eventId: sportsEvent.id,
+        userId: volUser.id,
+        roleTitle: vol.role,
+        status: AssignmentStatus.ASSIGNED,
+        assignedById: culturalHead.id,
+      },
+    });
+  }
+
+  await prisma.eventTask.createMany({
+    data: [
+      {
+        eventId: sportsEvent.id,
+        title: 'Setup Emergency First-Aid Tent & Glucose Hydration Dispensers',
+        description: 'Stock 10 ice packs, crepe bandages, pain relief sprays, and coordinate standby campus ambulance driver.',
+        priority: TaskPriority.URGENT,
+        deadline: sportsStartDate,
+        status: TaskStatus.COMPLETED,
+        assignedToId: userMap['vikram.joshi@skyline.org'].id,
+        createdById: sportsHead.id,
+      },
+      {
+        eventId: sportsEvent.id,
+        title: 'Track Markings & 100m Sprint Photo-Finish Laser Calibration',
+        description: 'Chalk 8 lane sprint boundaries, place high-jump crash mats, and test electronic timing stopwatches.',
+        priority: TaskPriority.HIGH,
+        deadline: sportsStartDate,
+        status: TaskStatus.COMPLETED,
+        assignedToId: userMap['rajesh.kumar@skyline.org'].id,
+        createdById: sportsHead.id,
+      },
+      {
+        eventId: sportsEvent.id,
+        title: 'Referee Refreshments & Water Station Restocking',
+        description: 'Distribute insulated water flasks and energy biscuits to 12 match officials and referees across courts.',
+        priority: TaskPriority.MEDIUM,
+        deadline: sportsStartDate,
+        status: TaskStatus.IN_PROGRESS,
+        assignedToId: userMap['aditi.rao@skyline.org'].id,
+        createdById: sportsHead.id,
+      },
+      {
+        eventId: sportsEvent.id,
+        title: 'Trophy Table Arrangement & Victory Ceremony Podium',
+        description: 'Arrange championship shields, rolling cups, and 45 participant medals on satin-draped award dais.',
+        priority: TaskPriority.MEDIUM,
+        deadline: sportsStartDate,
+        status: TaskStatus.TODO,
+        assignedToId: userMap['varun.kamath@skyline.org'].id,
+        createdById: sportsHead.id,
+      },
+    ],
   });
 
   // Event 4: Milan 2026 Alumni Banquet (Members-Only)
@@ -802,70 +852,150 @@ async function seed() {
     },
   });
 
-  await prisma.eventHeadAssignment.create({
-    data: {
-      eventId: milanEvent.id,
-      userId: culturalHead.id,
-      assignedById: userMap['shrinidhimfreefire@gmail.com'].id,
-    },
-  });
+  await assignEventHead(milanEvent.id, culturalHead.id, 'Milan Alumni Gala 2026');
+  await assignEventHead(milanEvent.id, techHead.id, 'Milan Alumni Gala 2026');
 
-  // 9. Seed Tickets & Bookings with real attendee phone numbers & QR data
-  const ticketBuyers = [
-    { email: 'anishsdmcbm@gmail.com', name: 'Anish Barke', phone: '+91 9845123405' },
-    { email: 'rahul.deshmukh@skyline.org', name: 'Rahul Deshmukh', phone: '+91 9845311011' },
-    { email: 'kavya.iyer@skyline.org', name: 'Kavya Iyer', phone: '+91 9845311012' },
-    { email: 'nihal.shetty@skyline.org', name: 'Nihal Shetty', phone: '+91 9845311013' },
-    { email: 'ananya.sen@skyline.org', name: 'Ananya Sen', phone: '+91 9845311014' },
-    { email: 'tanmay.kulkarni@skyline.org', name: 'Tanmay Kulkarni', phone: '+91 9845311015' },
-  ];
-
-  for (let i = 0; i < ticketBuyers.length; i++) {
-    const buyer = ticketBuyers[i];
-    const user = userMap[buyer.email];
-    const bookingRef = `BKG-TRG-${1000 + i}`;
-
-    const booking = await prisma.ticketBooking.create({
-      data: {
-        bookingReference: bookingRef,
-        eventId: tarangEvent.id,
-        userId: user.id,
-        quantity: 1,
-        unitPrice: 299.0,
-        discountApplied: 59.8, // 20% member discount
-        totalAmount: 239.2,
-        status: BookingStatus.CONFIRMED,
-      },
-    });
-
-    await prisma.ticket.create({
-      data: {
-        ticketCode: `TKT-TRG-${202600 + i}`,
-        bookingId: booking.id,
-        eventId: tarangEvent.id,
-        attendeeName: buyer.name,
-        attendeeEmail: buyer.email,
-        qrCodeData: `SKYLINE-TKT-${tarangEvent.id}-${booking.id}-${user.id}`,
-        isCheckedIn: i < 2, // first 2 already checked in
-        checkedInAt: i < 2 ? new Date(Date.now() - 3600 * 1000) : null,
-        checkedInById: i < 2 ? userMap['arkatva.in@gmail.com'].id : null,
-      },
-    });
-
-    await prisma.paymentTransaction.create({
-      data: {
-        transactionReference: `TXN-TKT-${booking.id.slice(0, 8)}`,
-        razorpayOrderId: `order_tkt_${Math.floor(100000 + Math.random() * 900000)}`,
-        razorpayPaymentId: `pay_tkt_${Math.floor(100000 + Math.random() * 900000)}`,
-        amount: 239.2,
-        currency: 'INR',
-        type: PaymentType.EVENT_TICKET,
-        status: PaymentStatus.CAPTURED,
-        userId: user.id,
-        metadata: { eventId: tarangEvent.id, bookingReference: bookingRef },
-      },
-    });
+  // 9. Seed Tickets & Bookings with real attendee phone numbers & QR data across all events
+  interface TicketAttendeeSeed {
+    email: string;
+    name: string;
+    phone: string;
+    isCheckedIn: boolean;
+    checkedInHoursAgo?: number;
   }
+
+  const seedEventTickets = async (
+    event: any,
+    prefix: string,
+    attendees: TicketAttendeeSeed[],
+    baseTicketCodeStart: number
+  ) => {
+    for (let i = 0; i < attendees.length; i++) {
+      const att = attendees[i];
+      const user = userMap[att.email.toLowerCase()];
+      if (!user) continue;
+
+      const bookingRef = `BKG-${prefix}-${1001 + i}`;
+      const ticketCode = `TKT-${prefix}-${baseTicketCodeStart + i}`;
+      const isMember =
+        user.primaryRole === Role.MEMBER ||
+        user.primaryRole === Role.PRESIDENT ||
+        user.primaryRole === Role.TREASURER;
+      const discount = isMember ? Number(event.ticketPrice) * 0.2 : 0;
+      const totalAmount = Math.max(0, Number(event.ticketPrice) - discount);
+
+      const booking = await prisma.ticketBooking.create({
+        data: {
+          bookingReference: bookingRef,
+          eventId: event.id,
+          userId: user.id,
+          quantity: 1,
+          unitPrice: event.ticketPrice,
+          discountApplied: discount,
+          totalAmount: totalAmount,
+          status: BookingStatus.CONFIRMED,
+        },
+      });
+
+      const checkedInAt = att.isCheckedIn
+        ? new Date(Date.now() - (att.checkedInHoursAgo || 2) * 3600 * 1000)
+        : null;
+
+      await prisma.ticket.create({
+        data: {
+          ticketCode,
+          bookingId: booking.id,
+          eventId: event.id,
+          attendeeName: att.name,
+          attendeeEmail: att.email.toLowerCase(),
+          qrCodeData: `SKYLINE-TKT-${event.id}-${booking.id}-${user.id}`,
+          isCheckedIn: att.isCheckedIn,
+          checkedInAt,
+          checkedInById: att.isCheckedIn ? userMap['arkatva.in@gmail.com'].id : null,
+        },
+      });
+
+      await prisma.paymentTransaction.create({
+        data: {
+          transactionReference: `TXN-TKT-${booking.id.slice(0, 8)}`,
+          razorpayOrderId: `order_tkt_${Math.floor(100000 + Math.random() * 900000)}`,
+          razorpayPaymentId: `pay_tkt_${Math.floor(100000 + Math.random() * 900000)}`,
+          amount: totalAmount,
+          currency: 'INR',
+          type: PaymentType.EVENT_TICKET,
+          status: PaymentStatus.CAPTURED,
+          userId: user.id,
+          metadata: { eventId: event.id, bookingReference: bookingRef, ticketCode },
+        },
+      });
+    }
+
+    const soldCount = attendees.length;
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { availableSeats: Math.max(0, event.totalCapacity - soldCount) },
+    });
+  };
+
+  // 9a. Seed Daksh 2026 Hackathon Tickets (14 attendees: 5 checked-in, 9 awaiting check-in)
+  const hackAttendees: TicketAttendeeSeed[] = [
+    { email: 'anishsdmcbm@gmail.com', name: 'Anish Barke', phone: '+91 9845123405', isCheckedIn: true, checkedInHoursAgo: 3 },
+    { email: 'rahul.deshmukh@skyline.org', name: 'Rahul Deshmukh', phone: '+91 9845311011', isCheckedIn: true, checkedInHoursAgo: 2.5 },
+    { email: 'kavya.iyer@skyline.org', name: 'Kavya Iyer', phone: '+91 9845311012', isCheckedIn: true, checkedInHoursAgo: 2 },
+    { email: 'nihal.shetty@skyline.org', name: 'Nihal Shetty', phone: '+91 9845311013', isCheckedIn: true, checkedInHoursAgo: 1.5 },
+    { email: 'ananya.sen@skyline.org', name: 'Ananya Sen', phone: '+91 9845311014', isCheckedIn: true, checkedInHoursAgo: 1 },
+    { email: 'tanmay.kulkarni@skyline.org', name: 'Tanmay Kulkarni', phone: '+91 9845311015', isCheckedIn: false },
+    { email: 'swathi.nayak@skyline.org', name: 'Swathi Nayak', phone: '+91 9845311016', isCheckedIn: false },
+    { email: 'pranav.menon@skyline.org', name: 'Pranav Menon', phone: '+91 9845311017', isCheckedIn: false },
+    { email: 'harish.gowda@skyline.org', name: 'Harish Gowda', phone: '+91 9845311018', isCheckedIn: false },
+    { email: 'shreya.prabhu@skyline.org', name: 'Shreya Prabhu', phone: '+91 9845311019', isCheckedIn: false },
+    { email: 'sachin.hegde@skyline.org', name: 'Sachin Hegde', phone: '+91 9845311020', isCheckedIn: false },
+    { email: 'megha.rao@skyline.org', name: 'Megha Rao', phone: '+91 9845311021', isCheckedIn: false },
+    { email: 'akash.poojary@skyline.org', name: 'Akash Poojary', phone: '+91 9845311022', isCheckedIn: false },
+    { email: 'sneha.patil@skyline.org', name: 'Sneha Patil', phone: '+91 9845311023', isCheckedIn: false },
+  ];
+  await seedEventTickets(hackEvent, 'DKS', hackAttendees, 202601);
+
+  // 9b. Seed Tarang 2026 Cultural Fest Tickets (12 attendees: 4 checked-in, 8 awaiting)
+  const tarangAttendees: TicketAttendeeSeed[] = [
+    { email: 'chetan.acharya@skyline.org', name: 'Chetan Acharya', phone: '+91 9845311024', isCheckedIn: true, checkedInHoursAgo: 3 },
+    { email: 'rashmi.shenoy@skyline.org', name: 'Rashmi Shenoy', phone: '+91 9845311025', isCheckedIn: true, checkedInHoursAgo: 2 },
+    { email: 'anishsdmcbm@gmail.com', name: 'Anish Barke', phone: '+91 9845123405', isCheckedIn: true, checkedInHoursAgo: 1.5 },
+    { email: 'rahul.deshmukh@skyline.org', name: 'Rahul Deshmukh', phone: '+91 9845311011', isCheckedIn: true, checkedInHoursAgo: 1 },
+    { email: 'kavya.iyer@skyline.org', name: 'Kavya Iyer', phone: '+91 9845311012', isCheckedIn: false },
+    { email: 'nihal.shetty@skyline.org', name: 'Nihal Shetty', phone: '+91 9845311013', isCheckedIn: false },
+    { email: 'ananya.sen@skyline.org', name: 'Ananya Sen', phone: '+91 9845311014', isCheckedIn: false },
+    { email: 'tanmay.kulkarni@skyline.org', name: 'Tanmay Kulkarni', phone: '+91 9845311015', isCheckedIn: false },
+    { email: 'swathi.nayak@skyline.org', name: 'Swathi Nayak', phone: '+91 9845311016', isCheckedIn: false },
+    { email: 'pranav.menon@skyline.org', name: 'Pranav Menon', phone: '+91 9845311017', isCheckedIn: false },
+    { email: 'harish.gowda@skyline.org', name: 'Harish Gowda', phone: '+91 9845311018', isCheckedIn: false },
+    { email: 'shreya.prabhu@skyline.org', name: 'Shreya Prabhu', phone: '+91 9845311019', isCheckedIn: false },
+  ];
+  await seedEventTickets(tarangEvent, 'TRG', tarangAttendees, 202601);
+
+  // 9c. Seed Spardha 2026 Sports Meet Tickets (8 attendees: 3 checked-in, 5 awaiting)
+  const sportsAttendees: TicketAttendeeSeed[] = [
+    { email: 'harish.gowda@skyline.org', name: 'Harish Gowda', phone: '+91 9845311018', isCheckedIn: true, checkedInHoursAgo: 2 },
+    { email: 'sachin.hegde@skyline.org', name: 'Sachin Hegde', phone: '+91 9845311020', isCheckedIn: true, checkedInHoursAgo: 1.5 },
+    { email: 'megha.rao@skyline.org', name: 'Megha Rao', phone: '+91 9845311021', isCheckedIn: true, checkedInHoursAgo: 1 },
+    { email: 'akash.poojary@skyline.org', name: 'Akash Poojary', phone: '+91 9845311022', isCheckedIn: false },
+    { email: 'sneha.patil@skyline.org', name: 'Sneha Patil', phone: '+91 9845311023', isCheckedIn: false },
+    { email: 'chetan.acharya@skyline.org', name: 'Chetan Acharya', phone: '+91 9845311024', isCheckedIn: false },
+    { email: 'rashmi.shenoy@skyline.org', name: 'Rashmi Shenoy', phone: '+91 9845311025', isCheckedIn: false },
+    { email: 'anishsdmcbm@gmail.com', name: 'Anish Barke', phone: '+91 9845123405', isCheckedIn: false },
+  ];
+  await seedEventTickets(sportsEvent, 'SPD', sportsAttendees, 202601);
+
+  // 9d. Seed Milan 2026 Alumni Banquet Tickets (6 attendees: 2 checked-in, 4 awaiting)
+  const milanAttendees: TicketAttendeeSeed[] = [
+    { email: 'anishsdmcbm@gmail.com', name: 'Anish Barke', phone: '+91 9845123405', isCheckedIn: true, checkedInHoursAgo: 2 },
+    { email: 'rahul.deshmukh@skyline.org', name: 'Rahul Deshmukh', phone: '+91 9845311011', isCheckedIn: true, checkedInHoursAgo: 1 },
+    { email: 'kavya.iyer@skyline.org', name: 'Kavya Iyer', phone: '+91 9845311012', isCheckedIn: false },
+    { email: 'nihal.shetty@skyline.org', name: 'Nihal Shetty', phone: '+91 9845311013', isCheckedIn: false },
+    { email: 'ananya.sen@skyline.org', name: 'Ananya Sen', phone: '+91 9845311014', isCheckedIn: false },
+    { email: 'tanmay.kulkarni@skyline.org', name: 'Tanmay Kulkarni', phone: '+91 9845311015', isCheckedIn: false },
+  ];
+  await seedEventTickets(milanEvent, 'MLN', milanAttendees, 202601);
 
   // 10. Seed Indian Collegiate Merchandise Products, Variants & Images
   const hoodie = await prisma.merchandiseProduct.create({
@@ -1096,6 +1226,46 @@ async function seed() {
     });
   }
 
+  const hackFundCampaign = await prisma.fundraisingCampaign.create({
+    data: {
+      id: 'fund-daksh-hardware-2026',
+      title: 'Daksh 2026: AI Innovation & Student Hardware Bounty Fund',
+      description:
+        'Fundraising initiative spearheaded by the Technical Council to sponsor IoT hardware modules, robotics kits, edge AI accelerators, and cash bounty trophies for underprivileged collegiate developer teams.',
+      targetAmount: 100000.0,
+      collectedAmount: 43200.0,
+      startDate: new Date(Date.now() - 10 * 24 * 3600 * 1000),
+      status: FundraisingStatus.ACTIVE,
+      headUserId: culturalHead.id,
+      createdById: userMap['shrinidhimfreefire@gmail.com'].id,
+    },
+  });
+
+  const hackFundInvoices = [
+    { donor: 'Infosys Springboard Tech Community', contact: '+91 80 28520261', amount: 15000.0, notes: 'Sponsored Edge AI Dev Kits & Jetson Nano modules grant' },
+    { donor: 'Polygon Guild Bengaluru', contact: '+91 9845012390', amount: 12000.0, notes: 'Web3 Builder Prize Bounty Contribution' },
+    { donor: 'Alumni Tech Network (Batch 2022)', contact: '+91 9845012391', amount: 8000.0, notes: 'Hardware sensor kits subsidy for first-year participants' },
+    { donor: 'Prof. Sudhir Shenoy (Dean Research)', contact: '+91 9845012392', amount: 5000.0, notes: 'Faculty seed grant for open-source collegiate projects' },
+    { donor: 'Campus Tech Hub Canteen Sales', contact: '+91 9845012393', amount: 3200.0, notes: 'Bake sale & coding sticker packs charity collection' },
+  ];
+
+  for (let i = 0; i < hackFundInvoices.length; i++) {
+    const inv = hackFundInvoices[i];
+    await prisma.fundraisingContribution.create({
+      data: {
+        campaignId: hackFundCampaign.id,
+        collectorId: culturalHead.id,
+        donorName: inv.donor,
+        donorContact: inv.contact,
+        amount: inv.amount,
+        paymentMode: PaymentMode.CASH,
+        receiptNumber: `INV-DKS-2026-${String(i + 1).padStart(3, '0')}`,
+        notes: inv.notes,
+        collectedAt: new Date(Date.now() - (i + 1) * 8 * 3600 * 1000),
+      },
+    });
+  }
+
   const ruralEduCampaign = await prisma.fundraisingCampaign.create({
     data: {
       id: 'fund-sankalp-rural-edu-2026',
@@ -1198,7 +1368,7 @@ async function seed() {
       eventId: hackEvent.id,
       fiscalYear: '2025-2026',
       allocatedAmount: 45000.0,
-      spentAmount: 6300.0,
+      spentAmount: 7850.0,
       createdById: userMap['anishbarke9741@gmail.com'].id,
     },
   });
@@ -1216,7 +1386,7 @@ async function seed() {
   });
 
   // Reimbursed Claim 1: Stage Audio Mixer & Mic Battery Rentals
-  const claim1 = await prisma.expenseClaim.create({
+  await prisma.expenseClaim.create({
     data: {
       claimNumber: 'CLM-2026-001',
       userId: userMap['rohan.varma@skyline.org'].id,
@@ -1302,18 +1472,93 @@ async function seed() {
     },
   });
 
+  // Reimbursed Claim 4 (Daksh): Midnight Refreshments & Crew Meals
+  await prisma.expenseClaim.create({
+    data: {
+      claimNumber: 'CLM-2026-004',
+      userId: userMap['varun.kamath@skyline.org'].id,
+      eventId: hackEvent.id,
+      budgetId: hackBudget.id,
+      category: ExpenseCategory.FOOD_BEVERAGE,
+      amount: 2500.0,
+      description: 'Midnight snacks, filter coffee thermos refills, and Marie biscuits for 36-hour hackathon volunteer crew.',
+      status: ClaimStatus.REIMBURSED,
+      reimbursementRef: 'UPI-REF-9845123402-004',
+      reimbursedAt: new Date(Date.now() - 18 * 3600 * 1000),
+      approvedById: userMap['anishbarke9741@gmail.com'].id,
+      approvedAt: new Date(Date.now() - 20 * 3600 * 1000),
+      receipts: {
+        create: [
+          {
+            fileUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=800',
+            merchantName: 'Ideal Ice Cream & Campus Canteen',
+            receiptDate: new Date(Date.now() - 22 * 3600 * 1000),
+            extractedAmount: 2500.0,
+            ocrRawText: 'IDEAL CANTEEN BILL - COFFEE FLASKS & BISCUITS - TOTAL: RS. 2500 PAID UPI',
+          },
+        ],
+      },
+    },
+  });
+
+  // Reimbursed Claim 5 (Daksh): Cat6 Ethernet & Gigabit Switches
+  await prisma.expenseClaim.create({
+    data: {
+      claimNumber: 'CLM-2026-007',
+      userId: userMap['karthik.nair@skyline.org'].id,
+      eventId: hackEvent.id,
+      budgetId: hackBudget.id,
+      category: ExpenseCategory.SUPPLIES,
+      amount: 3500.0,
+      description: 'High-speed Cat6 Ethernet patch cables, 2x 16-port TP-Link gigabit switches, and RJ45 crimping pins.',
+      status: ClaimStatus.REIMBURSED,
+      reimbursementRef: 'UPI-REF-9845123402-005',
+      reimbursedAt: new Date(Date.now() - 10 * 3600 * 1000),
+      approvedById: userMap['anishbarke9741@gmail.com'].id,
+      approvedAt: new Date(Date.now() - 11 * 3600 * 1000),
+      receipts: {
+        create: [
+          {
+            fileUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=800',
+            merchantName: 'National Computer World, Kadri',
+            receiptDate: new Date(Date.now() - 12 * 3600 * 1000),
+            extractedAmount: 3500.0,
+            ocrRawText: 'NATIONAL COMPUTER WORLD - TAX INVOICE 9912 - TPLINK SWITCHES + CAT6 - TOTAL: RS. 3500 PAID UPI',
+          },
+        ],
+      },
+    },
+  });
+
+  // Approved Claim (Daksh): IoT Lab Soldering Stations & Wires
+  await prisma.expenseClaim.create({
+    data: {
+      claimNumber: 'CLM-2026-009',
+      userId: userMap['arkatva.in@gmail.com'].id,
+      eventId: hackEvent.id,
+      budgetId: hackBudget.id,
+      category: ExpenseCategory.SUPPLIES,
+      amount: 1850.0,
+      description: 'Soldering stations, heat shrink tubes, and jumper wire spools from TechSparks Mangalore for IoT prototyping lab.',
+      status: ClaimStatus.APPROVED,
+      approvedById: userMap['anishbarke9741@gmail.com'].id,
+      approvedAt: new Date(Date.now() - 4 * 3600 * 1000),
+      receipts: {
+        create: [
+          {
+            fileUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=800',
+            merchantName: 'TechSparks Electronics, K.S. Rao Road',
+            receiptDate: new Date(Date.now() - 6 * 3600 * 1000),
+            extractedAmount: 1850.0,
+            ocrRawText: 'TECHSPARKS ELECTRONICS - BILL 421 - SOLDERING IRON & JUMPERS - RS. 1850 PAID CASH',
+          },
+        ],
+      },
+    },
+  });
+
   // Pending Claims awaiting Treasurer review
   const pendingClaimsData = [
-    {
-      claimNumber: 'CLM-2026-004',
-      user: 'varun.kamath@skyline.org',
-      event: hackEvent.id,
-      budget: hackBudget.id,
-      cat: ExpenseCategory.FOOD_BEVERAGE,
-      amount: 2500.0,
-      desc: 'Midnight snacks, filter coffee thermos refills, and Marie biscuits for 36-hour hackathon volunteer crew.',
-      merchant: 'Ideal Ice Cream & Campus Canteen',
-    },
     {
       claimNumber: 'CLM-2026-005',
       user: 'shrinidhim9168@gmail.com',
@@ -1335,16 +1580,6 @@ async function seed() {
       merchant: 'Coastal Communications, Balmatta',
     },
     {
-      claimNumber: 'CLM-2026-007',
-      user: 'karthik.nair@skyline.org',
-      event: hackEvent.id,
-      budget: hackBudget.id,
-      cat: ExpenseCategory.SUPPLIES,
-      amount: 3500.0,
-      desc: 'High-speed Cat6 Ethernet patch cables, 2x 16-port TP-Link gigabit switches, and RJ45 crimping pins.',
-      merchant: 'National Computer World, Kadri',
-    },
-    {
       claimNumber: 'CLM-2026-008',
       user: 'priya.sharma@skyline.org',
       event: sportsEvent.id,
@@ -1353,6 +1588,16 @@ async function seed() {
       amount: 3400.0,
       desc: 'Referees honorarium conveyance, whistle cords, football match ball pumps, and corner boundary flags.',
       merchant: 'Champion Sports Goods, Hampankatta',
+    },
+    {
+      claimNumber: 'CLM-2026-010',
+      user: 'shrinidhim9168@gmail.com',
+      event: hackEvent.id,
+      budget: hackBudget.id,
+      cat: ExpenseCategory.FOOD_BEVERAGE,
+      amount: 2100.0,
+      desc: 'Red Bull energy drink cartons and glucose biscuits for 36-hour midnight hacking.',
+      merchant: 'Campus Canteen, Ground Floor',
     },
   ];
 
@@ -1405,31 +1650,77 @@ async function seed() {
     },
   });
 
-  // 15. Seed Official Announcements Published by President Shrinidhi M
+  // 15. Seed Official Announcements Published by Leadership & Event Heads
   const announcementsData = [
+    // Daksh Hackathon Bulletins
     {
-      title: 'Tarang 2026: Flagship Cultural Fest Delegate Passes Now Available!',
+      title: 'Daksh 2026: Problem Statements & API Sandbox Keys Released',
       content:
-        'Skyline Student Association is thrilled to officially unveil the event line-up for Tarang 2026! Over 35 inter-collegiate battle categories across dance, band wars, and street drama. Active members enjoy a 20% ticket discount and priority seating for the pro-night music concert.',
+        'All registered hacker teams can now access hackathon tracks across AI/ML, Decentralized Finance, and Healthcare IoT. GitHub student pack links and OpenAI sandbox credits have been dispatched to your registered team emails.',
       audience: AudienceType.ALL,
+      eventId: hackEvent.id,
+    },
+    {
+      title: 'Hardware Lab Inventory & Midnight Meal Pass Timings',
+      content:
+        'Registered participants needing Raspberry Pi 5 boards, ESP32 microcontrollers, and LiDAR sensor kits may collect them from Desk 3 starting 11:00 AM with their digital pass reference. Midnight Biryani counters will be open from 12:30 AM to 2:00 AM.',
+      audience: AudienceType.EVENT_PARTICIPANTS,
+      eventId: hackEvent.id,
+    },
+    {
+      title: 'Devfolio Evaluation Criteria & Pitch Deck Submission Portal',
+      content:
+        'Demo round evaluations will be judged on technical novelty (40%), prototype completion (30%), design UI/UX (15%), and pitch clarity (15%). Submissions freeze strictly at 36:00:00 on the main concourse timer.',
+      audience: AudienceType.EVENT_PARTICIPANTS,
+      eventId: hackEvent.id,
+    },
+
+    // Tarang Cultural Fest Bulletins
+    {
+      title: 'Tarang 2026: Stage Acoustics Rehearsal Schedule & Green Room Slots',
+      content:
+        'Western acoustic bands and classical troupes are allotted 25-minute soundcheck slots on the Main Stage starting 9:00 AM. Please coordinate with sound engineer Rohan Varma at the PA console.',
+      audience: AudienceType.EVENT_PARTICIPANTS,
+      eventId: tarangEvent.id,
     },
     {
       title: 'Call for Volunteer Crews: Join the Organizing Committee for Tarang 2026',
       content:
         'Applications are now open for student volunteers to join stage logistics, hospitality, audio engineering, and media teams. Volunteers will receive official university certificates, festival merchandise tees, and direct mentorship from executive leads.',
       audience: AudienceType.MEMBERS_ONLY,
+      eventId: tarangEvent.id,
     },
     {
-      title: 'Daksh 2026 Hackathon: Mentorship Tracks & Cloud Bounties Announced',
+      title: 'Tarang 2026: Flagship Cultural Fest Delegate Passes Now Available!',
       content:
-        'Participants in Daksh 2026 will gain access to cloud credits from Infosys Springboard and Web3 grant mentorship from Polygon Guild. Free high-speed campus Wi-Fi and midnight meals are fully sponsored for all shortlisted teams.',
+        'Skyline Student Association is thrilled to officially unveil the event line-up for Tarang 2026! Over 35 inter-collegiate battle categories across dance, band wars, and street drama. Active members enjoy a 20% ticket discount and priority seating for the pro-night music concert.',
       audience: AudienceType.ALL,
+      eventId: tarangEvent.id,
     },
+
+    // Spardha Sports Meet Bulletins
+    {
+      title: 'Spardha 2026: Track Events Fixtures & Jersey Allotment',
+      content:
+        'All participating college teams are requested to report to the Sports Pavilion by 7:30 AM for bib number assignment and spike shoe checks.',
+      audience: AudienceType.ALL,
+      eventId: sportsEvent.id,
+    },
+
+    // General Association Announcements
     {
       title: 'Treasury Transparency Note: Spring Semester Audit Statement Certified',
       content:
         'Club Treasurer Anish Barke has reconciled all student subscription dues, merchandise receipts, and sponsorship contracts for the term. The complete audited financial ledger is available for member review under the Governance Portal.',
       audience: AudienceType.INTERNAL_LEADERSHIP,
+      eventId: null,
+    },
+    {
+      title: 'Skyline Student Organization Annual Governance Charter & Elections Notice',
+      content:
+        'Nominations for executive committee leadership positions for the upcoming academic session are scheduled to open next month. Eligible candidates must have maintained active member standing for at least two consecutive semesters.',
+      audience: AudienceType.ALL,
+      eventId: null,
     },
   ];
 
@@ -1439,6 +1730,7 @@ async function seed() {
         title: ann.title,
         content: ann.content,
         targetAudience: ann.audience,
+        eventId: ann.eventId,
         createdById: userMap['shrinidhimfreefire@gmail.com'].id,
         isPublished: true,
       },
