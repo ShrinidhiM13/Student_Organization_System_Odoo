@@ -404,7 +404,7 @@ export class MerchandiseService {
     });
 
     await logAudit({
-      userId: updatedById,
+      actorId: updatedById,
       action: 'UPDATE_ORDER_STATUS',
       entityType: 'MerchandiseOrder',
       entityId: orderId,

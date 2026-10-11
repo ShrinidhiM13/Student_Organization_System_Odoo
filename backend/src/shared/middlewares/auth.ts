@@ -12,6 +12,7 @@ export interface AuthUser {
   primaryRole: Role;
   roles: Role[];
   isEmailVerified: boolean;
+  isStudentVerified?: boolean;
   status: string;
   hasActiveMembership: boolean;
   avatarUrl?: string | null;
