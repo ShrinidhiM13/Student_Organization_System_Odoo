@@ -15,7 +15,15 @@ import {
 
 export const MerchModal: React.FC = () => {
   const { selectedMerchItem, setSelectedMerchItem, addToast } = useUIStore();
-  const { user } = useAuthStore();
+  const { user, activeRole, isAuthenticated } = useAuthStore();
+
+  const isMember = isAuthenticated && !!(
+    user?.role === 'MEMBER' ||
+    activeRole === 'MEMBER' ||
+    user?.isStudentVerified ||
+    user?.membershipStatus === 'ACTIVE' ||
+    user?.studentApplication?.status === 'APPROVED'
+  );
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
@@ -35,7 +43,9 @@ export const MerchModal: React.FC = () => {
     item.variants?.[0];
 
   const currentVariantId = selectedVariantId || activeVariant?.id;
-  const unitPrice = Number(item.basePrice);
+  const basePrice = Number(item.basePrice);
+  const discountPercent = (user as any)?.merchDiscountPercent || 20;
+  const unitPrice = isMember ? Math.round(basePrice * (1 - discountPercent / 100)) : basePrice;
   const totalPrice = unitPrice * quantity;
 
   const handleCheckout = async () => {
@@ -214,7 +224,14 @@ export const MerchModal: React.FC = () => {
                 <div className="flex-1 min-w-0">
                   <h4 className="text-sm font-bold text-black">{item.name}</h4>
                   <p className="text-xs text-[#555555] line-clamp-2 mt-0.5">{item.description}</p>
-                  <p className="text-xs font-mono font-bold text-black mt-1">₹{unitPrice}</p>
+                  <p className="text-xs font-mono font-bold text-black mt-1">
+                    ₹{unitPrice}
+                    {isMember && (
+                      <span className="ml-1.5 text-[10px] text-green-mid font-sans font-semibold">
+                        (Member Rate)
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
 

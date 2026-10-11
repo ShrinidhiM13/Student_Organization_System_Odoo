@@ -257,6 +257,10 @@ export const ExecutiveDashboard: React.FC = () => {
         calls.push(api.get('/roles/rate-limit').catch(() => ({ data: { data: { enabled: true } } })));
       }
 
+      if (isPresident || isTreasurer) {
+        calls.push(api.get('/merchandise/orders').catch(() => ({ data: { data: [] } })));
+      }
+
       const results = await Promise.all(calls);
       const expRes = results[0];
       const overviewRes = results[1]?.data?.data || {};
@@ -274,6 +278,9 @@ export const ExecutiveDashboard: React.FC = () => {
       const annRes = isPresident && results[11] ? results[11]?.data?.data || [] : [];
       const merchRes = isPresident && results[12] ? results[12]?.data?.data || [] : [];
       const rlRes = isPresident && results[13] ? results[13]?.data?.data : null;
+      const ordResult = (isPresident || isTreasurer)
+        ? (isPresident ? results[14]?.data?.data : results[7]?.data?.data) || []
+        : [];
 
       if (rlRes && typeof rlRes.enabled === 'boolean') {
         setRateLimitEnabled(rlRes.enabled);
@@ -294,21 +301,15 @@ export const ExecutiveDashboard: React.FC = () => {
       setVolunteerApps(volRes);
       setAnnouncementsList(annRes);
       setMerchProducts(merchRes);
-
-      if (isPresident || isTreasurer) {
-        try {
-          const ordRes = await api.get('/merchandise/orders');
-          setOrdersList(ordRes.data?.data || []);
-        } catch {
-          setOrdersList([]);
-        }
-      }
+      setOrdersList(ordResult);
 
       setStats({
         treasuryBalance: overviewRes.availableBalance ?? 348250,
         totalExpenses: overviewRes.totalExpenses ?? 0,
         totalRevenue: overviewRes.totalRevenue ?? 348250,
-        pendingVerifications: verRes.length + volRes.filter((v: any) => v.status === 'PENDING').length,
+        pendingVerifications:
+          verRes.filter((v: any) => !v.status || v.status === 'PENDING').length +
+          volRes.filter((v: any) => !v.status || v.status === 'PENDING').length,
         pendingReimbursements: overviewRes.pendingReimbursements ?? 0,
         isDeficit: !!overviewRes.isDeficit,
         deficitAlert: overviewRes.deficitAlert || null,
@@ -355,6 +356,15 @@ export const ExecutiveDashboard: React.FC = () => {
 
   // Approve student verification
   const handleApproveVerification = async (id: string) => {
+    // Optimistic UI update so the action status changes immediately
+    setVerifications((prev) =>
+      prev.map((v) => (v.id === id ? { ...v, status: 'APPROVED' } : v))
+    );
+    setStats((prev) => ({
+      ...prev,
+      pendingVerifications: Math.max(0, prev.pendingVerifications - 1),
+    }));
+
     try {
       await api.post(`/verification/student/${id}/review`, { status: 'APPROVED' });
       addToast({
@@ -369,11 +379,21 @@ export const ExecutiveDashboard: React.FC = () => {
         title: 'Approval Failed',
         message: err.response?.data?.message || 'Could not approve verification',
       });
+      fetchData();
     }
   };
 
   // Approve volunteer application
   const handleApproveVolunteer = async (id: string) => {
+    // Optimistic UI update so the volunteer status changes immediately
+    setVolunteerApps((prev) =>
+      prev.map((v) => (v.id === id ? { ...v, status: 'APPROVED' } : v))
+    );
+    setStats((prev) => ({
+      ...prev,
+      pendingVerifications: Math.max(0, prev.pendingVerifications - 1),
+    }));
+
     try {
       await api.post(`/verification/volunteer/${id}/review`, { status: 'APPROVED' });
       addToast({
@@ -388,16 +408,36 @@ export const ExecutiveDashboard: React.FC = () => {
         title: 'Approval Failed',
         message: err.response?.data?.message || 'Could not approve volunteer',
       });
+      fetchData();
     }
   };
 
   // Reject verification (Student or Volunteer)
   const handleRejectVerification = async () => {
     if (!rejectingId) return;
+    const currentId = rejectingId;
+    const currentType = rejectingType;
+
+    // Optimistic UI update
+    if (currentType === 'volunteer') {
+      setVolunteerApps((prev) =>
+        prev.map((v) => (v.id === currentId ? { ...v, status: 'REJECTED' } : v))
+      );
+    } else {
+      setVerifications((prev) =>
+        prev.map((v) => (v.id === currentId ? { ...v, status: 'REJECTED' } : v))
+      );
+    }
+    setStats((prev) => ({
+      ...prev,
+      pendingVerifications: Math.max(0, prev.pendingVerifications - 1),
+    }));
+    setRejectingId(null);
+
     try {
-      const endpoint = rejectingType === 'volunteer'
-        ? `/verification/volunteer/${rejectingId}/review`
-        : `/verification/student/${rejectingId}/review`;
+      const endpoint = currentType === 'volunteer'
+        ? `/verification/volunteer/${currentId}/review`
+        : `/verification/student/${currentId}/review`;
 
       await api.post(endpoint, {
         status: 'REJECTED',
@@ -406,10 +446,9 @@ export const ExecutiveDashboard: React.FC = () => {
       });
       addToast({
         type: 'info',
-        title: `${rejectingType === 'volunteer' ? 'Volunteer' : 'Student'} Application Rejected`,
+        title: `${currentType === 'volunteer' ? 'Volunteer' : 'Student'} Application Rejected`,
         message: `Reason: ${rejectionReason}`,
       });
-      setRejectingId(null);
       fetchData();
     } catch (err: any) {
       addToast({
@@ -417,6 +456,7 @@ export const ExecutiveDashboard: React.FC = () => {
         title: 'Rejection Failed',
         message: err.response?.data?.message || 'Could not reject verification',
       });
+      fetchData();
     }
   };
 
@@ -1198,10 +1238,12 @@ export const ExecutiveDashboard: React.FC = () => {
               { id: 'fundraising', label: 'Fundraising Drives', icon: HeartHandshake, count: fundraisingList.length },
               { id: 'announcements', label: 'Broadcasts', icon: Megaphone, count: announcementsList.length },
               { id: 'merchandise', label: 'Merchandise', icon: ShoppingBag, count: merchProducts.length },
+              { id: 'orders', label: 'Merchandise Orders', icon: Package, count: ordersList.length },
               { id: 'expenses', label: 'Treasury & Claims', icon: Receipt, count: expenseClaims.length },
             ]
           : [
               { id: 'dashboard', label: 'Treasury Overview', icon: LayoutDashboard },
+              { id: 'orders', label: 'Merchandise Orders', icon: Package, count: ordersList.length },
               { id: 'expenses', label: 'Receipts & Claims', icon: Receipt, count: expenseClaims.length },
               { id: 'budgets', label: 'Budgets', icon: Wallet, count: budgetsList.length },
               { id: 'sponsors', label: 'Sponsors', icon: Building2, count: sponsorsList.length },
@@ -1753,13 +1795,14 @@ export const ExecutiveDashboard: React.FC = () => {
                     <th className="px-3 py-2.5">Institution / Dept</th>
                     <th className="px-3 py-2.5">Student ID (SRN)</th>
                     <th className="px-3 py-2.5">Credential Document</th>
+                    <th className="px-3 py-2.5">Status</th>
                     <th className="px-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {verifications.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-[#555555] text-xs">
+                      <td colSpan={6} className="py-8 text-center text-[#555555] text-xs">
                         All submitted student credentials have been processed. Queue is clear!
                       </td>
                     </tr>
@@ -1788,22 +1831,43 @@ export const ExecutiveDashboard: React.FC = () => {
                             View ID Card
                           </a>
                         </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              v.status === 'APPROVED'
+                                ? 'bg-[#74ad00]/20 text-[#74ad00] border-[#74ad00]'
+                                : v.status === 'REJECTED'
+                                ? 'bg-[#ee5782]/20 text-[#ee5782] border-[#ee5782]'
+                                : 'bg-[#ffc60a]/20 text-black border-black'
+                            }`}
+                          >
+                            {v.status || 'PENDING'}
+                          </span>
+                        </td>
                         <td className="px-3 py-3 text-right space-x-2">
-                          <button
-                            onClick={() => handleApproveVerification(v.id)}
-                            className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => {
-                              setRejectingId(v.id);
-                              setRejectingType('student');
-                            }}
-                            className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
-                          >
-                            Reject
-                          </button>
+                          {(!v.status || v.status === 'PENDING') ? (
+                            <>
+                              <button
+                                onClick={() => handleApproveVerification(v.id)}
+                                className="px-3 py-1 rounded-full bg-[#74ad00] text-black border border-black hover:bg-black hover:text-white text-[11px] font-bold transition-all"
+                              >
+                                Approve Pass
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRejectingId(v.id);
+                                  setRejectingType('student');
+                                }}
+                                className="px-3 py-1 rounded-full border border-[#ee5782] text-[#ee5782] hover:bg-[#ee5782] hover:text-white text-[11px] font-semibold transition-all"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-[#555555]">
+                              {v.status === 'APPROVED' ? 'Pass Issued' : 'Application Rejected'}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -1885,7 +1949,9 @@ export const ExecutiveDashboard: React.FC = () => {
                               </button>
                             </>
                           ) : (
-                            <span className="text-[11px] text-[#555555] italic">Decided</span>
+                            <span className="text-[11px] font-semibold text-[#555555]">
+                              {vol.status === 'APPROVED' ? 'Volunteer Approved' : 'Application Rejected'}
+                            </span>
                           )}
                         </td>
                       </tr>

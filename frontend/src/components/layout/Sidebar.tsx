@@ -247,12 +247,16 @@ export const Sidebar: React.FC = () => {
             items: [
               { id: 'announcements-view', label: 'Announcements', icon: Megaphone },
               { id: 'memory', label: 'Club Stories & Blog', icon: BookOpen },
-              {
-                id: 'apply-pass',
-                label: 'Apply for Student Pass',
-                icon: UserCheck,
-                action: () => setStudentVerificationOpen(true),
-              },
+              ...(!user?.isStudentVerified && user?.studentApplication?.status !== 'APPROVED'
+                ? [
+                    {
+                      id: 'apply-pass',
+                      label: 'Apply for Student Pass',
+                      icon: UserCheck,
+                      action: () => setStudentVerificationOpen(true),
+                    },
+                  ]
+                : []),
             ],
           },
         ];
@@ -411,12 +415,12 @@ export const Sidebar: React.FC = () => {
             const isOrgOfficial = ['PRESIDENT', 'TREASURER', 'EVENT_HEAD', 'VOLUNTEER', 'FACULTY', 'ADMIN'].some(
               (r) => role === r || userRoles.includes(r)
             );
-            if (isOrgOfficial) return null;
-            const showPassCta = (role === 'BUYER_VISITOR' || role === 'MEMBER' || role === 'VISITOR') && !user?.isStudentVerified;
+            const isIdVerified = !!(user?.isStudentVerified || user?.studentApplication?.status === 'APPROVED');
+            const showPassCta = (role === 'BUYER_VISITOR' || role === 'MEMBER' || role === 'VISITOR') && !isIdVerified;
             if (!showPassCta) return null;
             return (
               <div className={`mt-auto pb-3 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
-                {!user?.isStudentVerified ? (
+                {!isIdVerified ? (
                   isCollapsed ? (
                     <button
                       onClick={() => setStudentVerificationOpen(true)}
@@ -696,7 +700,7 @@ export const Sidebar: React.FC = () => {
                 </div>
               ))}
 
-              {isAuthenticated && !user?.isStudentVerified && (
+              {isAuthenticated && !user?.isStudentVerified && user?.studentApplication?.status !== 'APPROVED' && (
                 <div className="p-3 rounded-xl border border-black/10 bg-[#fafafa] space-y-2">
                   <div className="flex items-center gap-2">
                     <UserCheck className="w-4 h-4 text-black" />

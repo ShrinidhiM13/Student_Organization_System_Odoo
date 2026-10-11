@@ -115,7 +115,10 @@ export const Navbar: React.FC = () => {
                 if (isOrgOfficial) return null;
 
                 // Show only where there is need: unverified students or visitors
-                const needsPass = (currentRoleUpper === 'BUYER_VISITOR' || currentRoleUpper === 'VISITOR' || currentRoleUpper === 'MEMBER') && !user?.isStudentVerified;
+                const isIdVerified = !!(user?.isStudentVerified || user?.studentApplication?.status === 'APPROVED');
+                if (isIdVerified) return null;
+
+                const needsPass = (currentRoleUpper === 'BUYER_VISITOR' || currentRoleUpper === 'VISITOR' || currentRoleUpper === 'MEMBER') && !isIdVerified;
                 if (!needsPass) return null;
 
                 return (

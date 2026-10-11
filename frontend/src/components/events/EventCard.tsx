@@ -32,7 +32,14 @@ interface EventCardProps {
 
 export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const { setSelectedEventForTickets, setSelectedEventForVolunteering, openAuthModal } = useUIStore();
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user, activeRole } = useAuthStore();
+  const isMember = isAuthenticated && !!(
+    user?.role === 'MEMBER' ||
+    activeRole === 'MEMBER' ||
+    user?.isStudentVerified ||
+    user?.membershipStatus === 'ACTIVE' ||
+    user?.studentApplication?.status === 'APPROVED'
+  );
 
   const bookedSeats = event.totalCapacity - event.availableSeats;
   const occupancyPercentage = Math.min(100, Math.round((bookedSeats / event.totalCapacity) * 100));
@@ -201,14 +208,22 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
         <div className="pt-2 flex items-center justify-between gap-2">
           {/* Price Tag */}
           <div>
-            <div className="text-[10px] text-[#555555] font-medium uppercase tracking-wider">Pass Fee</div>
+            <div className="text-[10px] text-[#555555] font-medium uppercase tracking-wider">
+              {isMember ? 'Member Pass Fee' : 'Pass Fee'}
+            </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-bold font-mono text-black">
-                {ticketPrice === 0 ? 'Free' : `₹${ticketPrice}`}
-              </span>
-              {ticketPrice > 0 && (
-                <span className="text-[10px] text-green-mid font-semibold font-mono">
-                  (₹{memberPrice} Member)
+              {isMember ? (
+                <>
+                  <span className="text-lg font-bold font-mono text-black">
+                    {memberPrice === 0 ? 'Free' : `₹${memberPrice}`}
+                  </span>
+                  <span className="text-[10px] text-green-mid font-semibold font-mono">
+                    Member Pass
+                  </span>
+                </>
+              ) : (
+                <span className="text-lg font-bold font-mono text-black">
+                  {ticketPrice === 0 ? 'Free' : `₹${ticketPrice}`}
                 </span>
               )}
             </div>

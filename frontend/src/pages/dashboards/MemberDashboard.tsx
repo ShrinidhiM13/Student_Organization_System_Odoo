@@ -24,7 +24,15 @@ import {
   ShoppingBag,
   Download,
   X,
-  MapPin
+  MapPin,
+  Users,
+  HeartHandshake,
+  Phone,
+  Mail,
+  ChevronDown,
+  ChevronUp,
+  Package,
+  Truck
 } from 'lucide-react';
 
 export const MemberDashboard: React.FC = () => {
@@ -33,6 +41,9 @@ export const MemberDashboard: React.FC = () => {
 
   const [bookings, setBookings] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [fundraisingCampaigns, setFundraisingCampaigns] = useState<any[]>([]);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [selectedMerchQr, setSelectedMerchQr] = useState<any | null>(null);
   const [membershipHistory, setMembershipHistory] = useState<{ subscriptions: any[]; transactions: any[] }>({
     subscriptions: [],
     transactions: [],
@@ -52,8 +63,9 @@ export const MemberDashboard: React.FC = () => {
       api.get('/memberships/history').catch(() => ({ data: { data: { subscriptions: [], transactions: [] } } })),
       api.get('/merchandise/my-orders').catch(() => ({ data: { data: [] } })),
       api.get('/auth/me').catch(() => ({ data: { data: null } })),
+      api.get('/fundraising').catch(() => ({ data: { data: [] } })),
     ])
-      .then(([bookingsRes, statusRes, memRes, ordersRes, meRes]) => {
+      .then(([bookingsRes, statusRes, memRes, ordersRes, meRes, fundRes]) => {
         setBookings(bookingsRes.data.data || []);
         if (statusRes.data?.data) {
           setVerificationData(statusRes.data.data);
@@ -67,6 +79,9 @@ export const MemberDashboard: React.FC = () => {
         if (meRes.data?.data) {
           useAuthStore.getState().updateUser(meRes.data.data);
         }
+        if (fundRes.data?.data) {
+          setFundraisingCampaigns(fundRes.data.data);
+        }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -79,6 +94,10 @@ export const MemberDashboard: React.FC = () => {
     (user?.isStudentVerified ? 'APPROVED' : 'PENDING');
 
   const studentApp = verificationData?.studentApplication || user?.studentApplication;
+
+  const assignedCampaigns = fundraisingCampaigns.filter((c: any) =>
+    c.volunteers?.some((v: any) => v.userId === user?.id) || c.headUserId === user?.id
+  );
 
   const handleOpenClaim = () => {
     if (
@@ -293,6 +312,188 @@ export const MemberDashboard: React.FC = () => {
           <span>Submit Expense Claim</span>
         </button>
       </div>
+
+      {/* ================= ASSIGNED FUNDRAISING EVENT NOTIFICATION & TEAM SECTION ================= */}
+      {assignedCampaigns.length > 0 && (
+        <div className="rounded-2xl border-2 border-black bg-gradient-to-r from-amber-50/60 via-white to-sky-50/40 p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/10 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0 shadow-xs">
+                <HeartHandshake className="w-5 h-5 text-yellow-light" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-black">
+                    Assigned Fundraising Event & Team
+                  </h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-black text-white px-2.5 py-0.5 rounded-full font-mono">
+                    {assignedCampaigns.length} Active {assignedCampaigns.length === 1 ? 'Drive' : 'Drives'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#555555] mt-0.5">
+                  You are officially appointed to this fundraising drive team by the Club President.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300 px-3 py-1 rounded-full">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Active Team Member
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {assignedCampaigns.map((camp: any) => {
+              const target = Number(camp.targetAmount) || 1;
+              const collected = Number(camp.collectedAmount) || 0;
+              const percent = Math.min(100, Math.round((collected / target) * 100));
+              const teamHead = camp.headUser;
+              const teamMembers = (camp.volunteers || []).filter((v: any) => v.user);
+              const otherParticipants = teamMembers.filter((v: any) => v.userId !== user?.id);
+              const isHead = camp.headUserId === user?.id;
+
+              return (
+                <div
+                  key={camp.id}
+                  className="p-5 rounded-xl border border-black/15 bg-white shadow-xs space-y-4 hover:border-black transition-all"
+                >
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-base font-bold text-black">{camp.title}</h4>
+                        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border border-black bg-yellow-light text-black">
+                          {camp.status || 'ACTIVE'}
+                        </span>
+                        {isHead && (
+                          <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-black text-white">
+                            You are Team Head
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#555555] mt-1.5 max-w-2xl leading-relaxed">
+                        {camp.description || 'Student artisan exhibition, campus craft stalls, and fundraising initiatives.'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-baseline sm:items-center gap-3 bg-slate-50 border border-black/10 p-3 rounded-xl shrink-0">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-[#555555] block">
+                          Total Fund Collected by Team
+                        </span>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-lg font-bold font-mono text-emerald-700">
+                            ₹{collected.toLocaleString('en-IN')}
+                          </span>
+                          <span className="text-xs font-mono text-[#555555]">
+                            / ₹{target.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right pl-3 border-l border-black/10">
+                        <span className="text-xs font-mono font-bold text-black block">{percent}%</span>
+                        <span className="text-[10px] text-[#777777]">of target</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fund Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="w-full h-2 rounded-full bg-slate-100 border border-black/10 overflow-hidden">
+                      <div
+                        className="h-full bg-black transition-all duration-500 rounded-full"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[11px] text-[#555555] font-mono">
+                      <span>₹{collected.toLocaleString('en-IN')} raised</span>
+                      <span>₹{Math.max(0, target - collected).toLocaleString('en-IN')} remaining</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-black/10">
+                    {/* Team Head Card */}
+                    <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555] flex items-center gap-1.5">
+                          <Award className="w-3.5 h-3.5 text-black" />
+                          Designated Team Head
+                        </span>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black text-white font-bold">
+                          Head Lead
+                        </span>
+                      </div>
+                      {teamHead ? (
+                        <div className="flex items-center gap-3 pt-1">
+                          <div className="w-9 h-9 rounded-full bg-[#6ca2fc] border border-black flex items-center justify-center font-bold text-xs text-black shrink-0">
+                            {teamHead.name?.charAt(0).toUpperCase() || 'H'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-black truncate">{teamHead.name}</p>
+                            <p className="text-[11px] text-[#555555] truncate font-mono">{teamHead.email}</p>
+                            {teamHead.phone && (
+                              <p className="text-[10px] text-[#666666] font-mono flex items-center gap-1 mt-0.5">
+                                <Phone className="w-2.5 h-2.5" />
+                                {teamHead.phone}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-[#555555] italic">Executive Council appointed lead</p>
+                      )}
+                    </div>
+
+                    {/* Fellow Participants / Volunteers Card */}
+                    <div className="p-3.5 rounded-xl border border-black/10 bg-slate-50 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555] flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-black" />
+                          Other Team Participants ({otherParticipants.length})
+                        </span>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 border border-slate-300 text-black font-semibold">
+                          Crew Members
+                        </span>
+                      </div>
+                      {otherParticipants.length === 0 ? (
+                        <p className="text-xs text-[#555555] italic pt-1">
+                          {teamMembers.length > 0 ? 'You are the primary assigned crew member for this drive.' : 'No other participants assigned yet.'}
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                          {otherParticipants.map((part: any, pIdx: number) => (
+                            <div
+                              key={part.id || pIdx}
+                              className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-black/10 text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-6 h-6 rounded-full bg-yellow-light/60 border border-black/20 flex items-center justify-center text-[10px] font-bold text-black shrink-0">
+                                  {part.user?.name?.charAt(0).toUpperCase() || 'P'}
+                                </div>
+                                <div className="truncate">
+                                  <span className="font-semibold text-black truncate block">
+                                    {part.user?.name}
+                                  </span>
+                                  <span className="text-[10px] text-[#666666] font-mono truncate block">
+                                    {part.user?.email}
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="text-[10px] font-mono text-[#555555] bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0 ml-2">
+                                {part.roleTitle || 'Crew Volunteer'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Digital Membership Pass Card */}
@@ -543,60 +744,273 @@ export const MemberDashboard: React.FC = () => {
 
           {/* Section 3: Campus Merchandise Order History */}
           <div className="rounded-2xl bg-white border border-black p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-black flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-black" />
-                Merchandise Order History ({orders.length})
-              </h3>
-              <span className="text-xs text-[#555555]">Collect orders from Student Store Desk</span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-black/10 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-black flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-black" />
+                  Merchandise Order History ({orders.length})
+                </h3>
+                <p className="text-xs text-[#555555] mt-0.5">
+                  Detailed purchases, collection QR passes, and delivery fulfillment receipts.
+                </p>
+              </div>
+              <span className="text-xs font-bold text-black bg-slate-100 border border-black/15 px-3 py-1 rounded-full self-start sm:self-auto">
+                Desk Collection &amp; Courier
+              </span>
             </div>
 
             {orders.length === 0 ? (
-              <div className="text-center py-8 bg-slate-50 rounded-xl border border-black">
-                <ShoppingBag className="w-7 h-7 text-[#555555] mx-auto mb-1.5" />
-                <p className="text-xs text-[#555555]">No merchandise orders placed yet.</p>
+              <div className="text-center py-10 bg-slate-50 rounded-xl border border-black space-y-2">
+                <ShoppingBag className="w-8 h-8 text-[#555555] mx-auto" />
+                <p className="text-xs font-bold text-black">No merchandise purchases yet</p>
+                <p className="text-[11px] text-[#555555] max-w-sm mx-auto">
+                  Browse official collegiate apparel, artisan crafts, and club merchandise from the store.
+                </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {orders.map((o) => (
-                  <div
-                    key={o.id}
-                    className="p-3.5 rounded-xl border border-black/15 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:border-black transition-colors"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs text-black">
-                          Order #{o.orderNumber || o.id.substring(0, 8)}
-                        </span>
-                        <span className="text-[10px] font-bold text-[#74ad00] bg-white border border-[#74ad00] px-2 py-0.5 rounded-full">
-                          {o.status}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#555555] flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-black shrink-0" />
-                        <span>Pickup: {o.campusCollectionPoint || 'Student Store Desk'}</span>
-                      </div>
-                      <div className="font-mono font-bold text-xs text-black">
-                        Paid: ₹{Number(o.totalAmount).toLocaleString('en-IN')}
-                      </div>
-                    </div>
+              <div className="space-y-4">
+                {orders.map((o) => {
+                  const isExpanded = expandedOrderId === o.id;
+                  const orderItems = o.items || [];
+                  const statusColors: Record<string, string> = {
+                    PAID: 'bg-blue-100 text-blue-900 border-blue-300',
+                    READY_FOR_PICKUP: 'bg-amber-100 text-amber-900 border-amber-300',
+                    COLLECTED: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                    PENDING_PAYMENT: 'bg-slate-100 text-slate-800 border-slate-300',
+                    CANCELLED: 'bg-rose-100 text-rose-900 border-rose-300',
+                  };
+                  const statusClass = statusColors[o.status] || 'bg-slate-100 text-black border-black/20';
 
-                    <div className="flex items-center gap-2 self-end sm:self-auto">
-                      <div className="p-1 bg-white rounded-lg border border-black">
-                        <QRCodeSVG
-                          value={`MERCH_COLLECTION:${o.orderNumber || o.id}`}
-                          size={46}
-                          level="M"
-                        />
+                  return (
+                    <div
+                      key={o.id}
+                      className="rounded-xl border border-black/20 bg-white overflow-hidden shadow-xs hover:border-black transition-all"
+                    >
+                      {/* Order Summary Bar */}
+                      <div className="p-4 bg-slate-50/80 border-b border-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-xs text-black">
+                              Order #{o.orderNumber || o.id.substring(0, 8)}
+                            </span>
+                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusClass}`}>
+                              {(o.status || 'PAID').replace(/_/g, ' ')}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#666666] bg-white border border-black/10 px-2 py-0.5 rounded-full">
+                              {new Date(o.createdAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#555555] flex items-center gap-1.5">
+                            {o.deliveryType === 'DELIVERY_ADDRESS' ? (
+                              <>
+                                <Truck className="w-3.5 h-3.5 text-black shrink-0" />
+                                <span>Home Delivery: {o.deliveryAddress || 'Standard Courier Address'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <MapPin className="w-3.5 h-3.5 text-black shrink-0" />
+                                <span>Desk Pickup: {o.campusCollectionPoint || orderItems[0]?.variant?.product?.campusCollectionPoint || 'Student Store Desk, Central Quadrangle'}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 justify-between sm:justify-end">
+                          <div className="text-right">
+                            <span className="text-[10px] uppercase font-bold text-[#555555] block">Total Paid</span>
+                            <span className="font-mono font-bold text-sm text-black">
+                              ₹{Number(o.totalAmount).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => setExpandedOrderId(isExpanded ? null : o.id)}
+                            className="px-3 py-1.5 rounded-lg border border-black/20 bg-white hover:bg-black hover:text-white text-xs font-bold transition-all flex items-center gap-1"
+                          >
+                            <span>{isExpanded ? 'Hide Details' : 'View Order Details'}</span>
+                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Purchased Items List */}
+                      <div className="p-4 space-y-4">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555] block mb-2">
+                            Purchased Items ({orderItems.length})
+                          </span>
+                          <div className="divide-y divide-black/5 border border-black/10 rounded-xl overflow-hidden bg-white">
+                            {orderItems.map((item: any, idx: number) => {
+                              const product = item.variant?.product;
+                              const variant = item.variant;
+                              return (
+                                <div key={item.id || idx} className="p-3 flex items-center justify-between gap-3 text-xs">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {product?.imageUrl ? (
+                                      <img
+                                        src={product.imageUrl}
+                                        alt={product?.name}
+                                        className="w-12 h-12 rounded-lg object-cover border border-black/10 shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-12 h-12 rounded-lg bg-slate-100 border border-black/10 flex items-center justify-center shrink-0">
+                                        <Package className="w-5 h-5 text-slate-400" />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-black truncate">
+                                        {product?.name || 'Merchandise Item'}
+                                      </p>
+                                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                        {variant?.size && (
+                                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">
+                                            Size: {variant.size}
+                                          </span>
+                                        )}
+                                        {variant?.color && (
+                                          <span className="text-[10px] text-[#555555]">
+                                            Color: {variant.color}
+                                          </span>
+                                        )}
+                                        <span className="text-[10px] font-mono text-[#555555]">
+                                          Unit: ₹{Number(item.unitPrice).toLocaleString('en-IN')}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right shrink-0">
+                                    <div className="font-mono text-xs font-bold text-black">
+                                      ₹{Number(item.totalPrice || (item.unitPrice * item.quantity)).toLocaleString('en-IN')}
+                                    </div>
+                                    <span className="text-[10px] font-mono text-[#555555]">
+                                      Qty: {item.quantity}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Detailed breakdown & QR card if expanded */}
+                        {isExpanded && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-black/10">
+                            {/* Financial Breakdown */}
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-black/10 text-xs space-y-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555] block">
+                                Payment Breakdown
+                              </span>
+                              <div className="flex justify-between text-[#555555]">
+                                <span>Subtotal</span>
+                                <span className="font-mono">₹{Number(o.subtotal || o.totalAmount).toLocaleString('en-IN')}</span>
+                              </div>
+                              {Number(o.discountAmount) > 0 && (
+                                <div className="flex justify-between text-emerald-700 font-semibold">
+                                  <span>Member Discount</span>
+                                  <span className="font-mono">-₹{Number(o.discountAmount).toLocaleString('en-IN')}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between font-bold text-black border-t border-black/10 pt-1.5">
+                                <span>Final Amount Paid</span>
+                                <span className="font-mono text-sm">₹{Number(o.totalAmount).toLocaleString('en-IN')}</span>
+                              </div>
+                              {o.paymentTransactionId && (
+                                <div className="text-[10px] font-mono text-[#777777] pt-1">
+                                  Payment TXN: {o.paymentTransactionId}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Campus Pickup Pass & Validation QR */}
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-black/10 flex items-center justify-between gap-3">
+                              <div className="space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#555555] block">
+                                  Collection Verification
+                                </span>
+                                <p className="text-xs font-bold text-black">Scan at Collection Counter</p>
+                                <p className="text-[11px] text-[#555555]">
+                                  Show this digital QR pass to volunteer desk staff upon collection.
+                                </p>
+                                <span className="text-[10px] font-mono text-black font-semibold block pt-1">
+                                  REF: {o.orderNumber || o.id}
+                                </span>
+                              </div>
+
+                              <div
+                                onClick={() => setSelectedMerchQr(o)}
+                                className="p-1.5 bg-white rounded-xl border border-black shadow-xs cursor-pointer hover:scale-105 transition-transform shrink-0"
+                                title="Click to enlarge collection QR"
+                              >
+                                <QRCodeSVG
+                                  value={`MERCH_COLLECTION:${o.orderNumber || o.id}`}
+                                  size={70}
+                                  level="M"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* ================= MERCH COLLECTION QR MODAL ================= */}
+      {selectedMerchQr && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="relative w-full max-w-sm bg-white rounded-2xl border border-black/20 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-black/10 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Merchandise Collection Pass</span>
+                <h4 className="text-sm font-bold text-black">Order #{selectedMerchQr.orderNumber}</h4>
+              </div>
+              <button
+                onClick={() => setSelectedMerchQr(null)}
+                className="p-1 rounded-full text-black hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl border border-black/10 shadow-xs">
+              <QRCodeSVG
+                value={`MERCH_COLLECTION:${selectedMerchQr.orderNumber || selectedMerchQr.id}`}
+                size={200}
+                level="H"
+                includeMargin
+              />
+              <span className="font-mono font-bold text-xs text-black mt-2">
+                {selectedMerchQr.orderNumber}
+              </span>
+            </div>
+
+            <div className="text-xs text-slate-600 space-y-1">
+              <div><strong>Recipient:</strong> {user?.name}</div>
+              <div><strong>Pickup Desk:</strong> {selectedMerchQr.campusCollectionPoint || 'Student Store Desk'}</div>
+              <div><strong>Items:</strong> {selectedMerchQr.items?.length || 1} items</div>
+              <div><strong>Total Paid:</strong> ₹{Number(selectedMerchQr.totalAmount).toLocaleString('en-IN')}</div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={() => setSelectedMerchQr(null)}
+                className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-all"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= BIG QR CODE MODAL ================= */}
       {selectedTicket && (

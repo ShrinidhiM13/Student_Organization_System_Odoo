@@ -135,6 +135,8 @@ export const StudentVerificationModal: React.FC = () => {
     setSubmitted(false);
   };
 
+  const isAlreadyVerified = !!(user?.isStudentVerified || user?.studentApplication?.status === 'APPROVED');
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div className="relative w-full max-w-lg bg-white rounded-2xl border border-black/10 shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -146,7 +148,11 @@ export const StudentVerificationModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-black">Student Verification Application</h3>
-              <p className="text-xs text-[#555555]">Verify college enrollment for member pricing & perks</p>
+              <p className="text-xs text-[#555555]">
+                {isAlreadyVerified
+                  ? 'Your student credentials have been confirmed by the President'
+                  : 'Verify college enrollment for member pricing & perks'}
+              </p>
             </div>
           </div>
           <button
@@ -158,7 +164,25 @@ export const StudentVerificationModal: React.FC = () => {
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5">
-          {submitted ? (
+          {isAlreadyVerified ? (
+            <div className="text-center space-y-4 py-6">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-700 mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <h4 className="text-base font-bold text-black">Student ID Verified & Approved!</h4>
+              <p className="text-xs text-[#555555] leading-relaxed max-w-md mx-auto">
+                Your student identity card is verified by the President. Your digital student pass is active, granting you exclusive member discounts.
+              </p>
+              <div className="pt-2">
+                <button
+                  onClick={handleClose}
+                  className="py-2.5 px-6 rounded-full bg-black hover:bg-black/80 text-white text-xs font-bold transition-all"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : submitted ? (
             <div className="text-center space-y-4 py-4">
               <div className="w-12 h-12 rounded-full bg-green-mid/20 border border-green-mid/30 text-green-mid mx-auto flex items-center justify-center">
                 <CheckCircle2 className="w-7 h-7" />

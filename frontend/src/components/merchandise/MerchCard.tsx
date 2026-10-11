@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShoppingBag, MapPin } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
+import { useAuthStore } from '../../stores/authStore';
 
 export interface MerchVariant {
   id: string;
@@ -26,6 +27,19 @@ interface MerchCardProps {
 
 export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
   const { setSelectedMerchItem } = useUIStore();
+  const { user, activeRole, isAuthenticated } = useAuthStore();
+
+  const isMember = isAuthenticated && !!(
+    user?.role === 'MEMBER' ||
+    activeRole === 'MEMBER' ||
+    user?.isStudentVerified ||
+    user?.membershipStatus === 'ACTIVE' ||
+    user?.studentApplication?.status === 'APPROVED'
+  );
+
+  const basePrice = Number(item.basePrice);
+  const discountPercent = (user as any)?.merchDiscountPercent || 20;
+  const memberPrice = Math.round(basePrice * (1 - discountPercent / 100));
 
   const totalStock = item.variants?.reduce((sum, v: any) => sum + (v.stockQuantity ?? v.stock ?? 0), 0) ?? 0;
   const isOutOfStock = totalStock <= 0;
@@ -103,9 +117,16 @@ export const MerchCard: React.FC<MerchCardProps> = ({ item }) => {
 
         <div className="mt-4 pt-3.5 border-t border-black/10 flex items-center justify-between">
           <div>
-            <div className="text-[10px] text-[#555555] uppercase font-semibold">Base Price</div>
+            <div className="text-[10px] text-[#555555] uppercase font-semibold">
+              {isMember ? 'Member Price' : 'Base Price'}
+            </div>
             <div className="text-base font-bold font-mono text-black">
-              ₹{Number(item.basePrice)}
+              {isMember ? `₹${memberPrice}` : `₹${basePrice}`}
+              {isMember && (
+                <span className="ml-1 text-[10px] text-green-mid font-sans font-semibold">
+                  (Member Rate)
+                </span>
+              )}
             </div>
           </div>
 

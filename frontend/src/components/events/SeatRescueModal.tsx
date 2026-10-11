@@ -22,8 +22,15 @@ export const SeatRescueModal: React.FC = () => {
   const { selectedEventForTickets, setSelectedEventForTickets, addToast } = useUIStore();
   const { user } = useAuthStore();
 
+  const isMember = !!(
+    user?.role === 'MEMBER' ||
+    user?.isStudentVerified ||
+    user?.membershipStatus === 'ACTIVE' ||
+    user?.studentApplication?.status === 'APPROVED'
+  );
+
   const [quantity, setQuantity] = useState(1);
-  const [ticketTier, setTicketTier] = useState<'MEMBER' | 'GENERAL'>('GENERAL');
+  const [ticketTier, setTicketTier] = useState<'MEMBER' | 'GENERAL'>(isMember ? 'MEMBER' : 'GENERAL');
   const [loading, setLoading] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<any | null>(null);
   const [waitlistResult, setWaitlistResult] = useState<any | null>(null);
@@ -32,11 +39,10 @@ export const SeatRescueModal: React.FC = () => {
 
   const event = selectedEventForTickets;
   const isSoldOut = event.availableSeats <= 0;
-  const isMember = user?.role === 'MEMBER' || user?.isStudentVerified;
 
   const generalPrice = Number(event.ticketPrice ?? (event as any).price) || 0;
   const memberPrice = Number(event.memberTicketPrice) || Math.round(generalPrice * 0.8);
-  const unitPrice = ticketTier === 'MEMBER' && isMember ? memberPrice : generalPrice;
+  const unitPrice = isMember ? memberPrice : generalPrice;
   const displayVenue = event.venue || event.location || 'Campus Auditorium';
 
   const totalPrice = unitPrice * quantity;
@@ -368,66 +374,70 @@ export const SeatRescueModal: React.FC = () => {
                 <>
                   <div className="space-y-2.5">
                     <label className="block text-xs font-bold uppercase tracking-wider text-black">
-                      Select Ticket Tier:
+                      {isMember ? 'Ticket Tier (Member Exclusive Rate):' : 'Select Ticket Tier:'}
                     </label>
 
-                    {/* Member Tier */}
-                    <div
-                      onClick={() => setTicketTier('MEMBER')}
-                      className={`p-3.5 rounded-xl border border-black cursor-pointer transition-all ${
-                        ticketTier === 'MEMBER'
-                          ? 'bg-slate-50 ring-2 ring-black'
-                          : 'bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Award className="w-4 h-4 text-black" />
-                          <span className="text-xs font-bold text-black">Skyline Member Pass</span>
-                          <span className="text-[10px] bg-[#74ad00] text-black border border-black px-2 py-0.2 rounded-full font-bold">
-                            SAVE 20%
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {generalPrice > 0 && (
-                            <span className="text-xs text-slate-400 line-through font-mono">
-                              ₹{generalPrice.toLocaleString('en-IN')}
+                    {isMember ? (
+                      /* If user is member, show discounted price only, do not show general price */
+                      <div className="p-3.5 rounded-xl border border-black bg-slate-50 ring-2 ring-black">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Award className="w-4 h-4 text-black" />
+                            <span className="text-xs font-bold text-black">Skyline Member Pass</span>
+                            <span className="text-[10px] bg-[#74ad00] text-black border border-black px-2 py-0.2 rounded-full font-bold">
+                              MEMBER RATE
                             </span>
-                          )}
-                          <span className="text-sm font-mono font-bold text-black">
-                            {memberPrice === 0 ? 'Free' : `₹${memberPrice.toLocaleString('en-IN')}`}
-                          </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-mono font-bold text-black">
+                              {memberPrice === 0 ? 'Free' : `₹${memberPrice.toLocaleString('en-IN')}`}
+                            </span>
+                          </div>
                         </div>
+                        <p className="text-[11px] text-[#555555] mt-1">
+                          Active member privilege applied. Digital pass includes express admission.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-[#555555] mt-1">
-                        {isMember
-                          ? 'Member privilege applied. Includes express check-in and delegate kit.'
-                          : 'Requires verified student membership. General rate applies if unverified.'}
-                      </p>
-                    </div>
+                    ) : (
+                      /* Non-member: disable discount, show only general tier */
+                      <>
+                        <div
+                          className="p-3.5 rounded-xl border border-black/20 bg-slate-50 opacity-60 cursor-not-allowed"
+                          title="Member discount disabled for non-members"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Award className="w-4 h-4 text-[#888888]" />
+                              <span className="text-xs font-bold text-[#666666]">Skyline Member Pass</span>
+                              <span className="text-[10px] bg-slate-200 text-[#666666] border border-slate-300 px-2 py-0.2 rounded-full font-bold">
+                                MEMBERS ONLY
+                              </span>
+                            </div>
+                            <span className="text-xs text-[#888888] font-semibold">
+                              Discount Disabled
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#888888] mt-1">
+                            Member discounts are restricted to verified students with active organization membership.
+                          </p>
+                        </div>
 
-                    {/* General Tier */}
-                    <div
-                      onClick={() => setTicketTier('GENERAL')}
-                      className={`p-3.5 rounded-xl border border-black cursor-pointer transition-all ${
-                        ticketTier === 'GENERAL'
-                          ? 'bg-slate-50 ring-2 ring-black'
-                          : 'bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Ticket className="w-4 h-4 text-black" />
-                          <span className="text-xs font-bold text-black">General Delegate</span>
+                        <div className="p-3.5 rounded-xl border border-black bg-slate-50 ring-2 ring-black">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Ticket className="w-4 h-4 text-black" />
+                              <span className="text-xs font-bold text-black">General Delegate Pass</span>
+                            </div>
+                            <span className="text-sm font-mono font-bold text-black">
+                              {generalPrice === 0 ? 'Free' : `₹${generalPrice.toLocaleString('en-IN')}`}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#555555] mt-1">
+                            Standard admission for campus guests, visitors, and non-members.
+                          </p>
                         </div>
-                        <span className="text-sm font-mono font-bold text-black">
-                          {generalPrice === 0 ? 'Free' : `₹${generalPrice.toLocaleString('en-IN')}`}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[#555555] mt-1">
-                        Open for all university students, non-members, and campus guests.
-                      </p>
-                    </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Quantity Selector */}

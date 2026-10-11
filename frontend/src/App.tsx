@@ -144,6 +144,7 @@ export const AppContent: React.FC = () => {
               activeTab === 'reports' ||
               activeTab === 'announcements' ||
               activeTab === 'merchandise' ||
+              activeTab === 'orders' ||
               activeTab === 'scanner' ||
               activeTab === 'attendees' ||
               activeTab === 'tasks') &&
